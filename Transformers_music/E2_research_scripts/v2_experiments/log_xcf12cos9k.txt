@@ -1,0 +1,4 @@
+xcf12cos9k jazz_abc_xcf12.txt {'sched': 'cosine', 'steps': '9000'} train chars 9969310 val chars 143710
+params 3265615
+1 3.725 3.67 3.67 17s
+100 1.896 1.904 1.904 116s

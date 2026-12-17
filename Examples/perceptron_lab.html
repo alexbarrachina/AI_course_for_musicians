@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perceptron lab</title>
+<meta name="claude:search" content="An interactive lab with one artificial neuron that has two inputs. Students move its weights and bias with sliders or by dragging, watch the straight line it draws between blue and orange points, and train it with the perceptron rule or with gradient descent while accuracy and loss curves update. Guided situations cover hand fitting, confidence, overlapping clusters and the XOR problem, like a small playground for a single perceptron.">
+<style>
+/* VOICE everyday teaching tool, calm and exact, same family as the back-propagation page
+   IDEA a lab bench: one big coordinate plane where the neuron's line cuts the data, instrument readouts beside it
+   PICTURE the plane: shading from the neuron's output, the line with its weight arrow, the points, all live
+   COLOUR warm paper ground and ink, blue class 0, orange class 1, red for points on the wrong side
+   TYPE system sans for text, monospace for numbers and equations
+   LAYOUT laptop: controls | plane | neuron and curves; 720px: plane | controls, then neuron and curves; phone: plane, readouts, controls */
+:root{color-scheme:light;--bg:#faf9f5;--card:#ffffff;--ink:#1a1a1a;--muted:#666666;--border:rgba(11,11,11,.12);--neutral:#f0eee6;--grid:#e6e3da;--axis:#b5b5b5;--blue:#257de0;--orange:#f47230;--bink:#1d64b8;--oink:#b9481a;--red:#c93a3b;--green:#008a17}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1f1e1d;--card:#262624;--ink:#efefef;--muted:#a3a3a3;--border:rgba(255,255,255,.12);--neutral:#30302e;--grid:#353533;--axis:#5a5a58;--blue:#4b9cf0;--orange:#ef7a3c;--bink:#7ab6f5;--oink:#f39a66;--red:#eb6263;--green:#2fbf47}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1f1e1d;--card:#262624;--ink:#efefef;--muted:#a3a3a3;--border:rgba(255,255,255,.12);--neutral:#30302e;--grid:#353533;--axis:#5a5a58;--blue:#4b9cf0;--orange:#ef7a3c;--bink:#7ab6f5;--oink:#f39a66;--red:#eb6263;--green:#2fbf47}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+main{max-width:1320px;margin:0 auto;padding:28px max(2.5vw,16px) 56px}
+h1{font-size:36px;line-height:1.05;letter-spacing:-.02em;font-weight:650;margin:0 0 8px}
+h2{font-size:22px;line-height:1.2;font-weight:600;margin:44px 0 6px}
+h3{font-size:16px;font-weight:600;margin:0 0 8px}
+p{margin:0 0 10px}
+.sub{color:var(--muted);max-width:72ch;margin:0 0 22px}
+.mono,.fwd,output,.stat .v,.eqn{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+.lab{display:grid;gap:16px;grid-template-columns:300px minmax(0,1fr) 330px;grid-template-areas:"ctl stage side";align-items:start}
+.stage{grid-area:stage}
+.ctl{grid-area:ctl;display:grid;gap:4px 20px;grid-template-columns:minmax(0,1fr)}
+.side{grid-area:side;display:grid;gap:16px}
+.grp{padding:4px 0 12px;border-bottom:1px solid var(--border)}
+.grp:last-child{border-bottom:0;padding-bottom:0}
+.row{margin:0 0 8px}
+.rl{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px;color:var(--muted)}
+.rl output{font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap}
+input[type=range]{width:100%;height:28px;margin:0;accent-color:var(--ink);cursor:pointer}
+button{font:inherit;font-size:15px;color:var(--ink);background:transparent;border:1px solid var(--axis);border-radius:8px;padding:8px 12px;min-height:42px;cursor:pointer}
+button:hover{background:var(--neutral)}
+button:active{transform:scale(.98)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:88px}
+.primary:hover{background:var(--ink);opacity:.88}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 0}
+.seg{display:flex;border:1px solid var(--axis);border-radius:8px;overflow:hidden;margin:0 0 8px}
+.seg button{flex:1;border:0;border-radius:0;min-height:40px;padding:6px 8px;font-size:14px}
+.seg button+button{border-left:1px solid var(--axis)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.lbl{font-size:15px;color:var(--muted);margin:10px 0 4px}
+.note{font-size:14px;color:var(--muted);margin:6px 0 0}
+.hint{font-size:14px;color:var(--muted);margin:0 0 8px}
+.pcard{padding:10px 12px 12px}
+.plane{position:relative;aspect-ratio:1/1;width:100%}
+.plane canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);margin:8px 2px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--blue)}
+.sq{width:9px;height:9px;background:var(--orange)}
+.ring{width:13px;height:13px;border-radius:50%;border:2px solid var(--red)}
+.sw{width:18px;border-top:2.5px solid var(--ink)}
+.sw.dash{border-top:1.5px dashed var(--muted)}
+.eqn{font-size:14px;margin:8px 2px 0;overflow-wrap:anywhere}
+.strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.stat{background:var(--neutral);border-radius:8px;padding:8px 12px}
+.stat .k{display:block;font-size:13px;color:var(--muted)}
+.stat .v{display:block;font-size:24px;font-weight:600;line-height:1.2;white-space:nowrap}
+.stat .s{display:block;font-size:13px;color:var(--muted)}
+.msg{grid-column:1/-1;font-size:14px;color:var(--ink);margin:0;min-height:1.5em}
+svg{display:block;width:100%;height:auto}
+svg text{font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
+.fwd{font-size:14px;line-height:1.7;background:var(--neutral);border-radius:8px;padding:8px 12px;margin:8px 0 0;overflow-wrap:anywhere}
+.cb{color:var(--bink);font-weight:600}
+.co{color:var(--oink);font-weight:600}
+.ok{color:var(--green);font-weight:600}
+.bad{color:var(--red);font-weight:600}
+.cap{font-size:14px;color:var(--muted);margin:4px 0 2px}
+.fig{position:relative;height:128px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.sits{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.sit{display:flex;flex-direction:column;gap:8px}
+.sit p{margin:0;font-size:15px}
+.sit .q{font-weight:600}
+.foot{margin-top:auto;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding-top:4px}
+summary{cursor:pointer;color:var(--bink);font-size:15px;padding:4px 0}
+details p{margin-top:6px}
+pre{overflow-x:auto;background:var(--neutral);border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.55;margin:10px 0 0}
+@media (max-width:1199px){
+.lab{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"stage ctl" "side side"}
+.ctl{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.grp{border-bottom:0}
+.side{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.sits{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:719px){
+h1{font-size:32px}
+.lab{grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "strip" "ctl" "side"}
+.side{grid-template-columns:minmax(0,1fr)}
+.sits{grid-template-columns:minmax(0,1fr)}
+.stage{display:contents}
+.pcard{grid-area:stage}
+.strip{grid-area:strip;position:sticky;top:0;z-index:2;background:var(--bg);margin:-8px 0 0;padding:6px 0}
+.stat{padding:6px 10px}
+.stat .v{font-size:20px}
+.stat .s,.msg:empty{display:none}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Perceptron lab</h1>
+<p class="sub">One neuron with two inputs. Its two weights and its bias draw a straight line across the plane: the neuron calls every point on one side blue and every point on the other side orange. Move the line yourself, then let a learning rule move it.</p>
+
+<section class="lab" id="lab" aria-label="Perceptron lab">
+  <div class="stage">
+    <div class="card pcard">
+      <p class="hint">Drag the line to slide it and the arrow tip to turn it. Hover or tap a point to see the neuron's sum for it.</p>
+      <div class="plane" id="pbox"><canvas id="pc" role="img" aria-label="Coordinate plane with blue and orange points, the neuron's dividing line, its weight arrow and shading for the neuron's output"></canvas></div>
+      <div class="legend">
+        <span><i class="dot"></i>Class 0, blue</span>
+        <span><i class="sq"></i>Class 1, orange</span>
+        <span><i class="ring"></i>Wrong side</span>
+        <span><i class="sw"></i>Line z = 0</span>
+        <span id="lgd"><i class="sw dash"></i>ŷ = 10% and 90%</span>
+      </div>
+      <p class="eqn" id="eqn"></p>
+    </div>
+    <div class="strip" id="strip">
+      <div class="stat"><span class="k">Accuracy</span><span class="v" id="acc">–</span><span class="s" id="accn"></span></div>
+      <div class="stat"><span class="k">Loss</span><span class="v" id="loss">–</span><span class="s" id="lossn"></span></div>
+      <div class="stat"><span class="k">Epoch</span><span class="v" id="ep">0</span><span class="s">passes over the data</span></div>
+      <p class="msg" id="msg" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <div class="card ctl">
+    <div class="grp">
+      <h3>Weights and bias</h3>
+      <div class="row"><div class="rl"><label for="w1">Weight w₁</label><output id="w1v" for="w1"></output></div><input type="range" id="w1" min="-5" max="5" step="0.01"></div>
+      <div class="row"><div class="rl"><label for="w2">Weight w₂</label><output id="w2v" for="w2"></output></div><input type="range" id="w2" min="-5" max="5" step="0.01"></div>
+      <div class="row"><div class="rl"><label for="b">Bias b</label><output id="bv" for="b"></output></div><input type="range" id="b" min="-20" max="20" step="0.05"></div>
+      <div class="btns"><button id="x2">Scale ×2</button><button id="half">Scale ÷2</button><button id="rand">Random line</button></div>
+    </div>
+    <div class="grp">
+      <h3>Activation</h3>
+      <div class="seg" id="act" role="group" aria-label="Activation function"><button data-k="step">Step</button><button data-k="sigmoid">Sigmoid</button></div>
+      <p class="note" id="rule"></p>
+    </div>
+    <div class="grp">
+      <h3>Training</h3>
+      <div class="row"><div class="rl"><label for="lr">Learning rate η</label><output id="lrv" for="lr"></output></div><input type="range" id="lr" min="-3" max="0" step="0.05"></div>
+      <div class="seg" id="speed" role="group" aria-label="Training speed"><button data-k="slow">Slow</button><button data-k="normal">Normal</button><button data-k="fast">Fast</button></div>
+      <div class="btns"><button class="primary" id="train" aria-pressed="false">Train</button><button id="one">1 epoch</button><button id="clear">Clear curves</button></div>
+    </div>
+    <div class="grp">
+      <h3>Data</h3>
+      <div class="seg" id="data" role="group" aria-label="Dataset"><button data-k="clusters">Two clusters</button><button data-k="xor">XOR</button></div>
+      <div class="row"><div class="rl"><label for="dist">Distance between centres</label><output id="distv" for="dist"></output></div><input type="range" id="dist" min="0" max="6" step="0.1"></div>
+      <div class="row"><div class="rl"><label for="spread">Spread</label><output id="spreadv" for="spread"></output></div><input type="range" id="spread" min="0.2" max="2.5" step="0.05"></div>
+      <div class="btns"><button id="resample">New sample</button></div>
+      <p class="lbl">Clicking on the plane adds</p>
+      <div class="seg" id="add" role="group" aria-label="Clicking on the plane adds"><button data-k="0">Nothing</button><button data-k="1">Blue</button><button data-k="2">Orange</button></div>
+      <p class="note">Start: centres (1, 1) and (5, 1), spread 1, 100 points each, as in the qwerties notebook.</p>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h3>Inside the neuron</h3>
+      <svg id="nsvg" viewBox="0 0 300 152" role="img" aria-label="Diagram of the neuron: inputs x1, x2 and 1 are multiplied by w1, w2 and b, summed into z and passed through the activation to give y-hat"></svg>
+      <div class="fwd" id="fwd"></div>
+      <p class="note">Orange edges are positive weights, which push towards orange; blue edges are negative. Thicker means bigger.</p>
+    </div>
+    <div class="card">
+      <h3>Learning curves</h3>
+      <p class="cap">Accuracy: share of points on their correct side</p>
+      <div class="fig"><canvas id="ca" role="img" aria-label="Accuracy by epoch"></canvas></div>
+      <p class="cap">Loss (cross-entropy): low when points are right and confident</p>
+      <div class="fig"><canvas id="cl" role="img" aria-label="Loss by epoch"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<h2>Situations to try</h2>
+<p class="sub">Each button loads a set-up into the lab above. Try it, answer the question, then open the explanation.</p>
+<div class="sits">
+  <div class="card sit">
+    <h3>1. Fit it by hand</h3>
+    <p>Step activation, two well separated clusters, a line that calls everything orange.</p>
+    <p>Reach 100% with the sliders or by dragging, before you press Train.</p>
+    <p class="q">What does each of w₁, w₂ and b do to the line?</p>
+    <div class="foot"><button data-s="0">Load situation 1</button>
+    <details><summary>Explanation</summary><p>w₁ and w₂ set the direction. The arrow (w₁, w₂) always stands at right angles to the line and points to the side the neuron calls orange. b slides the line along the arrow without turning it. Many different lines reach 100%, so being correct on the training points does not pick one answer.</p></details></div>
+  </div>
+  <div class="card sit">
+    <h3>2. Same line, more confidence</h3>
+    <p>Sigmoid activation, a line that already splits the clusters.</p>
+    <p>Press Scale ×2 a few times, then Scale ÷2. Watch the shading, the dashed lines, accuracy and loss.</p>
+    <p class="q">The line does not move. What changes, and what does it mean?</p>
+    <div class="foot"><button data-s="1">Load situation 2</button>
+    <details><summary>Explanation</summary><p>z = w₁x₁ + w₂x₂ + b doubles everywhere, so the sigmoid gets steeper and the band between the 10% and 90% dashed lines halves in width. Accuracy only asks which side a point is on, so it stays the same. Loss rewards confidence on correct points, so it falls while every point is on the right side; confident mistakes cost a lot, so it can climb when some are wrong. The size of the weights is the neuron's confidence.</p></details></div>
+  </div>
+  <div class="card sit">
+    <h3>3. Overlapping clusters</h3>
+    <p>Sigmoid activation, clusters that are close and wide.</p>
+    <p>Press Train and let it run. Then try to beat it by hand.</p>
+    <p class="q">Why does accuracy stop below 100%?</p>
+    <div class="foot"><button data-s="2">Load situation 3</button>
+    <details><summary>Explanation</summary><p>Some blue points sit among the orange ones and the other way round, so every straight line gets some of them wrong. The limit comes from the data, not from the training: no learning rate or number of epochs can fix it. The loss also stops falling, at the line that best balances the mistakes on both sides.</p></details></div>
+  </div>
+  <div class="card sit">
+    <h3>4. Two ways to learn</h3>
+    <p>Step activation with the perceptron rule, a line cutting through the orange cluster.</p>
+    <p>Press Train and wait until it stops. Then switch to Sigmoid and press Train again.</p>
+    <p class="q">Why does the perceptron rule stop by itself, while gradient descent keeps going?</p>
+    <div class="foot"><button data-s="3">Load situation 4</button>
+    <details><summary>Explanation</summary><p>The perceptron rule only changes the weights when a point is on the wrong side. With no mistakes left it has nothing to do, even if the line grazes a point. Gradient descent on the loss pushes every point, right or wrong, to be more confident: it moves the line away from the nearest points and keeps making the weights bigger, so the loss creeps towards 0 without reaching it. The step function has no slope, which is why it cannot be trained with gradient descent at all.</p></details></div>
+  </div>
+  <div class="card sit">
+    <h3>5. XOR, the impossible case</h3>
+    <p>Four clusters: blue in two opposite corners, orange in the other two.</p>
+    <p>Try to get 100% by hand, then press Train with each activation.</p>
+    <p class="q">What is the best one line can do, and what would you need instead?</p>
+    <div class="foot"><button data-s="4">Load situation 5</button>
+    <details><summary>Explanation</summary><p>One line can put at most three of the four clusters on their correct side, so about 75% is the ceiling. Training does no better: the perceptron rule never runs out of mistakes, so the line keeps jumping, and gradient descent shrinks the weights towards 0, where the neuron answers about 50% for every point. Separating XOR needs two lines combined, which means a hidden layer of neurons: the next app.</p></details></div>
+  </div>
+</div>
+
+<h2>The same neuron in PyTorch</h2>
+<p class="sub">What the lab does, written the way the notebooks write it. The numbers follow the lab: change a slider and the code changes.</p>
+<details id="pt"><summary>Show the code</summary>
+  <div class="btns"><button id="copy">Copy</button></div>
+  <pre><code id="code"></code></pre>
+</details>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const V={x0:-3,x1:9,y0:-5,y1:7},Z90=Math.log(9),GN=96,FONT='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+const S={w1:.8,w2:.6,b:-3,act:'sigmoid',lr:.1,speed:'normal',data:'clusters',dist:4,spread:1,seed:1,add:0,pts:[],hist:[],epoch:0,run:false,sel:0,hover:-1,msg:'',drag:null,anc:[3,1]};
+const SITS=[
+  {act:'step',data:'clusters',dist:4,spread:.6,seed:3,w:[.6,-1,1.5]},
+  {act:'sigmoid',data:'clusters',dist:4,spread:.7,seed:6,w:[1,0,-3]},
+  {act:'sigmoid',data:'clusters',dist:2,spread:1.2,seed:8,w:[.3,.9,-1.2]},
+  {act:'step',data:'clusters',dist:4,spread:.6,seed:11,w:[1,1,-6]},
+  {act:'sigmoid',data:'xor',dist:4,spread:.6,seed:4,w:[1,0,-3]}
+];
+let T={},G={},raf=0,last=0;
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let shuf=rng(99);
+function gauss(r){let u=0;while(!u)u=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*r())}
+function gen(){
+  const r=rng(S.seed*7919+13),h=S.dist/2,s=S.spread,P=[];
+  const cs=S.data==='xor'?[[3-h,1-h,0],[3+h,1+h,0],[3-h,1+h,1],[3+h,1-h,1]]:[[3-h,1,0],[3+h,1,1]];
+  const n=S.data==='xor'?50:100;
+  for(const[cx,cy,c] of cs)for(let i=0;i<n;i++)P.push({x:cx+gauss(r)*s,y:cy+gauss(r)*s,c});
+  S.pts=P;S.sel=Math.min(S.sel,P.length-1);S.hover=-1;
+}
+const zf=p=>S.w1*p.x+S.w2*p.y+S.b;
+const sig=z=>1/(1+Math.exp(-z));
+const sp=t=>t>30?t:Math.log1p(Math.exp(t));
+const f=v=>(Math.abs(v)<.005?0:v).toFixed(2).replace('-','−');
+const par=v=>v<0?'('+f(v)+')':f(v);
+const pct=a=>(Math.round(a*10)/10)+'%';
+function stats(){let ok=0,L=0;for(const p of S.pts){const z=zf(p);if((z>0?1:0)===p.c)ok++;L+=p.c?sp(-z):sp(z)}const n=S.pts.length;return{ok,n,acc:n?100*ok/n:0,loss:n?L/n:0}}
+function record(){const s=stats();S.hist.push({a:s.acc,l:S.act==='sigmoid'?s.loss:null})}
+function epoch(){
+  const P=S.pts,n=P.length;if(!n)return 0;
+  if(!S.hist.length)record();
+  let ch=0;
+  if(S.act==='sigmoid'){
+    let g1=0,g2=0,gb=0;
+    for(const p of P){const e=sig(zf(p))-p.c;g1+=e*p.x;g2+=e*p.y;gb+=e}
+    S.w1-=S.lr*g1/n;S.w2-=S.lr*g2/n;S.b-=S.lr*gb/n;ch=1;
+  }else{
+    const ix=P.map((_,i)=>i);
+    for(let i=n-1;i>0;i--){const j=Math.floor(shuf()*(i+1));[ix[i],ix[j]]=[ix[j],ix[i]]}
+    for(const i of ix){const p=P[i],d=p.c-(zf(p)>0?1:0);if(d){S.w1+=S.lr*d*p.x;S.w2+=S.lr*d*p.y;S.b+=S.lr*d;ch++}}
+  }
+  S.epoch++;record();return ch;
+}
+function tick(){
+  const ch=epoch();
+  if(S.act==='step'&&ch===0){stop('No mistakes left, so the perceptron rule has stopped changing the weights.');return false}
+  if(S.epoch>=5000){stop('Stopped at 5000 epochs. Press Clear curves to count again.');return false}
+  return true;
+}
+function loop(t){
+  if(!S.run)return;
+  let k=S.speed==='fast'?25:1;
+  if(S.speed==='slow'){if(t-last<250)k=0;else last=t}
+  for(let i=0;i<k;i++)if(!tick())return;
+  render();raf=requestAnimationFrame(loop);
+}
+function start(){if(S.run||!S.pts.length)return;S.run=true;S.msg='';last=0;$('train').textContent='Pause';$('train').setAttribute('aria-pressed','true');raf=requestAnimationFrame(loop)}
+function stop(m){S.run=false;cancelAnimationFrame(raf);$('train').textContent='Train';$('train').setAttribute('aria-pressed','false');if(m)S.msg=m;render()}
+function clearHist(){S.hist=[];S.epoch=0;S.msg=''}
+function readTok(){const cs=getComputedStyle(document.documentElement);for(const k of['bg','card','ink','muted','border','grid','axis','blue','orange','red'])T[k]=cs.getPropertyValue('--'+k).trim()}
+const hx=h=>{h=h.replace('#','');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16))};
+const off=document.createElement('canvas');off.width=off.height=GN;
+const octx=off.getContext('2d'),img=octx.createImageData(GN,GN);
+function lineGeom(){
+  const n2=S.w1*S.w1+S.w2*S.w2;if(n2<1e-9)return null;
+  const nn=Math.sqrt(n2),t=(S.w1*S.anc[0]+S.w2*S.anc[1]+S.b)/n2;
+  return{nn,ux:S.w1/nn,uy:S.w2/nn,p0:[S.anc[0]-t*S.w1,S.anc[1]-t*S.w2]};
+}
+function drawPlane(){
+  const cv=$('pc'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  const m={l:30,r:6,t:6,b:26},pw=W-m.l-m.r,ph=H-m.t-m.b,kx=pw/(V.x1-V.x0),ky=ph/(V.y1-V.y0);
+  const sx=x=>m.l+(x-V.x0)*kx,sy=y=>m.t+(V.y1-y)*ky;
+  G={sx,sy,ix:px=>V.x0+(px-m.l)/kx,iy:py=>V.y1-(py-m.t)/ky,line:null};
+  const base=hx(T.card),cb=hx(T.blue),co=hx(T.orange),d=img.data,step=S.act==='step';
+  for(let j=0;j<GN;j++){const y=V.y1-(j+.5)/GN*(V.y1-V.y0);for(let i=0;i<GN;i++){
+    const x=V.x0+(i+.5)/GN*(V.x1-V.x0),z=S.w1*x+S.w2*y+S.b;
+    const t=step?(z>0?.6:z<0?-.6:0):2*sig(z)-1,col=t>0?co:cb,a=Math.abs(t)*.3,k=(j*GN+i)*4;
+    d[k]=base[0]+(col[0]-base[0])*a;d[k+1]=base[1]+(col[1]-base[1])*a;d[k+2]=base[2]+(col[2]-base[2])*a;d[k+3]=255}}
+  octx.putImageData(img,0,0);c.imageSmoothingEnabled=true;c.drawImage(off,m.l,m.t,pw,ph);
+  c.lineWidth=1;
+  for(let x=V.x0;x<=V.x1;x++){const px=Math.round(sx(x))+.5;c.strokeStyle=x===0?T.axis:T.grid;c.beginPath();c.moveTo(px,m.t);c.lineTo(px,m.t+ph);c.stroke()}
+  for(let y=V.y0;y<=V.y1;y++){const py=Math.round(sy(y))+.5;c.strokeStyle=y===0?T.axis:T.grid;c.beginPath();c.moveTo(m.l,py);c.lineTo(m.l+pw,py);c.stroke()}
+  c.strokeStyle=T.border;c.strokeRect(m.l+.5,m.t+.5,pw-1,ph-1);
+  c.font='13px '+FONT;c.fillStyle=T.muted;c.textAlign='center';c.textBaseline='top';
+  for(let x=-2;x<=8;x+=2)c.fillText(String(x).replace('-','−'),sx(x),m.t+ph+6);
+  c.textAlign='right';c.fillText('x₁',m.l+pw,m.t+ph+6);
+  c.textBaseline='middle';
+  for(let y=-4;y<=6;y+=2)c.fillText(String(y).replace('-','−'),m.l-6,sy(y));
+  c.textBaseline='top';c.fillText('x₂',m.l-6,m.t);
+  c.save();c.beginPath();c.rect(m.l,m.t,pw,ph);c.clip();
+  const L=lineGeom();
+  if(L){
+    const dx=-L.uy,dy=L.ux;
+    const seg=o=>{const q=[L.p0[0]+L.ux*o,L.p0[1]+L.uy*o];c.beginPath();c.moveTo(sx(q[0]-dx*30),sy(q[1]-dy*30));c.lineTo(sx(q[0]+dx*30),sy(q[1]+dy*30));c.stroke()};
+    if(!step){c.strokeStyle=T.muted;c.lineWidth=1.25;c.setLineDash([6,5]);seg(Z90/L.nn);seg(-Z90/L.nn);c.setLineDash([])}
+    c.strokeStyle=T.ink;c.lineWidth=2.5;seg(0);
+  }
+  for(const p of S.pts){
+    const X=sx(p.x),Y=sy(p.y);c.fillStyle=p.c?T.orange:T.blue;c.strokeStyle=T.card;c.lineWidth=1.5;c.beginPath();
+    if(p.c)c.rect(X-4.5,Y-4.5,9,9);else c.arc(X,Y,5,0,7);
+    c.fill();c.stroke();
+  }
+  c.strokeStyle=T.red;c.lineWidth=2;
+  for(const p of S.pts)if((zf(p)>0?1:0)!==p.c){c.beginPath();c.arc(sx(p.x),sy(p.y),9,0,7);c.stroke()}
+  const sp0=S.pts[S.hover>=0?S.hover:S.sel];
+  if(sp0){c.strokeStyle=T.ink;c.lineWidth=2;c.beginPath();c.arc(sx(sp0.x),sy(sp0.y),13,0,7);c.stroke()}
+  if(L){
+    const len=Math.max(.8,Math.min(4,.9*L.nn)),A=[sx(L.p0[0]),sy(L.p0[1])],B=[sx(L.p0[0]+L.ux*len),sy(L.p0[1]+L.uy*len)];
+    const e=[sx(L.p0[0]-L.uy),sy(L.p0[1]+L.ux)],el=Math.hypot(e[0]-A[0],e[1]-A[1]);
+    const ax=(B[0]-A[0])/Math.hypot(B[0]-A[0],B[1]-A[1]),ay=(B[1]-A[1])/Math.hypot(B[0]-A[0],B[1]-A[1]);
+    c.strokeStyle=T.ink;c.fillStyle=T.ink;c.lineWidth=2;c.beginPath();c.moveTo(A[0],A[1]);c.lineTo(B[0]-ax*8,B[1]-ay*8);c.stroke();
+    c.beginPath();c.moveTo(B[0],B[1]);c.lineTo(B[0]-ax*13-ay*6,B[1]-ay*13+ax*6);c.lineTo(B[0]-ax*13+ay*6,B[1]-ay*13-ax*6);c.closePath();c.fill();
+    c.font='600 15px '+FONT;c.textAlign='center';c.textBaseline='middle';c.lineWidth=4;c.strokeStyle=T.card;
+    c.strokeText('w',B[0]+ax*14,B[1]+ay*14);c.fillText('w',B[0]+ax*14,B[1]+ay*14);
+    c.beginPath();c.arc(A[0],A[1],6,0,7);c.fillStyle=T.card;c.fill();c.strokeStyle=T.ink;c.lineWidth=2;c.stroke();
+    G.line={p0:L.p0,A,B,u:[(e[0]-A[0])/el,(e[1]-A[1])/el]};
+  }
+  c.restore();
+}
+function drawNeuron(){
+  const W=[S.w1,S.w2,S.b],ys=[28,80,132],nm=['x₁','x₂','1'],wl=['w₁','w₂','b'];
+  let h='';
+  ys.forEach((y,i)=>{const w=W[i],col=Math.abs(w)<.005?'var(--axis)':w>0?'var(--orange)':'var(--blue)';
+    h+=`<path d="M37 ${y} H124 L158 80" fill="none" stroke="${col}" stroke-width="${(1+Math.min(Math.abs(w),6)*.9).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`});
+  ys.forEach((y,i)=>{h+=`<text x="44" y="${y-8}">${wl[i]} = ${f(W[i])}</text>`});
+  ys.forEach((y,i)=>{h+=`<circle cx="22" cy="${y}" r="15" fill="var(--neutral)" stroke="var(--axis)"/><text x="22" y="${y+4.5}" text-anchor="middle" style="stroke:none">${nm[i]}</text>`});
+  let g='';
+  if(S.act==='sigmoid'){for(let t=-6;t<=6;t+=.5)g+=(g?'L':'M')+(218+(t+6)/12*34).toFixed(1)+' '+(94-sig(t)*28).toFixed(1)}else g='M218 94 H235 V66 H252';
+  h+=`<circle cx="178" cy="80" r="20" fill="var(--neutral)" stroke="var(--axis)"/><text x="178" y="86" text-anchor="middle" style="stroke:none;font-size:17px">Σ</text>
+<line x1="198" y1="80" x2="214" y2="80" stroke="var(--ink)" stroke-width="1.5"/><text x="206" y="72" text-anchor="middle">z</text>
+<rect x="214" y="60" width="42" height="40" rx="6" fill="var(--neutral)" stroke="var(--axis)"/><path d="${g}" fill="none" stroke="var(--ink)" stroke-width="2"/>
+<text x="235" y="118" text-anchor="middle">${S.act==='step'?'step':'σ'}</text>
+<line x1="256" y1="80" x2="271" y2="80" stroke="var(--ink)" stroke-width="1.5"/>
+<circle cx="285" cy="80" r="13" fill="var(--neutral)" stroke="var(--axis)"/><text x="285" y="85" text-anchor="middle" style="stroke:none">ŷ</text>`;
+  $('nsvg').innerHTML=h;
+  const p=S.pts[S.hover>=0?S.hover:S.sel];
+  if(!p){$('fwd').textContent='No points: add some by clicking on the plane.';return}
+  const z=zf(p),pr=z>0?1:0,cls=c=>c?'<span class="co">orange (1)</span>':'<span class="cb">blue (0)</span>';
+  const yh=S.act==='sigmoid'?`ŷ = σ(z) = ${sig(z).toFixed(2)}`:`ŷ = step(z) = ${pr}`;
+  $('fwd').innerHTML=`Point: x₁ = ${f(p.x)}, x₂ = ${f(p.y)}, true class ${cls(p.c)}<br>z = ${f(S.w1)}·${par(p.x)} + ${par(S.w2)}·${par(p.y)} + ${par(S.b)} = ${f(z)}<br>${yh} → ${cls(pr)} ${pr===p.c?'<span class="ok">✓ correct</span>':'<span class="bad">✗ wrong</span>'}`;
+}
+function chart(cv,vals,o){
+  const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  const m={l:46,r:10,t:8,b:22},pw=W-m.l-m.r,ph=H-m.t-m.b,n=Math.max(10,vals.length-1);
+  const sx=i=>m.l+i/n*pw,sy=v=>m.t+(1-v/o.ymax)*ph;
+  c.font='13px '+FONT;c.fillStyle=T.muted;c.lineWidth=1;c.textAlign='right';c.textBaseline='middle';
+  for(const v of o.ticks){const y=Math.round(sy(v))+.5;c.strokeStyle=v===0?T.axis:T.grid;c.beginPath();c.moveTo(m.l,y);c.lineTo(m.l+pw,y);c.stroke();c.fillText(o.fmt(v),m.l-6,y)}
+  c.textBaseline='top';c.textAlign='left';c.fillText('0',m.l,m.t+ph+4);c.textAlign='right';c.fillText(n+' epochs',m.l+pw,m.t+ph+4);
+  if(o.empty){c.textAlign='center';c.textBaseline='middle';c.fillText(o.empty,m.l+pw/2,m.t+ph/2-6);return}
+  const st=Math.max(1,Math.ceil(vals.length/500)),idx=[];
+  for(let i=0;i<vals.length;i+=st)idx.push(i);
+  if(idx[idx.length-1]!==vals.length-1)idx.push(vals.length-1);
+  c.strokeStyle=T.ink;c.lineWidth=2;c.lineJoin='round';c.beginPath();let pen=false;
+  for(const i of idx){const v=vals[i];if(v==null){pen=false;continue}const x=sx(i),y=sy(Math.min(v,o.ymax));pen?c.lineTo(x,y):c.moveTo(x,y);pen=true}
+  c.stroke();
+}
+function niceMax(v){for(const s of[.1,.2,.5,1,2,5,10,20,50,100,200,500])if(v<=s)return s;return Math.ceil(v)}
+function drawCharts(){
+  const H=S.hist,empty=H.length<2?'Press Train or 1 epoch':'';
+  chart($('ca'),H.map(h=>h.a),{ymax:100,ticks:[0,50,100],fmt:v=>v+'%',empty});
+  const ls=H.map(h=>h.l),lv=ls.filter(v=>v!=null),ym=niceMax(Math.max(.1,...lv));
+  chart($('cl'),ls,{ymax:ym,ticks:[0,ym/2,ym],fmt:v=>String(+v.toFixed(3)),empty:empty||(lv.length?'':'Step activation: no loss to descend')});
+}
+function lineEq(){
+  const t=(v,s)=>(v<0?' − ':' + ')+f(Math.abs(v))+s;
+  return 'Line: '+f(S.w1)+'·x₁'+t(S.w2,'·x₂')+t(S.b,'')+' = 0';
+}
+function autoMsg(){
+  const n=Math.hypot(S.w1,S.w2);
+  if(n<1e-4)return'w₁ = w₂ = 0, so there is no line: every point gets the same z = b.';
+  if(Math.abs(S.w1*3+S.w2*1+S.b)/n>8)return'The line is outside the plot: move b or press Random line.';
+  return'';
+}
+function code(){
+  const w=v=>(Math.abs(v)<.005?0:v).toFixed(2),lr=String(+S.lr.toFixed(3));
+  if(S.act==='sigmoid')return`import torch
+import torch.nn as nn
+# data: N×2 tensor of points, labels: N×1 tensor of 0s and 1s
+
+net = nn.Sequential(nn.Linear(2, 1), nn.Sigmoid())   # one neuron
+with torch.no_grad():                                 # start from the lab's line
+    net[0].weight[:] = torch.tensor([[${w(S.w1)}, ${w(S.w2)}]])
+    net[0].bias[:]   = torch.tensor([${w(S.b)}])
+
+lossfun   = nn.BCELoss()                              # cross-entropy
+optimizer = torch.optim.SGD(net.parameters(), lr=${lr})
+
+for epoch in range(100):
+    yHat = net(data)                  # forward pass
+    loss = lossfun(yHat, labels)
+    optimizer.zero_grad()
+    loss.backward()                   # gradients
+    optimizer.step()                  # w ← w − lr·gradient
+
+accuracy = 100 * ((yHat > .5).float() == labels).float().mean()`;
+  return`import torch
+# data: N×2 tensor of points, labels: N tensor of 0s and 1s
+# The step function has no slope, so autograd cannot help:
+# this is the perceptron rule written by hand.
+
+w  = torch.tensor([${w(S.w1)}, ${w(S.w2)}])
+b  = ${w(S.b)}
+lr = ${lr}
+
+for epoch in range(100):
+    for i in torch.randperm(len(data)):      # one point at a time
+        x, y = data[i], labels[i]
+        yHat = 1.0 if w @ x + b > 0 else 0.0
+        w = w + lr * (y - yHat) * x          # changes only on a mistake
+        b = b + lr * (y - yHat)`;
+}
+function setR(id,v,lo,hi){$(id).value=Math.max(lo,Math.min(hi,v))}
+function render(){
+  const s=stats();
+  setR('w1',S.w1,-5,5);setR('w2',S.w2,-5,5);setR('b',S.b,-20,20);
+  $('w1v').textContent=f(S.w1);$('w2v').textContent=f(S.w2);$('bv').textContent=f(S.b);
+  $('lr').value=Math.log10(S.lr);$('lrv').textContent=S.lr<.01?S.lr.toFixed(3):S.lr.toFixed(2);
+  $('dist').value=S.dist;$('distv').textContent=S.dist.toFixed(1);$('spread').value=S.spread;$('spreadv').textContent=S.spread.toFixed(2);
+  for(const[g,v]of[['act',S.act],['speed',S.speed],['data',S.data],['add',String(S.add)]])for(const b of $(g).querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.k===v));
+  $('rule').textContent=S.act==='sigmoid'?'Learns by gradient descent on the cross-entropy loss, using all points each epoch: w ← w − η · mean((ŷ − y) · x).':'Learns with the perceptron rule, one point at a time, only on mistakes: w ← w + η · (y − ŷ) · x.';
+  $('lgd').style.visibility=S.act==='sigmoid'?'visible':'hidden';
+  $('acc').textContent=s.n?pct(s.acc):'–';$('accn').textContent=s.ok+' of '+s.n+' correct';
+  $('loss').textContent=S.act==='sigmoid'&&s.n?s.loss.toFixed(3):'–';$('lossn').textContent=S.act==='sigmoid'?'cross-entropy':'none for step';
+  $('ep').textContent=S.epoch;$('eqn').textContent=lineEq();$('msg').textContent=S.msg||autoMsg();
+  drawPlane();drawNeuron();drawCharts();
+  if($('pt').open)$('code').textContent=code();
+}
+function pos(e){const r=$('pc').getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+function hit(q){
+  const L=G.line;
+  if(L){if(Math.hypot(q.x-L.B[0],q.y-L.B[1])<18)return{t:'tip'};if(Math.hypot(q.x-L.A[0],q.y-L.A[1])<14)return{t:'line'}}
+  let bi=-1,bd=11;S.pts.forEach((p,i)=>{const d=Math.hypot(G.sx(p.x)-q.x,G.sy(p.y)-q.y);if(d<bd){bd=d;bi=i}});
+  if(bi>=0)return{t:'pt',i:bi};
+  if(L&&Math.abs((q.x-L.A[0])*L.u[1]-(q.y-L.A[1])*L.u[0])<9)return{t:'line'};
+  return{t:''};
+}
+const cv=$('pc');
+cv.addEventListener('pointerdown',e=>{
+  const q=pos(e),h=hit(q);
+  if(h.t==='tip'||h.t==='line'){
+    if(S.run)stop();
+    const qd=[G.ix(q.x),G.iy(q.y)];S.anc=G.line.p0.slice();
+    S.drag={t:h.t,q0:qd,b0:S.b,a0:S.anc.slice(),mag:Math.hypot(S.w1,S.w2)};
+    cv.setPointerCapture(e.pointerId);e.preventDefault();return;
+  }
+  if(h.t==='pt'){S.sel=h.i;render();return}
+  if(S.add){const x=G.ix(q.x),y=G.iy(q.y);if(x>V.x0&&x<V.x1&&y>V.y0&&y<V.y1){S.pts.push({x,y,c:S.add-1});S.sel=S.pts.length-1;render()}}
+});
+cv.addEventListener('pointermove',e=>{
+  const q=pos(e),D=S.drag;
+  if(D){
+    const qd=[G.ix(q.x),G.iy(q.y)];
+    if(D.t==='tip'){const a=Math.atan2(qd[1]-D.a0[1],qd[0]-D.a0[0]);S.w1=D.mag*Math.cos(a);S.w2=D.mag*Math.sin(a);S.b=-(S.w1*D.a0[0]+S.w2*D.a0[1])}
+    else{const dx=qd[0]-D.q0[0],dy=qd[1]-D.q0[1];S.b=D.b0-(S.w1*dx+S.w2*dy);S.anc=[D.a0[0]+dx,D.a0[1]+dy]}
+    S.msg='';render();return;
+  }
+  const h=hit(q);
+  cv.style.cursor=h.t==='tip'?'grab':h.t==='line'?'move':h.t==='pt'?'pointer':S.add?'copy':'default';
+  const hv=h.t==='pt'?h.i:-1;if(hv!==S.hover){S.hover=hv;render()}
+});
+const endDrag=()=>{if(S.drag){S.drag=null;const L=lineGeom();if(L&&(L.p0[0]<V.x0||L.p0[0]>V.x1||L.p0[1]<V.y0||L.p0[1]>V.y1))S.anc=[3,1];render()}};
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
+cv.addEventListener('pointerleave',()=>{if(!S.drag&&S.hover>=0){S.hover=-1;render()}});
+for(const id of['w1','w2','b'])$(id).addEventListener('input',e=>{S[id]=+e.target.value;S.msg='';render()});
+$('lr').addEventListener('input',e=>{S.lr=10**+e.target.value;render()});
+$('dist').addEventListener('input',e=>{S.dist=+e.target.value;gen();clearHist();render()});
+$('spread').addEventListener('input',e=>{S.spread=+e.target.value;gen();clearHist();render()});
+$('act').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k){S.act=k;S.msg='';render()}});
+$('speed').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k){S.speed=k;render()}});
+$('data').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k&&k!==S.data){S.data=k;gen();clearHist();render()}});
+$('add').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k){S.add=+k;render()}});
+$('train').addEventListener('click',()=>S.run?stop():start());
+$('one').addEventListener('click',()=>{if(S.run)stop();S.msg='';tick();render()});
+$('clear').addEventListener('click',()=>{if(S.run)stop();clearHist();render()});
+$('x2').addEventListener('click',()=>{S.w1*=2;S.w2*=2;S.b*=2;S.msg='';render()});
+$('half').addEventListener('click',()=>{S.w1/=2;S.w2/=2;S.b/=2;S.msg='';render()});
+$('rand').addEventListener('click',()=>{const r=Math.random,a=r()*2*Math.PI,g=.6+r()*1.2,px=1+r()*4,py=-1+r()*4;S.w1=g*Math.cos(a);S.w2=g*Math.sin(a);S.b=-(S.w1*px+S.w2*py);S.anc=[3,1];S.msg='';render()});
+$('resample').addEventListener('click',()=>{S.seed++;gen();clearHist();render()});
+$('pt').addEventListener('toggle',()=>{if($('pt').open)$('code').textContent=code()});
+$('copy').addEventListener('click',()=>{const b=$('copy');navigator.clipboard.writeText(code()).then(()=>{b.textContent='Copied'},()=>{b.textContent='Select the code to copy it'}).finally(()=>setTimeout(()=>{b.textContent='Copy'},1800))});
+document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{
+  const s=SITS[+b.dataset.s];if(S.run)stop();
+  Object.assign(S,{act:s.act,data:s.data,dist:s.dist,spread:s.spread,seed:s.seed,w1:s.w[0],w2:s.w[1],b:s.w[2],lr:.1,speed:'normal',add:0,sel:0,anc:[3,1]});
+  shuf=rng(s.seed);gen();clearHist();render();
+  $('lab').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+}));
+const ro=new ResizeObserver(()=>render());
+for(const id of['pbox','ca','cl'])ro.observe($(id));
+const mo=new MutationObserver(()=>{readTok();render()});
+mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+const mq=matchMedia('(prefers-color-scheme: dark)');
+mq.addEventListener('change',()=>{readTok();render()});
+readTok();gen();render();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loss landscape</title>
+<meta name="claude:search" content="An interactive lab where gradient descent walks across the loss landscape of a straight line fitted to noisy points. A contour map of the loss over weight and bias shows every training step; students change the learning rate, batch size, starting point, noise and input offset. Also a learning-rate sweep and a 100-run experiment where a tiny ReLU network sometimes gets stuck, like a contour-map playground for gradient descent.">
+<style>
+/* VOICE everyday teaching tool, calm and exact, same family as the perceptron and back-propagation pages
+   IDEA a topographic map: the loss is terrain over the (w, b) plane and training is a walk downhill
+   PICTURE the contour map, blue deepening into the valley, the trail of steps, start ring and orange current point
+   COLOUR warm paper ground and ink, blue for low loss and data, orange for the current point and line, red for errors
+   TYPE system sans for text, monospace for numbers
+   LAYOUT laptop: controls | map | data and loss curve; 720px: map | controls, then data and curve; phone: map, readouts, controls */
+:root{color-scheme:light;--bg:#faf9f5;--card:#ffffff;--ink:#1a1a1a;--muted:#666666;--border:rgba(11,11,11,.12);--neutral:#f0eee6;--grid:#e6e3da;--axis:#b5b5b5;--blue:#257de0;--orange:#f47230;--bink:#1d64b8;--oink:#b9481a;--red:#c93a3b;--green:#008a17}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1f1e1d;--card:#262624;--ink:#efefef;--muted:#a3a3a3;--border:rgba(255,255,255,.12);--neutral:#30302e;--grid:#353533;--axis:#5a5a58;--blue:#4b9cf0;--orange:#ef7a3c;--bink:#7ab6f5;--oink:#f39a66;--red:#eb6263;--green:#2fbf47}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1f1e1d;--card:#262624;--ink:#efefef;--muted:#a3a3a3;--border:rgba(255,255,255,.12);--neutral:#30302e;--grid:#353533;--axis:#5a5a58;--blue:#4b9cf0;--orange:#ef7a3c;--bink:#7ab6f5;--oink:#f39a66;--red:#eb6263;--green:#2fbf47}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+main{max-width:1320px;margin:0 auto;padding:28px max(2.5vw,16px) 56px}
+h1{font-size:36px;line-height:1.05;letter-spacing:-.02em;font-weight:650;margin:0 0 8px}
+h2{font-size:22px;line-height:1.2;font-weight:600;margin:44px 0 6px}
+h3{font-size:16px;font-weight:600;margin:0 0 8px}
+p{margin:0 0 10px}
+.sub{color:var(--muted);max-width:72ch;margin:0 0 22px}
+output,.stat .v,.eqn,.big{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+.lab{display:grid;gap:16px;grid-template-columns:300px minmax(0,1fr) 360px;grid-template-areas:"ctl stage side";align-items:start}
+.stage{grid-area:stage}
+.ctl{grid-area:ctl;display:grid;gap:4px 20px;grid-template-columns:minmax(0,1fr)}
+.side{grid-area:side;display:grid;gap:16px}
+.grp{padding:4px 0 12px;border-bottom:1px solid var(--border)}
+.grp:last-child{border-bottom:0;padding-bottom:0}
+.row{margin:0 0 8px}
+.rl{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px;color:var(--muted)}
+.rl output{font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap}
+input[type=range]{width:100%;height:28px;margin:0;accent-color:var(--ink);cursor:pointer}
+button{font:inherit;font-size:15px;color:var(--ink);background:transparent;border:1px solid var(--axis);border-radius:8px;padding:8px 12px;min-height:42px;cursor:pointer}
+button:hover{background:var(--neutral)}
+button:active{transform:scale(.98)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:88px}
+.primary:hover{background:var(--ink);opacity:.88}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 0}
+.seg{display:flex;border:1px solid var(--axis);border-radius:8px;overflow:hidden;margin:0 0 8px}
+.seg button{flex:1;border:0;border-radius:0;min-height:40px;padding:6px 8px;font-size:14px}
+.seg button+button{border-left:1px solid var(--axis)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.lbl{font-size:15px;color:var(--muted);margin:6px 0 4px}
+.note{font-size:14px;color:var(--muted);margin:6px 0 0}
+.hint{font-size:14px;color:var(--muted);margin:0 0 8px}
+.pcard{padding:10px 12px 12px}
+.plane{position:relative;aspect-ratio:1/1;width:100%}
+.plane canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation;cursor:crosshair}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);margin:8px 2px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--orange)}
+.gdot{width:6px;height:6px;border-radius:50%;background:var(--muted)}
+.ring{width:12px;height:12px;border-radius:50%;border:2px solid var(--ink)}
+.ramp{width:34px;height:10px;border-radius:3px;background:linear-gradient(90deg,var(--blue),color-mix(in srgb,var(--blue) 8%,var(--card)));border:1px solid var(--border)}
+.sw{width:18px;border-top:2.5px solid var(--orange)}
+.sw.ink{border-top:1.5px dashed var(--ink)}
+.sw.dot2{border-top:2px dotted var(--muted)}
+.sw.red{border-top:1.5px solid var(--red)}
+.eqn{font-size:14px;margin:8px 2px 0;overflow-wrap:anywhere}
+.eqn+.eqn{margin-top:2px;color:var(--muted)}
+.strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.stat{background:var(--neutral);border-radius:8px;padding:8px 12px}
+.stat .k{display:block;font-size:13px;color:var(--muted)}
+.stat .v{display:block;font-size:24px;font-weight:600;line-height:1.2;white-space:nowrap}
+.stat .s{display:block;font-size:13px;color:var(--muted)}
+.msg{grid-column:1/-1;font-size:14px;margin:0;min-height:1.5em}
+.cap{font-size:14px;color:var(--muted);margin:0 0 4px}
+.fig{position:relative;height:240px}
+.fig.short{height:170px}
+.fig.tall{height:320px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.duo{display:grid;gap:16px;grid-template-columns:300px minmax(0,1fr);align-items:start}
+.trio{display:grid;gap:16px;grid-template-columns:300px minmax(0,1fr) minmax(0,1fr);align-items:start}
+.big{font-size:40px;font-weight:600;line-height:1.1;margin:6px 0 2px}
+.pair{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.sits{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.sit{display:flex;flex-direction:column;gap:8px}
+.sit p{margin:0;font-size:15px}
+.sit .q{font-weight:600}
+.foot{margin-top:auto;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding-top:4px}
+summary{cursor:pointer;color:var(--bink);font-size:15px;padding:4px 0}
+details p{margin-top:6px}
+pre{overflow-x:auto;background:var(--neutral);border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.55;margin:10px 0 0}
+@media (max-width:1199px){
+.lab{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"stage ctl" "side side"}
+.grp{border-bottom:0}
+.side{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.sits{grid-template-columns:repeat(3,minmax(0,1fr))}
+.trio{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.trio>:first-child{grid-column:1/-1}
+}
+@media (max-width:719px){
+h1{font-size:32px}
+.lab{grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "strip" "ctl" "side"}
+.side,.sits,.duo,.trio,.pair{grid-template-columns:minmax(0,1fr)}
+.stage{display:contents}
+.pcard{grid-area:stage}
+.strip{grid-area:strip;position:sticky;top:0;z-index:2;background:var(--bg);margin:-8px 0 0;padding:6px 0}
+.stat{padding:6px 10px}
+.stat .v{font-size:20px}
+.stat .s,.msg:empty{display:none}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Loss landscape</h1>
+<p class="sub">A straight line ŷ = w·x + b is fitted to noisy points. Every pair (w, b) is one possible line with its own loss, so the loss is a landscape over the plane of weights. Gradient descent walks downhill on it, one step at a time.</p>
+
+<section class="lab" id="lab" aria-label="Loss landscape lab">
+  <div class="stage">
+    <div class="card pcard">
+      <p class="hint">Each spot on the map is one line. Click to choose where training starts; hover to read the loss there.</p>
+      <div class="plane" id="mbox"><canvas id="mc" role="img" aria-label="Contour map of the loss over weight w and bias b, with the path taken by gradient descent"></canvas></div>
+      <div class="legend">
+        <span><i class="ramp"></i>Darker blue: lower loss</span>
+        <span><i class="ring"></i>Start</span>
+        <span><i class="gdot"></i>Earlier steps</span>
+        <span><i class="dot"></i>Now</span>
+        <span><i class="sw ink"></i>Next full step</span>
+        <span>+ Bottom of the bowl</span>
+      </div>
+      <p class="eqn" id="cur"></p>
+      <p class="eqn" id="hov">Hover over the map to read the loss at any point.</p>
+    </div>
+    <div class="strip">
+      <div class="stat"><span class="k">Loss now</span><span class="v" id="lnow">–</span><span class="s">mean squared error</span></div>
+      <div class="stat"><span class="k">Minimum</span><span class="v" id="lmin">–</span><span class="s">at the bottom +</span></div>
+      <div class="stat"><span class="k">Steps</span><span class="v" id="steps">0</span><span class="s" id="epochs">0 epochs</span></div>
+      <p class="msg" id="msg" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <div class="card ctl">
+    <div class="grp">
+      <h3>Training</h3>
+      <div class="row"><div class="rl"><label for="lr">Learning rate η</label><output id="lrv" for="lr"></output></div><input type="range" id="lr" min="-3" max="0.3" step="0.01"></div>
+      <p class="lbl">Batch size: points used per step</p>
+      <div class="seg" id="batch" role="group" aria-label="Batch size"><button data-k="all">All</button><button data-k="8">8</button><button data-k="1">1</button></div>
+      <div class="seg" id="speed" role="group" aria-label="Training speed"><button data-k="slow">Slow</button><button data-k="normal">Normal</button><button data-k="fast">Fast</button></div>
+      <div class="btns"><button class="primary" id="train" aria-pressed="false">Train</button><button id="one">1 step</button><button id="back">Back to start</button></div>
+    </div>
+    <div class="grp">
+      <h3>Starting point</h3>
+      <p class="note" style="margin:0 0 8px">Click the map to choose it. Now: <span id="startv"></span></p>
+      <div class="btns"><button id="rstart">Random start</button></div>
+    </div>
+    <div class="grp">
+      <h3>Data</h3>
+      <div class="row"><div class="rl"><label for="N">Number of points</label><output id="Nv" for="N"></output></div><input type="range" id="N" min="3" max="100" step="1"></div>
+      <div class="row"><div class="rl"><label for="noise">Noise</label><output id="noisev" for="noise"></output></div><input type="range" id="noise" min="0.05" max="2" step="0.05"></div>
+      <div class="row"><div class="rl"><label for="off">Input offset (centre of x)</label><output id="offv" for="off"></output></div><input type="range" id="off" min="0" max="4" step="0.1"></div>
+      <div class="btns"><button id="resample">New sample</button></div>
+      <p class="note">Start: 30 points with y = x + 0.5·randn and η = 0.05, as in notebook 1.</p>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h3>The data and the line</h3>
+      <div class="fig"><canvas id="dc" role="img" aria-label="Data points with the current line, the best line and the true rule y = x"></canvas></div>
+      <div class="legend">
+        <span><i class="sw"></i>Current line</span>
+        <span><i class="sw ink"></i>Best line</span>
+        <span><i class="sw dot2"></i>True rule y = x</span>
+        <span><i class="sw red"></i>Errors</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Loss by step</h3>
+      <p class="cap">Log scale: each grid line is 10 times the one below</p>
+      <div class="fig short"><canvas id="lc" role="img" aria-label="Loss after each step, on a log scale, with the lowest possible loss dashed"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<h2>Situations to try</h2>
+<p class="sub">Each button loads a set-up into the lab above. Try it, answer the question, then open the explanation.</p>
+<div class="sits">
+  <div class="card sit">
+    <h3>1. Too small, too big</h3>
+    <p>All points per step, η = 0.01, starting far from the bottom.</p>
+    <p>Press Train. Then press Back to start and train again with η near 0.3, near 0.9 and near 1.1.</p>
+    <p class="q">What does the path look like each time, and why?</p>
+    <div class="foot"><button data-s="0">Load situation 1</button>
+    <details><summary>Explanation</summary><p id="x1">With 0.01 every step is tiny, so the path crawls. Near 0.3 it glides down and stops in about 30 steps. Near 0.9 each step jumps past the valley floor, so the path zig-zags from side to side but still settles. Near 1.1 each jump lands higher than the last: the path flies off the map and the loss explodes. A step is η times the slope, and the slope is steeper higher up, so a step that is too big keeps growing.</p></details></div>
+  </div>
+  <div class="card sit">
+    <h3>2. Mini-batches</h3>
+    <p>One point per step (batch size 1), η = 0.05.</p>
+    <p>Press Train and watch the path. Then try batch 8 and All, pressing Back to start each time.</p>
+    <p class="q">Why is the path so shaky, and why would anyone use it?</p>
+    <div class="foot"><button data-s="1">Load situation 2</button>
+    <details><summary>Explanation</summary><p>Each step only looks at one point (ringed in the data plot), so its slope is a rough guess of the true slope: right on average, wrong in detail. The path wobbles, and near the bottom it never settles because each new point pulls a little differently. But a step costs 1 point instead of 30, so in the same time you take 30 times more steps. With big datasets that is the only practical choice, which is why the notebooks use a DataLoader with a batch size.</p></details></div>
+  </div>
+  <div class="card sit">
+    <h3>3. Inputs far from zero</h3>
+    <p>Input offset 3: every x is around 3. η = 0.08.</p>
+    <p>Press Train. Then set the offset back to 0 and train again with η = 0.3.</p>
+    <p class="q">Why does the path zig-zag across a narrow valley and then crawl along it?</p>
+    <div class="foot"><button data-s="2">Load situation 3</button>
+    <details><summary>Explanation</summary><p>When every x is near 3, raising w a little and lowering b by three times as much gives almost the same line, so the bowl stretches into a long narrow valley. The learning rate must be small enough not to overshoot across the narrow direction, and that makes it far too small along the long one. Centred inputs make the bowl round, so one learning rate suits every direction. That is one reason inputs are normalised before training.</p></details></div>
+  </div>
+  <div class="card sit">
+    <h3>4. Where you start</h3>
+    <p>η = 0.3, starting in the bottom-right corner of the map.</p>
+    <p>Click several places on the map and press Train each time.</p>
+    <p class="q">Does the starting point change where training ends?</p>
+    <div class="foot"><button data-s="3">Load situation 4</button>
+    <details><summary>Explanation</summary><p>No. A straight line with squared error has a single bowl-shaped loss, so downhill leads to the same bottom from anywhere. Networks with ReLUs are different: their landscape has flat plateaus and several valleys, so the start matters. The 100-run experiment further down shows it.</p></details></div>
+  </div>
+  <div class="card sit">
+    <h3>5. Noise and few points</h3>
+    <p>Only 5 points, with a lot of noise.</p>
+    <p>Train until it stops. Compare the best line with the dotted true rule y = x. Then raise the number of points.</p>
+    <p class="q">Why does the loss not reach 0, and why is the best line not y = x?</p>
+    <div class="foot"><button data-s="4">Load situation 5</button>
+    <details><summary>Explanation</summary><p>The noise is random, so no line can predict it: the lowest possible loss stays well above 0, set by the noise. With 5 points, chance decides where they fall, so the line that fits them best can be far from the true rule. With more points the luck averages out and the best line moves towards y = x. This is notebook 1's question: how much data is enough?</p></details></div>
+  </div>
+</div>
+
+<h2>Learning-rate sweep: too small is slow, too big explodes</h2>
+<p class="sub">The same straight line trained from the lab's starting point, with the lab's batch size, for a fixed number of epochs, once for each of 40 learning rates. Notebook 3 runs the same kind of sweep. Click a dot to use that rate in the lab.</p>
+<div class="duo">
+  <div class="card">
+    <div class="row"><div class="rl"><label for="swE">Epochs per run</label><output id="swEv" for="swE"></output></div><input type="range" id="swE" min="5" max="200" step="5"></div>
+    <p class="note">On the left, steps are so small that training has not reached the bottom in time. Along the floor, it gets there. Past the edge, every step overshoots more than the last and the run diverges: it ends with a higher loss than it started (red ×). The orange line is the lab's current η.</p>
+    <p class="note" id="swsum"></p>
+  </div>
+  <div class="card">
+    <div class="fig tall"><canvas id="sc" role="img" aria-label="Final loss for each learning rate, both axes on a log scale" style="cursor:pointer"></canvas></div>
+  </div>
+</div>
+
+<h2>Repeat it 100 times: a tiny network can get stuck</h2>
+<p class="sub">Notebook 1 trains Linear(1,1) → ReLU → Linear(1,1), that is ŷ = v·relu(u·x + c) + d, on these same points, 100 times from random starting weights, and counts the runs that end badly. Here is that experiment in one click.</p>
+<div class="trio">
+  <div class="card">
+    <div class="row"><div class="rl"><label for="rlr">Learning rate</label><output id="rlrv" for="rlr"></output></div><input type="range" id="rlr" min="-3" max="-0.5" step="0.01"></div>
+    <div class="row"><div class="rl"><label for="rep">Epochs per run</label><output id="repv" for="rep"></output></div><input type="range" id="rep" min="50" max="2000" step="50"></div>
+    <div class="btns"><button class="primary" id="rerun">Run 100 more</button></div>
+    <p class="big" id="stuckn">–</p>
+    <p class="note" id="stuckt"></p>
+  </div>
+  <div class="card">
+    <h3>Final loss of each run</h3>
+    <div class="fig"><canvas id="hc" role="img" aria-label="Histogram of final losses over 100 runs, with stuck runs in red"></canvas></div>
+  </div>
+  <div class="card">
+    <h3>Two of the runs</h3>
+    <div class="pair">
+      <div><div class="fig short"><canvas id="f1" role="img" aria-label="Fitted curve of the best run"></canvas></div><p class="note" id="f1c"></p></div>
+      <div><div class="fig short"><canvas id="f2" role="img" aria-label="Fitted curve of a stuck run"></canvas></div><p class="note" id="f2c"></p></div>
+    </div>
+  </div>
+</div>
+<p class="sub" style="margin-top:14px">Why it happens: the hidden layer is one ReLU neuron, relu(u·x + c). If a random start, or an early step, makes u·x + c negative for every point, the ReLU gives 0 for all of them and its slope there is 0, so the gradient for u and c is exactly 0 and they never move again: a dead neuron, leaving the flat line ŷ = d. Other runs keep the neuron on for only part of the data and fit only that part. The straight line in the lab has one bowl and never gets stuck; this network has flat plateaus where gradient descent stops. With more hidden neurons it is much rarer for all of them to die at once.</p>
+
+<h2>The same training in PyTorch</h2>
+<p class="sub">What the lab does, written the way notebook 1 writes it. The numbers follow the lab: change a setting and the code changes.</p>
+<details id="pt"><summary>Show the code</summary>
+  <div class="btns"><button id="copy">Copy</button></div>
+  <pre><code id="code"></code></pre>
+</details>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const FONT='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',VW=[-2,4],VB=[-3,3],GN=110;
+const LEV=[.05,.1,.2,.4,.8,1.6,3.2,6.4,12.8,25.6,51.2,102.4,204.8];
+const S={lr:.05,batch:'all',speed:'normal',N:30,noise:.5,off:0,seed:1,start:[-1.5,2.5],w:0,b:0,tr:[],q:[],epoch:0,steps:0,run:false,msg:'',last:[],rlr:.05,rep:500,rseed:1,runs:[],swE:20,sw:[]};
+const SITS=[
+  {lr:.01,batch:'all',N:30,noise:.5,off:0,seed:1,start:[-1.5,2.5]},
+  {lr:.05,batch:'1',N:30,noise:.5,off:0,seed:1,start:[-1.5,2.5]},
+  {lr:.08,batch:'all',N:30,noise:.5,off:3,seed:1,start:[-1,0]},
+  {lr:.3,batch:'all',N:30,noise:.5,off:0,seed:1,start:[3.5,-2.5]},
+  {lr:.3,batch:'all',N:5,noise:1.2,off:0,seed:2,start:[-1.5,2.5]}
+];
+let P=[],ST={},T={},raf=0,lastT=0;
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let shuf=rng(7);
+function gauss(r){let u=0;while(!u)u=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*r())}
+function shuffled(n,r){const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const f2=v=>(Math.abs(v)<.005?0:v).toFixed(2).replace('-','−');
+const fL=v=>!isFinite(v)?'∞':v>=1e4?v.toExponential(1).replace('e+','e'):v>=100?v.toFixed(0):v>=10?v.toFixed(1):v.toFixed(3);
+const fT=v=>String(+v.toFixed(4)).replace('-','−');
+const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+const fLog=v=>{const e=Math.round(Math.log10(v));return e>=-3&&e<=3?String(+(10**e).toPrecision(1)):'10'+String(e).split('').map(ch=>SUP[ch]).join('')};
+const fLr=v=>v.toPrecision(2);
+const loss=(w,b)=>w*w*ST.Sxx+2*w*b*ST.Sx+b*b-2*w*ST.Sxy-2*b*ST.Sy+ST.Syy;
+const gradAll=(w,b)=>[2*(w*ST.Sxx+b*ST.Sx-ST.Sxy),2*(w*ST.Sx+b-ST.Sy)];
+function niceUp(v){const e=10**Math.floor(Math.log10(v));for(const k of[1,2,5,10])if(v<=k*e*1.0001)return k*e;return 10*e}
+function ticks(lo,hi,n){const st=niceUp((hi-lo)/n),out=[];for(let v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st)out.push(+v.toFixed(6));return out}
+function gen(){
+  const r=rng(S.seed*7919+13);P=[];
+  for(let i=0;i<S.N;i++){const x=S.off+gauss(r),g=gauss(r);P.push({x,y:x+S.noise*g})}
+  const n=P.length;let a=0,b=0,c=0,d=0,e=0;
+  for(const p of P){a+=p.x;b+=p.y;c+=p.x*p.x;d+=p.x*p.y;e+=p.y*p.y}
+  a/=n;b/=n;c/=n;d/=n;e/=n;
+  const w=(d-a*b)/Math.max(c-a*a,1e-9);
+  ST={Sx:a,Sy:b,Sxx:c,Sxy:d,Syy:e,w,b:b-w*a};
+  ST.Lmin=Math.max(0,loss(ST.w,ST.b));
+  const tr=(c+1)/2,df=Math.sqrt(((c-1)/2)**2+a*a);
+  ST.l1=tr+df;ST.l2=Math.max(tr-df,1e-9);ST.phi=.5*Math.atan2(2*a,c-1);
+}
+function resetTrail(){S.w=S.start[0];S.b=S.start[1];S.tr=[{w:S.w,b:S.b,L:loss(S.w,S.b)}];S.q=[];S.epoch=0;S.steps=0;S.last=[];S.msg='';shuf=rng(7)}
+function step(){
+  const n=P.length,B=S.batch==='all'?n:Math.min(+S.batch,n);let gw=0,gb=0;
+  if(B>=n){[gw,gb]=gradAll(S.w,S.b);S.last=[];S.epoch++}
+  else{
+    if(!S.q.length)S.q=shuffled(n,shuf);
+    const idx=S.q.splice(0,B);if(!S.q.length)S.epoch++;
+    for(const i of idx){const p=P[i],e=S.w*p.x+S.b-p.y;gw+=e*p.x;gb+=e}
+    gw*=2/idx.length;gb*=2/idx.length;S.last=idx;
+  }
+  const dw=-S.lr*gw,db=-S.lr*gb;S.w+=dw;S.b+=db;S.steps++;
+  const L=loss(S.w,S.b);S.tr.push({w:S.w,b:S.b,L});
+  return{L,move:Math.hypot(dw,db)};
+}
+function tick(){
+  const r=step();
+  if(!isFinite(r.L)||r.L>1e8){stop('Diverged: every step overshoots further than the last. Lower η and press Back to start.');return false}
+  if(S.batch==='all'&&r.move<1e-6){stop('Converged: at the bottom of the bowl the slope is almost zero, so the steps stop.');return false}
+  if(S.steps>=5000){stop('Stopped after 5000 steps.');return false}
+  return true;
+}
+function loop(t){
+  if(!S.run)return;
+  let k=S.speed==='fast'?10:1;
+  if(S.speed==='slow'){if(t-lastT<250)k=0;else lastT=t}
+  for(let i=0;i<k;i++)if(!tick()){render(false);return}
+  render(false);raf=requestAnimationFrame(loop);
+}
+function start(){if(S.run)return;S.run=true;S.msg='';lastT=0;$('train').textContent='Pause';$('train').setAttribute('aria-pressed','true');raf=requestAnimationFrame(loop)}
+function stop(m){S.run=false;cancelAnimationFrame(raf);$('train').textContent='Train';$('train').setAttribute('aria-pressed','false');if(m)S.msg=m}
+function sweep(){
+  const out=[],n=40,lo=-3,hi=Math.log10(2),N=P.length,B=S.batch==='all'?N:Math.min(+S.batch,N),L0=loss(S.start[0],S.start[1]);
+  for(let k=0;k<n;k++){
+    const lr=10**(lo+(hi-lo)*k/(n-1)),r=rng(1234+k);let w=S.start[0],b=S.start[1];
+    for(let e=0;e<S.swE;e++){
+      if(B>=N){const[gw,gb]=gradAll(w,b);w-=lr*gw;b-=lr*gb}
+      else{const ix=shuffled(N,r);for(let s=0;s<N;s+=B){let gw=0,gb=0;const bt=ix.slice(s,s+B);for(const i of bt){const p=P[i],er=w*p.x+b-p.y;gw+=er*p.x;gb+=er}w-=lr*2*gw/bt.length;b-=lr*2*gb/bt.length}}
+      if(!(Math.abs(w)<1e6&&Math.abs(b)<1e6))break;
+    }
+    const L=loss(w,b);out.push({lr,L:isFinite(L)&&L<=L0?L:Infinity});
+  }
+  S.sw=out;
+}
+function runRelu(){
+  const r=rng(S.rseed*104729+7),n=P.length,res=[];
+  for(let k=0;k<100;k++){
+    let u=2*r()-1,c=2*r()-1,v=2*r()-1,d=2*r()-1;
+    for(let e=0;e<S.rep;e++){
+      let gu=0,gc=0,gv=0,gd=0;
+      for(const p of P){const h=u*p.x+c,a=h>0?h:0,er=v*a+d-p.y;gd+=er;gv+=er*a;if(h>0){gu+=er*v*p.x;gc+=er*v}}
+      const k2=2*S.rlr/n;u-=k2*gu;c-=k2*gc;v-=k2*gv;d-=k2*gd;
+      if(!isFinite(u+c+v+d))break;
+    }
+    let L=0,act=0;
+    for(const p of P){const h=u*p.x+c,a=h>0?h:0,er=v*a+d-p.y;L+=er*er;if(h>0)act++}
+    L/=n;res.push({u,c,v,d,L:isFinite(L)?L:Infinity,act});
+  }
+  S.runs=res;
+}
+function readTok(){const cs=getComputedStyle(document.documentElement);for(const k of['bg','card','ink','muted','border','grid','axis','blue','orange','red'])T[k]=cs.getPropertyValue('--'+k).trim()}
+const hx=h=>{h=h.replace('#','');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16))};
+function frame(cv,o){
+  const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return null;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  const m=o.m||{l:58,r:12,t:12,b:40},pw=W-m.l-m.r,ph=H-m.t-m.b;
+  const tx=o.xlog?Math.log10:v=>v,ty=o.ylog?Math.log10:v=>v,X0=tx(o.x0),X1=tx(o.x1),Y0=ty(o.y0),Y1=ty(o.y1);
+  const sx=v=>m.l+(tx(v)-X0)/(X1-X0)*pw,sy=v=>m.t+(Y1-ty(v))/(Y1-Y0)*ph;
+  const F={c,W,H,m,pw,ph,sx,sy,ix:px=>o.x0+(px-m.l)/pw*(o.x1-o.x0),iy:py=>o.y1-(py-m.t)/ph*(o.y1-o.y0)};
+  if(o.bg)o.bg(F);
+  c.font='13px '+FONT;c.lineWidth=1;c.fillStyle=T.muted;c.textAlign='center';c.textBaseline='top';
+  for(const v of o.xt||[]){const x=Math.round(sx(v))+.5;c.strokeStyle=T.grid;c.globalAlpha=o.ga??1;c.beginPath();c.moveTo(x,m.t);c.lineTo(x,m.t+ph);c.stroke();c.globalAlpha=1;c.fillText((o.xf||fT)(v),x,m.t+ph+5)}
+  c.textAlign='right';c.textBaseline='middle';
+  for(const v of o.yt||[]){const y=Math.round(sy(v))+.5;c.strokeStyle=T.grid;c.globalAlpha=o.ga??1;c.beginPath();c.moveTo(m.l,y);c.lineTo(m.l+pw,y);c.stroke();c.globalAlpha=1;c.fillText((o.yf||fT)(v),m.l-6,y)}
+  c.strokeStyle=T.axis;c.beginPath();c.moveTo(m.l,m.t+ph+.5);c.lineTo(m.l+pw,m.t+ph+.5);c.moveTo(m.l-.5,m.t);c.lineTo(m.l-.5,m.t+ph);c.stroke();
+  if(o.xl){c.textAlign='center';c.textBaseline='bottom';c.fillText(o.xl,m.l+pw/2,H-1)}
+  if(o.yl){c.save();c.translate(10,m.t+ph/2);c.rotate(-Math.PI/2);c.textAlign='center';c.textBaseline='middle';c.fillText(o.yl,0,0);c.restore()}
+  return F;
+}
+function clip(F){F.c.save();F.c.beginPath();F.c.rect(F.m.l,F.m.t,F.pw,F.ph);F.c.clip()}
+function arrow(c,A,B,col,dash){
+  const L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<4)return;
+  const ux=(B[0]-A[0])/L,uy=(B[1]-A[1])/L;
+  c.strokeStyle=col;c.fillStyle=col;c.lineWidth=1.5;c.setLineDash(dash||[]);c.beginPath();c.moveTo(A[0],A[1]);c.lineTo(B[0]-ux*7,B[1]-uy*7);c.stroke();c.setLineDash([]);
+  c.beginPath();c.moveTo(B[0],B[1]);c.lineTo(B[0]-ux*10-uy*4.5,B[1]-uy*10+ux*4.5);c.lineTo(B[0]-ux*10+uy*4.5,B[1]-uy*10-ux*4.5);c.closePath();c.fill();
+}
+const off=document.createElement('canvas');off.width=off.height=GN;
+const octx=off.getContext('2d'),img=octx.createImageData(GN,GN);
+let MF=null;
+function drawMap(){
+  MF=frame($('mc'),{x0:VW[0],x1:VW[1],y0:VB[0],y1:VB[1],xt:[-2,-1,0,1,2,3,4],yt:[-3,-2,-1,0,1,2,3],xl:'weight w',yl:'bias b',m:{l:44,r:8,t:8,b:42},ga:.45,bg:F=>{
+    const base=hx(T.card),bl=hx(T.blue),d=img.data,Lf=Math.max(ST.Lmin,1e-3);
+    const Lhi=Math.max(loss(VW[0],VB[0]),loss(VW[0],VB[1]),loss(VW[1],VB[0]),loss(VW[1],VB[1])),den=Math.log(Lhi/Lf);
+    for(let j=0;j<GN;j++){const b=VB[1]-(j+.5)/GN*(VB[1]-VB[0]);for(let i=0;i<GN;i++){
+      const w=VW[0]+(i+.5)/GN*(VW[1]-VW[0]),t=Math.min(1,Math.max(0,Math.log(Math.max(loss(w,b),Lf)/Lf)/den)),a=.06+.62*(1-t)**1.6,k=(j*GN+i)*4;
+      d[k]=base[0]+(bl[0]-base[0])*a;d[k+1]=base[1]+(bl[1]-base[1])*a;d[k+2]=base[2]+(bl[2]-base[2])*a;d[k+3]=255}}
+    octx.putImageData(img,0,0);F.c.imageSmoothingEnabled=true;F.c.drawImage(off,F.m.l,F.m.t,F.pw,F.ph);
+  }});
+  if(!MF)return;
+  const F=MF,c=F.c,{sx,sy}=F;clip(F);
+  const e1=[Math.cos(ST.phi),Math.sin(ST.phi)],e2=[-e1[1],e1[0]];
+  c.strokeStyle=T.ink;c.globalAlpha=.25;c.lineWidth=1;
+  for(const dl of LEV){const r1=Math.sqrt(dl/ST.l1),r2=Math.sqrt(dl/ST.l2);c.beginPath();
+    for(let k=0;k<=144;k++){const a=k/144*2*Math.PI,ca=Math.cos(a)*r1,sa=Math.sin(a)*r2,w=ST.w+ca*e1[0]+sa*e2[0],b=ST.b+ca*e1[1]+sa*e2[1];k?c.lineTo(sx(w),sy(b)):c.moveTo(sx(w),sy(b))}
+    c.stroke()}
+  c.globalAlpha=1;
+  const X=sx(ST.w),Y=sy(ST.b);c.strokeStyle=T.ink;c.lineWidth=2;c.beginPath();c.moveTo(X-7,Y);c.lineTo(X+7,Y);c.moveTo(X,Y-7);c.lineTo(X,Y+7);c.stroke();
+  const tr=S.tr,st=Math.max(1,Math.ceil(tr.length/1500));
+  c.strokeStyle=T.muted;c.lineWidth=1.25;c.lineJoin='round';c.beginPath();
+  for(let i=0;i<tr.length;i+=st){const p=tr[i];i?c.lineTo(sx(p.w),sy(p.b)):c.moveTo(sx(p.w),sy(p.b))}
+  c.lineTo(sx(S.w),sy(S.b));c.stroke();
+  c.fillStyle=T.muted;for(let i=Math.max(1,tr.length-400);i<tr.length-1;i++){c.beginPath();c.arc(sx(tr[i].w),sy(tr[i].b),2.5,0,7);c.fill()}
+  c.strokeStyle=T.ink;c.lineWidth=2;c.beginPath();c.arc(sx(S.start[0]),sy(S.start[1]),6,0,7);c.stroke();
+  const[gw,gb]=gradAll(S.w,S.b),cur=[sx(S.w),sy(S.b)];
+  if(isFinite(gw))arrow(c,cur,[sx(S.w-S.lr*gw),sy(S.b-S.lr*gb)],T.ink,[4,3]);
+  c.beginPath();c.arc(cur[0],cur[1],7,0,7);c.fillStyle=T.orange;c.fill();c.strokeStyle=T.card;c.lineWidth=2;c.stroke();
+  c.restore();
+}
+function dataRange(){const pad=2.2*S.noise;return{x0:S.off-3.2,x1:S.off+3.2,y0:S.off-3.2-pad,y1:S.off+3.2+pad}}
+function dataFrame(cv,small){
+  const R=dataRange(),w=cv.clientWidth,nx=w<260?3:6;
+  return frame(cv,{...R,xt:ticks(R.x0,R.x1,nx),yt:ticks(R.y0,R.y1,small?3:5),xl:small?'':'x',yl:small?'':'y',m:small?{l:34,r:8,t:8,b:24}:{l:40,r:10,t:10,b:38}});
+}
+function drawData(){
+  const F=dataFrame($('dc'));if(!F)return;const c=F.c,{sx,sy}=F,R=dataRange();clip(F);
+  c.strokeStyle=T.red;c.globalAlpha=.55;c.lineWidth=1.25;c.beginPath();
+  for(const p of P){c.moveTo(sx(p.x),sy(p.y));c.lineTo(sx(p.x),sy(S.w*p.x+S.b))}c.stroke();c.globalAlpha=1;
+  const ln=(w,b,col,wd,dash)=>{c.strokeStyle=col;c.lineWidth=wd;c.setLineDash(dash);c.beginPath();c.moveTo(sx(R.x0),sy(w*R.x0+b));c.lineTo(sx(R.x1),sy(w*R.x1+b));c.stroke();c.setLineDash([])};
+  ln(1,0,T.muted,2,[2,4]);ln(ST.w,ST.b,T.ink,1.5,[6,4]);ln(S.w,S.b,T.orange,2.5,[]);
+  for(const p of P){c.beginPath();c.arc(sx(p.x),sy(p.y),4.5,0,7);c.fillStyle=T.blue;c.fill();c.strokeStyle=T.card;c.lineWidth=1.5;c.stroke()}
+  c.strokeStyle=T.orange;c.lineWidth=2;for(const i of S.last){const p=P[i];c.beginPath();c.arc(sx(p.x),sy(p.y),9,0,7);c.stroke()}
+  c.restore();
+}
+function logRange(vals){
+  const lo=10**Math.floor(Math.log10(Math.max(ST.Lmin,1e-3)*.95)),fin=vals.filter(v=>isFinite(v));
+  const hi=Math.min(1e8,10**Math.ceil(Math.log10(Math.max(lo*100,...fin))));
+  const dec=Math.round(Math.log10(hi/lo)),sk=dec>6?2:1,yt=[];
+  for(let e=0;e<=dec;e+=sk)yt.push(lo*10**e);
+  return{lo,hi,yt};
+}
+function drawLoss(){
+  const v=S.tr.map(t=>t.L),R=logRange(v),n=Math.max(10,v.length-1);
+  const F=frame($('lc'),{x0:0,x1:n,y0:R.lo,y1:R.hi,ylog:true,yt:R.yt,yf:fLog,xt:ticks(0,n,4),xl:'step',m:{l:50,r:12,t:10,b:38}});if(!F)return;
+  const c=F.c,{sx,sy}=F;clip(F);
+  c.strokeStyle=T.muted;c.setLineDash([5,4]);c.lineWidth=1.25;c.beginPath();const y=sy(Math.max(ST.Lmin,R.lo));c.moveTo(F.m.l,y);c.lineTo(F.m.l+F.pw,y);c.stroke();c.setLineDash([]);
+  const st=Math.max(1,Math.ceil(v.length/600));c.strokeStyle=T.orange;c.lineWidth=2;c.lineJoin='round';c.beginPath();
+  for(let i=0;i<v.length;i+=st){const yy=sy(Math.min(Math.max(v[i],R.lo),R.hi));i?c.lineTo(sx(i),yy):c.moveTo(sx(i),yy)}
+  c.lineTo(sx(v.length-1),sy(Math.min(Math.max(v[v.length-1],R.lo),R.hi)));c.stroke();
+  c.restore();
+  c.fillStyle=T.muted;c.font='13px '+FONT;c.textAlign='right';c.textBaseline='bottom';c.fillText('lowest possible',F.m.l+F.pw-4,y-3);
+}
+let SF=null;
+function drawSweep(){
+  const D=S.sw,R=logRange(D.map(d=>d.L));
+  SF=frame($('sc'),{x0:.001,x1:2,y0:R.lo,y1:R.hi,xlog:true,ylog:true,xt:[.001,.01,.1,1],yt:R.yt,xf:v=>String(v),yf:fLog,xl:'learning rate η (log scale)',yl:'loss after training (log)',m:{l:62,r:14,t:14,b:42}});
+  if(!SF)return;const F=SF,c=F.c,{sx,sy}=F;clip(F);
+  c.strokeStyle=T.muted;c.setLineDash([5,4]);c.lineWidth=1.25;c.beginPath();c.moveTo(F.m.l,sy(Math.max(ST.Lmin,R.lo)));c.lineTo(F.m.l+F.pw,sy(Math.max(ST.Lmin,R.lo)));c.stroke();c.setLineDash([]);
+  c.strokeStyle=T.orange;c.lineWidth=2;c.beginPath();c.moveTo(sx(S.lr),F.m.t);c.lineTo(sx(S.lr),F.m.t+F.ph);c.stroke();
+  c.strokeStyle=T.ink;c.lineWidth=1.5;c.beginPath();let pen=false;
+  for(const d of D){if(!isFinite(d.L)){pen=false;continue}const x=sx(d.lr),y=sy(Math.max(d.L,R.lo));pen?c.lineTo(x,y):c.moveTo(x,y);pen=true}c.stroke();
+  for(const d of D){const x=sx(d.lr);
+    if(isFinite(d.L)){c.beginPath();c.arc(x,sy(Math.max(d.L,R.lo)),3.5,0,7);c.fillStyle=T.ink;c.fill()}
+    else{const y=F.m.t+8;c.strokeStyle=T.red;c.lineWidth=2;c.beginPath();c.moveTo(x-4,y-4);c.lineTo(x+4,y+4);c.moveTo(x+4,y-4);c.lineTo(x-4,y+4);c.stroke()}}
+  c.restore();
+  const fin=D.filter(d=>isFinite(d.L)),best=fin.reduce((a,d)=>d.L<a.L?d:a,fin[0]||{lr:0,L:Infinity}),div=D.find(d=>!isFinite(d.L));
+  $('swsum').textContent=(fin.length?`Lowest loss at η ≈ ${fLr(best.lr)}. `:'')+(div?`Diverges from η ≈ ${fLr(div.lr)}.`:'No run diverged up to η = 2.');
+}
+const thr=()=>1.5*ST.Lmin+.05;
+function drawRuns(){
+  const R=S.runs,th=thr(),fin=R.filter(r=>isFinite(r.L)).map(r=>r.L),vy=ST.Syy-ST.Sy**2;
+  const stuck=R.filter(r=>r.L>th),dv=R.length-fin.length;
+  $('stuckn').textContent=stuck.length+' of 100';
+  $('stuckt').textContent=`runs got stuck: their final loss is above ${fL(th)}, more than 1.5 times the best straight-line loss (${fL(ST.Lmin)}).`+(dv?` ${dv} diverged.`:'')+' The notebook used a fixed 0.25, which only suits noise 0.5.';
+  const hi=niceUp(Math.max(vy*1.1,th*1.3,...fin)),nb=24,bins=new Array(nb).fill(0);
+  for(const L of fin)bins[Math.min(nb-1,Math.floor(L/hi*nb))]++;
+  const ym=niceUp(Math.max(5,...bins));
+  const F=frame($('hc'),{x0:0,x1:hi,y0:0,y1:ym,xt:ticks(0,hi,4),yt:ticks(0,ym,4),xl:'final loss',yl:'runs',m:{l:46,r:12,t:20,b:40}});
+  if(F){const c=F.c,{sx,sy}=F;
+    bins.forEach((k,i)=>{if(!k)return;const x0=sx(i*hi/nb)+1,x1=sx((i+1)*hi/nb)-1;c.fillStyle=(i+.5)*hi/nb>th?T.red:T.ink;c.fillRect(x0,sy(k),Math.max(1,x1-x0),sy(0)-sy(k))});
+    c.strokeStyle=T.red;c.setLineDash([5,4]);c.lineWidth=1.5;c.beginPath();c.moveTo(sx(th),F.m.t-6);c.lineTo(sx(th),F.m.t+F.ph);c.stroke();c.setLineDash([]);
+    c.fillStyle=T.red;c.font='13px '+FONT;c.textAlign='left';c.textBaseline='top';c.fillText('stuck →',sx(th)+5,2)}
+  const bestR=R.reduce((a,r)=>r.L<a.L?r:a,R[0]),ss=stuck.slice().sort((a,b)=>a.L-b.L),ex=ss[Math.floor(ss.length/2)];
+  drawFit($('f1'),bestR,T.ink);
+  $('f1c').textContent=bestR?`Best run: loss ${fL(bestR.L)}. The neuron is on for ${bestR.act} of ${P.length} points.`:'';
+  if(ex){drawFit($('f2'),ex,T.red);
+    $('f2c').textContent=`A stuck run: loss ${fL(ex.L)}. `+(ex.act===0?'Dead neuron: off for every point, so the model is the flat line ŷ = d.':`The neuron is on for only ${ex.act} of ${P.length} points, so the model is flat for the rest.`)}
+  else{drawFit($('f2'),null,T.red);$('f2c').textContent='No run got stuck with these settings.'}
+}
+function drawFit(cv,r,col){
+  const F=dataFrame(cv,true);if(!F)return;const c=F.c,{sx,sy}=F,R=dataRange();clip(F);
+  for(const p of P){c.beginPath();c.arc(sx(p.x),sy(p.y),3,0,7);c.fillStyle=T.blue;c.globalAlpha=.6;c.fill();c.globalAlpha=1}
+  if(r&&isFinite(r.L)){c.strokeStyle=col;c.lineWidth=2.5;c.beginPath();for(let k=0;k<=120;k++){const x=R.x0+(R.x1-R.x0)*k/120,h=r.u*x+r.c,y=r.v*(h>0?h:0)+r.d;k?c.lineTo(sx(x),sy(y)):c.moveTo(sx(x),sy(y))}c.stroke()}
+  c.restore();
+}
+function code(){
+  const bs=S.batch==='all'?0:+S.batch,n=v=>v.toFixed(2);
+  const head=`import torch
+import torch.nn as nn
+${bs?'from torch.utils.data import TensorDataset, DataLoader\n':''}
+N = ${S.N}
+x = torch.randn(N, 1) + ${S.off.toFixed(1)}           # inputs centred on ${S.off.toFixed(1)}
+y = x + torch.randn(N, 1) * ${S.noise.toFixed(2)}      # true rule y = x, plus noise
+
+model = nn.Linear(1, 1)                     # ŷ = w·x + b
+with torch.no_grad():                       # start where the lab starts
+    model.weight[:] = ${n(S.start[0])}
+    model.bias[:]   = ${n(S.start[1])}
+
+lossfun   = nn.MSELoss()
+optimizer = torch.optim.SGD(model.parameters(), lr=${fLr(S.lr)})
+`;
+  return head+(bs?`loader = DataLoader(TensorDataset(x, y), batch_size=${bs}, shuffle=True)
+
+for epoch in range(100):
+    for xb, yb in loader:                   # one step per mini-batch
+        loss = lossfun(model(xb), yb)
+        optimizer.zero_grad()
+        loss.backward()                     # slope from this batch only
+        optimizer.step()`:`
+for epoch in range(100):                    # all points: one step per epoch
+    loss = lossfun(model(x), y)
+    optimizer.zero_grad()
+    loss.backward()                         # dL/dw and dL/db
+    optimizer.step()                        # w ← w − lr·dL/dw, same for b`);
+}
+function autoMsg(){
+  if(S.w<VW[0]||S.w>VW[1]||S.b<VB[0]||S.b>VB[1])return'The current point has left the map.';
+  return'';
+}
+function render(full){
+  $('lr').value=Math.log10(S.lr);$('lrv').textContent=fLr(S.lr);
+  for(const[g,v]of[['batch',S.batch],['speed',S.speed]])for(const b of $(g).querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.k===v));
+  $('N').value=S.N;$('Nv').textContent=S.N;$('noise').value=S.noise;$('noisev').textContent=S.noise.toFixed(2);$('off').value=S.off;$('offv').textContent=S.off.toFixed(1);
+  $('startv').textContent=`w = ${f2(S.start[0])}, b = ${f2(S.start[1])}`;
+  const L=S.tr[S.tr.length-1].L;
+  $('lnow').textContent=fL(L);$('lmin').textContent=fL(ST.Lmin);$('steps').textContent=S.steps;$('epochs').textContent=S.epoch+(S.epoch===1?' epoch':' epochs');
+  $('cur').textContent=`Now: w = ${f2(S.w)}, b = ${f2(S.b)}, line ŷ = ${f2(S.w)}·x ${S.b<0?'−':'+'} ${f2(Math.abs(S.b))}`;
+  $('msg').textContent=S.msg||autoMsg();
+  drawMap();drawData();drawLoss();
+  if(full){
+    $('swE').value=S.swE;$('swEv').textContent=S.swE;$('rlr').value=Math.log10(S.rlr);$('rlrv').textContent=fLr(S.rlr);$('rep').value=S.rep;$('repv').textContent=S.rep;
+    drawSweep();drawRuns();
+    if($('pt').open)$('code').textContent=code();
+  }
+}
+function dataChanged(){if(S.run)stop();gen();resetTrail();sweep();runRelu();render(true)}
+const mc=$('mc');
+mc.addEventListener('pointermove',e=>{if(!MF)return;const r=mc.getBoundingClientRect(),w=MF.ix(e.clientX-r.left),b=MF.iy(e.clientY-r.top);
+  $('hov').textContent=w>=VW[0]&&w<=VW[1]&&b>=VB[0]&&b<=VB[1]?`Pointer: w = ${f2(w)}, b = ${f2(b)}, loss = ${fL(loss(w,b))}`:'Hover over the map to read the loss at any point.'});
+mc.addEventListener('click',e=>{if(!MF)return;const r=mc.getBoundingClientRect(),w=MF.ix(e.clientX-r.left),b=MF.iy(e.clientY-r.top);
+  if(w<VW[0]||w>VW[1]||b<VB[0]||b>VB[1])return;if(S.run)stop();S.start=[+w.toFixed(2),+b.toFixed(2)];resetTrail();sweep();render(true)});
+$('sc').addEventListener('click',e=>{if(!SF||!S.sw.length)return;const r=$('sc').getBoundingClientRect(),px=e.clientX-r.left;
+  let bi=0,bd=1e9;S.sw.forEach((d,i)=>{const dd=Math.abs(SF.sx(d.lr)-px);if(dd<bd){bd=dd;bi=i}});S.lr=+S.sw[bi].lr.toPrecision(3);S.msg='';render(true)});
+$('lr').addEventListener('input',e=>{S.lr=+(10**+e.target.value).toPrecision(3);S.msg='';render(true)});
+$('batch').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k&&k!==S.batch){S.batch=k;S.q=[];sweep();render(true)}});
+$('speed').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k){S.speed=k;render(false)}});
+$('train').addEventListener('click',()=>{if(S.run){stop();render(false)}else start()});
+$('one').addEventListener('click',()=>{if(S.run)stop();S.msg='';tick();render(false)});
+$('back').addEventListener('click',()=>{if(S.run)stop();resetTrail();render(false)});
+$('rstart').addEventListener('click',()=>{if(S.run)stop();const r=Math.random;S.start=[+(VW[0]+.3+r()*5.4).toFixed(2),+(VB[0]+.3+r()*5.4).toFixed(2)];resetTrail();sweep();render(true)});
+$('N').addEventListener('input',e=>{S.N=+e.target.value;dataChanged()});
+$('noise').addEventListener('input',e=>{S.noise=+e.target.value;dataChanged()});
+$('off').addEventListener('input',e=>{S.off=+e.target.value;dataChanged()});
+$('resample').addEventListener('click',()=>{S.seed++;dataChanged()});
+$('swE').addEventListener('input',e=>{S.swE=+e.target.value;sweep();render(true)});
+$('rlr').addEventListener('input',e=>{S.rlr=+(10**+e.target.value).toPrecision(2);runRelu();render(true)});
+$('rep').addEventListener('input',e=>{S.rep=+e.target.value;runRelu();render(true)});
+$('rerun').addEventListener('click',()=>{S.rseed++;runRelu();render(true)});
+$('pt').addEventListener('toggle',()=>{if($('pt').open)$('code').textContent=code()});
+$('copy').addEventListener('click',()=>{const b=$('copy');navigator.clipboard.writeText(code()).then(()=>{b.textContent='Copied'},()=>{b.textContent='Select the code to copy it'}).finally(()=>setTimeout(()=>{b.textContent='Copy'},1800))});
+document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{
+  const s=SITS[+b.dataset.s];if(S.run)stop();
+  Object.assign(S,{lr:s.lr,batch:s.batch,N:s.N,noise:s.noise,off:s.off,seed:s.seed,start:s.start.slice(),speed:'normal'});
+  dataChanged();
+  $('lab').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+}));
+const ro=new ResizeObserver(()=>render(true));
+for(const id of['mbox','dc','lc','sc','hc','f1','f2'])ro.observe(id==='mbox'?$(id):$(id).parentElement);
+const mo=new MutationObserver(()=>{readTok();render(true)});
+mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readTok();render(true)});
+readTok();gen();resetTrail();for(let i=0;i<12;i++)step();sweep();runRelu();render(true);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Back-propagation with one weight</title>
+<style>
+:root{--bg:#faf9f5;--card:#ffffff;--text:#1a1a1a;--muted:#666666;--border:rgba(11,11,11,.12);--neutral:#f0eee6;--grid:#e7e7e7;--axis:#b5b5b5;--blue:#257de0;--orange:#f47230;--gray:#8a8a8a;--green:#008a17;--red:#c93a3b}
+@media (prefers-color-scheme: dark){:root{--bg:#1f1e1d;--card:#262624;--text:#efefef;--muted:#a3a3a3;--border:rgba(255,255,255,.12);--neutral:#30302e;--grid:#3a3a38;--axis:#5a5a58;--blue:#4b9cf0;--orange:#ef7a3c;--gray:#9c9c9c;--green:#2fbf47;--red:#eb6263}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:16px;line-height:1.6}
+main{max-width:1040px;margin:0 auto;padding:2rem 1.25rem 3rem}
+h1{font-size:26px;font-weight:600;margin:0 0 .25rem}
+h2{font-size:18px;font-weight:600;margin:2.25rem 0 .75rem}
+p{margin:0 0 .75rem}
+.sub{color:var(--muted);margin:0 0 1.5rem}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1rem 1.25rem}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.tile{background:var(--neutral);border-radius:8px;padding:10px 14px}
+.tile .k{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:2px}
+.tile .v{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px}
+.controls .row{display:flex;align-items:center;gap:14px;margin:0 0 12px;flex-wrap:wrap}
+.controls label{font-size:15px;color:var(--muted);min-width:130px}
+.controls input[type=range]{flex:1;min-width:180px;accent-color:var(--blue)}
+.controls .val{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px;font-weight:600;min-width:56px;text-align:right}
+button{font:inherit;font-size:15px;color:var(--text);background:transparent;border:1px solid var(--axis);border-radius:8px;padding:6px 14px;cursor:pointer}
+button:hover{background:var(--neutral)}
+button:active{transform:scale(.98)}
+.count{font-size:14px;color:var(--muted)}
+.plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-top:16px}
+.cap{font-size:14px;color:var(--muted);margin:0 0 8px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted);margin:0 0 6px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:18px;height:0;border-top:2px solid}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%}
+.canvas-wrap{position:relative;height:300px}
+.canvas-wrap canvas{position:absolute;inset:0;width:100%;height:100%}
+.passes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:16px}
+.pass{background:var(--neutral);border-radius:8px;padding:12px 14px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;line-height:1.8}
+.pass h3{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;font-weight:600;color:var(--muted);margin:0 0 4px}
+.dir-left{color:var(--orange)}
+.dir-right{color:var(--blue)}
+.dir-ok{color:var(--green)}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--border)}
+th{font-weight:600;color:var(--muted)}
+th:first-child,td:first-child{text-align:left}
+.table-wrap{overflow-x:auto}
+.empty{color:var(--muted);font-size:14px;padding:8px 0}
+ul{margin:0;padding-left:1.25rem}
+li{margin-bottom:.4rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Back-propagation with one weight</h1>
+<p class="sub">A loss function, its derivative and the chain rule, on the smallest possible neural network.</p>
+
+<h2>The setup</h2>
+<div class="tiles">
+  <div class="tile"><span class="k">Model (one neuron)</span><span class="v">ŷ = w · x</span></div>
+  <div class="tile"><span class="k">Training example</span><span class="v">x = 2, y = 4</span></div>
+  <div class="tile"><span class="k">Loss (squared error)</span><span class="v">L = (ŷ − y)²<br>&nbsp;&nbsp;= (2w − 4)²</span></div>
+  <div class="tile"><span class="k">Derivative</span><span class="v">dL/dw = 8(w − 2)</span></div>
+</div>
+<p style="margin-top:12px">The loss is a parabola with its lowest point at <span class="mono">w = 2</span>, the weight that gives the right answer. Its derivative is a straight line that crosses zero at that same point.</p>
+
+<h2>Try it</h2>
+<div class="card controls">
+  <div class="row"><label for="wS">Weight w</label><input type="range" id="wS" min="-1" max="5" step="0.01" value="5"><span class="val" id="wO">5.00</span></div>
+  <div class="row"><label for="lrS">Learning rate η</label><input type="range" id="lrS" min="0.01" max="0.24" step="0.01" value="0.1"><span class="val" id="lrO">0.10</span></div>
+  <div class="row" style="margin:4px 0 0">
+    <button id="stepB">Take one step</button>
+    <button id="runB">Run 10 steps</button>
+    <button id="resetB">Reset</button>
+    <span class="count" id="cnt">Step 0</span>
+  </div>
+</div>
+
+<div class="plots">
+  <div class="card">
+    <p class="cap">Loss L(w) = (2w − 4)². The slope of the tangent is the derivative.</p>
+    <div class="legend">
+      <span><i class="sw" style="border-color:var(--blue)"></i>Loss curve</span>
+      <span><i class="sw" style="border-color:var(--gray);border-top-style:dashed"></i>Tangent</span>
+      <span><i class="dot" style="background:var(--orange)"></i>Current w</span>
+      <span><i class="dot" style="background:var(--gray)"></i>Previous steps</span>
+    </div>
+    <div class="canvas-wrap"><canvas id="c1" role="img" aria-label="Parabola of the loss as a function of w, with its minimum at w = 2, the current point and its tangent line"></canvas></div>
+  </div>
+  <div class="card">
+    <p class="cap">Derivative dL/dw = 8(w − 2). It is zero at the minimum.</p>
+    <div class="legend">
+      <span><i class="sw" style="border-color:var(--blue)"></i>Derivative</span>
+      <span><i class="dot" style="background:var(--orange)"></i>Current w</span>
+      <span><i class="dot" style="background:var(--gray)"></i>Previous steps</span>
+    </div>
+    <div class="canvas-wrap"><canvas id="c2" role="img" aria-label="Straight line of the derivative of the loss, crossing zero at w = 2, with the current point marked"></canvas></div>
+  </div>
+</div>
+
+<div class="passes">
+  <div class="pass"><h3>1. Forward pass</h3><div id="fw"></div></div>
+  <div class="pass"><h3>2. Backward pass (chain rule)</h3><div id="bw"></div></div>
+  <div class="pass"><h3>3. Update (gradient descent)</h3><div id="up"></div></div>
+</div>
+
+<h2>Steps taken</h2>
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Step</th><th>w</th><th>ŷ = w·x</th><th>e = ŷ − y</th><th>Loss L</th><th>dL/dw</th><th>New w</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table>
+  </div>
+  <div class="empty" id="empty">Take a step to fill this table.</div>
+</div>
+
+<h2>How the three ideas fit together</h2>
+<ul>
+  <li><b>Loss function:</b> turns "how wrong is the model?" into one number. High loss means a bad weight, and the bottom of the parabola is the best weight.</li>
+  <li><b>Derivative:</b> the slope of the loss at the current w. Its sign says which direction makes the loss go up, so we step the other way. Its size says how steep the curve is, so steps shrink near the minimum.</li>
+  <li><b>Back-propagation:</b> the computation runs as a chain w → ŷ → e → L. To get dL/dw, start at the loss and multiply the local derivatives backwards: dL/dw = dL/de · de/dŷ · dŷ/dw = 2e · 1 · x.</li>
+</ul>
+
+<h2>Things to try</h2>
+<ul>
+  <li>η = 0.10: the point slides smoothly down one side of the parabola. Each step moves w five times closer to 2.</li>
+  <li>η = 0.12: it lands almost on the minimum in a single step.</li>
+  <li>η = 0.20 or more: it overshoots and bounces from side to side. Above 0.25 it would diverge, which is why the slider stops at 0.24.</li>
+  <li>Start w on the left of the minimum (for example w = −1): the derivative is negative, so the update moves w to the right.</li>
+</ul>
+</main>
+
+<script>
+(function(){
+const X=2, Y=4, WMIN=-1, WMAX=5;
+let w=5, lr=0.1, hist=[], rows=[], timer=null;
+const L=v=>(v*X-Y)**2;
+const G=v=>2*(v*X-Y)*X;
+const fmt=(v,d=2)=>(Math.abs(v)<0.5*Math.pow(10,-d)?0:v).toFixed(d);
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+function plot(cv,o){
+  const dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight;
+  if(!W||!H) return;
+  cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+  const c=cv.getContext('2d');
+  c.setTransform(dpr,0,0,dpr,0,0); c.clearRect(0,0,W,H);
+  const m={l:52,r:14,t:10,b:42}, pw=W-m.l-m.r, ph=H-m.t-m.b;
+  const sx=x=>m.l+(x-o.xmin)/(o.xmax-o.xmin)*pw;
+  const sy=y=>m.t+(o.ymax-y)/(o.ymax-o.ymin)*ph;
+  const muted=css('--muted');
+  c.font='12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+  c.lineWidth=1; c.strokeStyle=css('--grid'); c.fillStyle=muted;
+  c.textAlign='right'; c.textBaseline='middle';
+  for(let y=o.ymin;y<=o.ymax+1e-9;y+=o.ystep){
+    const py=Math.round(sy(y))+.5;
+    c.beginPath(); c.moveTo(m.l,py); c.lineTo(m.l+pw,py); c.stroke();
+    c.fillText(String(Math.round(y*100)/100),m.l-8,py);
+  }
+  c.textAlign='center'; c.textBaseline='top';
+  for(let x=o.xmin;x<=o.xmax+1e-9;x+=o.xstep){
+    c.fillText(String(x),Math.round(sx(x))+.5,m.t+ph+6);
+  }
+  c.strokeStyle=css('--axis');
+  c.beginPath(); c.moveTo(m.l,m.t+ph+.5); c.lineTo(m.l+pw,m.t+ph+.5); c.stroke();
+  if(o.ymin<0&&o.ymax>0){
+    const py=Math.round(sy(0))+.5;
+    c.lineWidth=1.5; c.beginPath(); c.moveTo(m.l,py); c.lineTo(m.l+pw,py); c.stroke(); c.lineWidth=1;
+  }
+  if(o.vline!==undefined){
+    const px=Math.round(sx(o.vline))+.5;
+    c.setLineDash([2,4]); c.beginPath(); c.moveTo(px,m.t); c.lineTo(px,m.t+ph); c.stroke(); c.setLineDash([]);
+  }
+  c.fillStyle=muted; c.textAlign='center'; c.textBaseline='top';
+  c.fillText(o.xlabel,m.l+pw/2,m.t+ph+24);
+  c.save(); c.translate(12,m.t+ph/2); c.rotate(-Math.PI/2); c.textBaseline='middle'; c.fillText(o.ylabel,0,0); c.restore();
+  c.save(); c.beginPath(); c.rect(m.l,m.t,pw,ph); c.clip();
+  for(const s of o.series){
+    if(s.type==='line'){
+      if(s.data.length<2) continue;
+      c.strokeStyle=s.color; c.lineWidth=s.width||2; c.setLineDash(s.dash||[]);
+      c.lineJoin='round'; c.lineCap='round'; c.beginPath();
+      s.data.forEach((p,i)=>i?c.lineTo(sx(p[0]),sy(p[1])):c.moveTo(sx(p[0]),sy(p[1])));
+      c.stroke(); c.setLineDash([]);
+    } else {
+      for(const p of s.data){
+        c.beginPath(); c.arc(sx(p[0]),sy(p[1]),s.r,0,2*Math.PI);
+        c.fillStyle=s.color; c.fill(); c.lineWidth=2; c.strokeStyle=css('--card'); c.stroke();
+      }
+    }
+  }
+  c.restore();
+}
+
+const curve=[]; for(let i=0;i<=120;i++){const v=WMIN+i*(WMAX-WMIN)/120; curve.push([v,L(v)]);}
+
+function draw(){
+  const l=L(w), g=G(w), blue=css('--blue'), orange=css('--orange'), gray=css('--gray');
+  plot($('c1'),{xmin:-1,xmax:5,xstep:1,ymin:0,ymax:40,ystep:10,xlabel:'w',ylabel:'loss L',vline:2,series:[
+    {type:'line',data:curve,color:blue,width:2.5},
+    {type:'line',data:[[w-1.3,l-1.3*g],[w+1.3,l+1.3*g]],color:gray,width:1.5,dash:[6,4]},
+    {type:'points',data:hist.map(v=>[v,L(v)]),color:gray,r:4},
+    {type:'points',data:[[w,l]],color:orange,r:7}
+  ]});
+  plot($('c2'),{xmin:-1,xmax:5,xstep:1,ymin:-30,ymax:30,ystep:10,xlabel:'w',ylabel:'dL/dw',vline:2,series:[
+    {type:'line',data:[[WMIN,G(WMIN)],[WMAX,G(WMAX)]],color:blue,width:2.5},
+    {type:'points',data:hist.map(v=>[v,G(v)]),color:gray,r:4},
+    {type:'points',data:[[w,g]],color:orange,r:7}
+  ]});
+}
+
+function render(){
+  const yh=w*X, e=yh-Y, l=e*e, dLde=2*e, g=dLde*X, nw=w-lr*g;
+  $('wO').textContent=fmt(w); $('lrO').textContent=fmt(lr);
+  $('cnt').textContent='Step '+hist.length;
+  $('fw').innerHTML='ŷ = w·x = '+fmt(w)+' × 2 = '+fmt(yh)+'<br>e = ŷ − y = '+fmt(yh)+' − 4 = '+fmt(e)+'<br>L = e² = '+fmt(l,3);
+  $('bw').innerHTML='dL/de = 2e = '+fmt(dLde)+'<br>de/dŷ = 1<br>dŷ/dw = x = 2<br>dL/dw = '+fmt(dLde)+' × 1 × 2 = '+fmt(g);
+  let dir;
+  if(g>0.005) dir='<span class="dir-left">slope &gt; 0 → move w left</span>';
+  else if(g<-0.005) dir='<span class="dir-right">slope &lt; 0 → move w right</span>';
+  else dir='<span class="dir-ok">slope ≈ 0 → at the minimum</span>';
+  $('up').innerHTML='w ← w − η · dL/dw<br>= '+fmt(w)+' − '+fmt(lr)+' × '+fmt(g)+'<br>= '+fmt(nw,3)+'<br>'+dir;
+  const tb=$('tb'); tb.innerHTML='';
+  rows.forEach(r=>{
+    const tr=document.createElement('tr');
+    [r.n,fmt(r.w,3),fmt(r.yh,3),fmt(r.e,3),fmt(r.l,4),fmt(r.g,3),fmt(r.nw,3)].forEach(t=>{
+      const td=document.createElement('td'); td.textContent=t; tr.appendChild(td);
+    });
+    tb.appendChild(tr);
+  });
+  $('empty').style.display=rows.length?'none':'block';
+  draw();
+}
+
+function step(){
+  const yh=w*X, e=yh-Y, g=2*e*X, nw=Math.max(WMIN,Math.min(WMAX,w-lr*g));
+  rows.push({n:rows.length+1,w:w,yh:yh,e:e,l:e*e,g:g,nw:nw});
+  hist.push(w); w=nw; $('wS').value=w; render();
+}
+function stopRun(){ if(timer){clearInterval(timer); timer=null;} $('runB').textContent='Run 10 steps'; }
+function clearHistory(){ hist=[]; rows=[]; }
+
+$('wS').addEventListener('input',e=>{stopRun(); w=parseFloat(e.target.value); clearHistory(); render();});
+$('lrS').addEventListener('input',e=>{lr=parseFloat(e.target.value); render();});
+$('stepB').addEventListener('click',()=>{stopRun(); step();});
+$('runB').addEventListener('click',()=>{
+  if(timer){stopRun(); return;}
+  let k=0; $('runB').textContent='Stop';
+  timer=setInterval(()=>{ step(); k++; if(k>=10||Math.abs(G(w))<1e-4) stopRun(); },450);
+});
+$('resetB').addEventListener('click',()=>{
+  stopRun(); w=5; lr=0.1; clearHistory();
+  $('wS').value=5; $('lrS').value=0.1; render();
+});
+window.addEventListener('resize',draw);
+if(window.matchMedia){
+  const mq=window.matchMedia('(prefers-color-scheme: dark)');
+  (mq.addEventListener?mq.addEventListener('change',draw):mq.addListener(draw));
+}
+render();
+})();
+</script>
+</body>
+</html>

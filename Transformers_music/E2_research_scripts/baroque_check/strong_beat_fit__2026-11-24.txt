@@ -1,0 +1,15 @@
+Question: do real baroque melodies follow their bass and figures more closely than real jazz solos follow their chords?
+Run 2026-11-24 on real data only (no model). Corelli 5d58a0f, BCFB 431c5c0
+Check: jazz parser, duration-weighted chord tones over all notes = 52.3 % (E2 research notes: 52-53 % on real solos)
+Corelli 4/4 movements used: 78 of 149. BCFB files used: 95 of 143 (kept: bass, figures, 4 voices).
+                           pieces  notes  fit %             95% moved 4th/5th % moved any %   LIFT      95% of lift pieces with lift>0
+Corelli violin 1 (main)        35   3322   93.9    92.3 to 95.3            33.4        21.1   60.5     58.5 to 62.1          35/35
+Corelli violin 2               35   3230   95.0    93.8 to 96.1            33.5        21.0   61.5     59.8 to 62.9          35/35
+Bach chorale soprano           95   2210   94.8    93.5 to 96.0            32.0        19.7   62.9     61.1 to 64.7          95/95
+Bach chorale alto (check)      95   2204   95.6    94.5 to 96.6            37.1        19.7   58.5     57.0 to 60.1          95/95
+Jazz solos                    395  47091   52.9    51.8 to 54.0            39.7        30.7   13.2     12.1 to 14.3         363/395
+Corelli v1, bass only: triad     35   3322   60.1    57.3 to 62.6            31.1        21.8   29.0     26.1 to 31.8          35/35
+Corelli v1, bass only: 3 5 6 8     35   3322   69.5    66.7 to 72.1            44.7        30.0   24.8     22.0 to 27.5          35/35
+Corelli v1, every note onset     35   9383   81.3    78.9 to 83.8            32.9        20.9   48.4     45.5 to 51.4          35/35
+Main measure: LIFT of Corelli violin 1 against LIFT of Jazz solos. Everything else is exploratory, including the last three rows.
+

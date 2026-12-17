@@ -1,0 +1,306 @@
+{
+ "/private/tmp/claude-501/-Users-alexbarrachina--claude-spares-spare-B45n9H/47ccb2db-4f32-486c-b1f4-50ea80308cc3/scratchpad/dev/run_base.pt:200": {
+  "fmt": "std",
+  "step": 200,
+  "bits_per_note": 5.136956635014046,
+  "gain_all": 0.005594524499139543,
+  "ci": [
+   -3.85513605853214e-05,
+   0.01071333541305608
+  ],
+  "gain_fourth": 0.004855319733251828,
+  "gain_after_change": 0.017360154594946133,
+  "gain_other": 0.004342502486515903,
+  "letter_share": 0.5387756821155465,
+  "n_choruses": 189,
+  "n_notes": 30069
+ },
+ "/private/tmp/claude-501/-Users-alexbarrachina--claude-spares-spare-B45n9H/47ccb2db-4f32-486c-b1f4-50ea80308cc3/scratchpad/dev/run_base.pt:1000": {
+  "fmt": "std",
+  "step": 1000,
+  "bits_per_note": 3.971600345744005,
+  "gain_all": 0.015528513705547985,
+  "ci": [
+   0.010428228420836296,
+   0.02060115692575851
+  ],
+  "gain_fourth": 0.00819800606573441,
+  "gain_after_change": 0.0526201811220202,
+  "gain_other": 0.011581459131149132,
+  "letter_share": 0.974516773663272,
+  "n_choruses": 189,
+  "n_notes": 30069
+ },
+ "/private/tmp/claude-501/-Users-alexbarrachina--claude-spares-spare-B45n9H/47ccb2db-4f32-486c-b1f4-50ea80308cc3/scratchpad/dev/run_base.pt:3000": {
+  "fmt": "std",
+  "step": 3000,
+  "bits_per_note": 3.848959903420905,
+  "gain_all": 0.05990732360201416,
+  "ci": [
+   0.04945664532815929,
+   0.07171725091508584
+  ],
+  "gain_fourth": 0.028460201582882545,
+  "gain_after_change": 0.14756809126397352,
+  "gain_other": 0.05057903350088502,
+  "letter_share": 0.9476876506983789,
+  "n_choruses": 189,
+  "n_notes": 30069
+ },
+ "/private/tmp/claude-501/-Users-alexbarrachina--claude-spares-spare-B45n9H/47ccb2db-4f32-486c-b1f4-50ea80308cc3/scratchpad/dev/run_k12_256.pt:200": {
+  "fmt": "std",
+  "step": 200,
+  "bits_per_note": 4.938278336634353,
+  "gain_all": 0.001435521964128515,
+  "ci": [
+   -0.003771663604098758,
+   0.0064954814180581
+  ],
+  "gain_fourth": 0.002165480243371091,
+  "gain_after_change": 0.03525675238095173,
+  "gain_other": -0.002163513925243115,
+  "letter_share": -0.007215291441193725,
+  "n_choruses": 189,
+  "n_notes": 30069
+ },
+ "/private/tmp/claude-501/-Users-alexbarrachina--claude-spares-spare-B45n9H/47ccb2db-4f32-486c-b1f4-50ea80308cc3/scratchpad/dev/run_k12_256.pt:1000": {
+  "fmt": "std",
+  "step": 1000,
+  "bits_per_note": 3.9586844615711594,
+  "gain_all": 0.0061391498439171245,
+  "ci": [
+   0.002236583083105138,
+   0.010160288869352574
+  ],
+  "gain_fourth": 0.003660466892071242,
+  "gain_after_change": 0.019845165871911947,
+  "gain_other": 0.004680644550729466,
+  "letter_share": 0.7796202281900841,
+  "n_choruses": 189,
+  "n_notes": 30069
+ },
+ "/private/tmp/claude-501/-Users-alexbarrachina--claude-spares-spare-B45n9H/47ccb2db-4f32-486c-b1f4-50ea80308cc3/scratchpad/dev/run_k12_256.pt:1500": {
+  "fmt": "std",
+  "step": 1500,
+  "bits_per_note": 3.821298126544222,
+  "gain_all": 0.01855126080574656,
+  "ci": [
+   0.014048377944181498,
+   0.02299579518824116
+  ],
+  "gain_fourth": 0.009420509419247733,
+  "gain_after_change": 0.05835535700319458,
+  "gain_other": 0.014315567160273563,
+  "letter_share": 0.8885918713618209,
+  "n_choruses": 189,
+  "n_notes": 30069
+ },
+ "/private/tmp/claude-501/-Users-alexbarrachina--claude-spares-spare-B45n9H/47ccb2db-4f32-486c-b1f4-50ea80308cc3/scratchpad/dev/run_k12_256.pt:3000": {
+  "fmt": "std",
+  "step": 3000,
+  "bits_per_note": 3.6528425136926215,
+  "gain_all": 0.02860980100563681,
+  "ci": [
+   0.023801375632715373,
+   0.03370178707315212
+  ],
+  "gain_fourth": 0.015861553831367985,
+  "gain_after_change": 0.07300018896513527,
+  "gain_other": 0.023886063949344,
+  "letter_share": 0.9590849963500263,
+  "n_choruses": 189,
+  "n_notes": 30069
+ },
+ "/private/tmp/claude-501/-Users-alexbarrachina--claude-spares-spare-B45n9H/47ccb2db-4f32-486c-b1f4-50ea80308cc3/scratchpad/dev/run_xc1_256.pt:200": {
+  "fmt": "xc",
+  "step": 200,
+  "bits_per_note": 4.920715783477653,
+  "gain_all": 0.056429060679615756,
+  "ci": [
+   0.04594970890642797,
+   0.06865586029826548
+  ],
+  "gain_fourth": 0.01801643994016497,
+  "gain_after_change": 0.102282469485473,
+  "gain_other": 0.051549638437773784,
+  "letter_share": 0.5263816620142326,
+  "n_choruses": 189,
+  "n_notes": 30069
+ },
+ "/private/tmp/claude-501/-Users-alexbarrachina--claude-spares-spare-B45n9H/47ccb2db-4f32-486c-b1f4-50ea80308cc3/scratchpad/dev/run_xc1_256.pt:1000": {
+  "fmt": "xc",
+  "step": 1000,
+  "bits_per_note": 3.8531928246737004,
+  "gain_all": 0.060050113915766895,
+  "ci": [
+   0.047267081156855226,
+   0.07105365885111652
+  ],
+  "gain_fourth": 0.005199472164275061,
+  "gain_after_change": 0.09996415015688534,
+  "gain_other": 0.05580272116420071,
+  "letter_share": 0.6697204744568762,
+  "n_choruses": 189,
+  "n_notes": 30069
+ },
+ "/private/tmp/claude-501/-Users-alexbarrachina--claude-spares-spare-B45n9H/47ccb2db-4f32-486c-b1f4-50ea80308cc3/scratchpad/dev/run_xc1_256.pt:1500": {
+  "fmt": "xc",
+  "step": 1500,
+  "bits_per_note": 3.760404122824013,
+  "gain_all": 0.07202614139340041,
+  "ci": [
+   0.054740372072134016,
+   0.08575648168242589
+  ],
+  "gain_fourth": 0.009749192590022692,
+  "gain_after_change": 0.12822204890384398,
+  "gain_other": 0.06604613754749385,
+  "letter_share": 0.7495987109519723,
+  "n_choruses": 189,
+  "n_notes": 30069
+ },
+ "/private/tmp/claude-501/-Users-alexbarrachina--claude-spares-spare-B45n9H/47ccb2db-4f32-486c-b1f4-50ea80308cc3/scratchpad/dev/run_xc1_256.pt:2000": {
+  "fmt": "xc",
+  "step": 2000,
+  "bits_per_note": 3.798346743709796,
+  "gain_all": 0.11364041378863728,
+  "ci": [
+   0.09256319151039705,
+   0.13130279333989442
+  ],
+  "gain_fourth": 0.016887249965742607,
+  "gain_after_change": 0.22755162383847036,
+  "gain_other": 0.10151872193655215,
+  "letter_share": 0.8315653314062313,
+  "n_choruses": 189,
+  "n_notes": 30069
+ },
+ "/private/tmp/claude-501/-Users-alexbarrachina--claude-spares-spare-B45n9H/47ccb2db-4f32-486c-b1f4-50ea80308cc3/scratchpad/dev/run_xc1_256.pt:3000": {
+  "fmt": "xc",
+  "step": 3000,
+  "bits_per_note": 3.7833189885883205,
+  "gain_all": 0.1639511255058478,
+  "ci": [
+   0.13480727498505019,
+   0.1892340497286888
+  ],
+  "gain_fourth": 0.044935246576189164,
+  "gain_after_change": 0.29854098161349646,
+  "gain_other": 0.1496289463152337,
+  "letter_share": 0.9616552911454096,
+  "n_choruses": 189,
+  "n_notes": 30069
+ },
+ "/private/tmp/claude-501/-Users-alexbarrachina--claude-spares-spare-B45n9H/47ccb2db-4f32-486c-b1f4-50ea80308cc3/scratchpad/dev/run_xc12_256.pt:200": {
+  "fmt": "xc",
+  "step": 200,
+  "bits_per_note": 4.997772680174642,
+  "gain_all": 0.0311245749229477,
+  "ci": [
+   0.021828433219067356,
+   0.03965378965229798
+  ],
+  "gain_fourth": 0.008570326725301069,
+  "gain_after_change": 0.079615776586456,
+  "gain_other": 0.02596445588071103,
+  "letter_share": 0.6419103545942334,
+  "n_choruses": 189,
+  "n_notes": 30069
+ },
+ "/private/tmp/claude-501/-Users-alexbarrachina--claude-spares-spare-B45n9H/47ccb2db-4f32-486c-b1f4-50ea80308cc3/scratchpad/dev/run_xc12_256.pt:1000": {
+  "fmt": "xc",
+  "step": 1000,
+  "bits_per_note": 3.9361903290673723,
+  "gain_all": 0.03380757333229448,
+  "ci": [
+   0.02578611645114314,
+   0.04115166951043004
+  ],
+  "gain_fourth": 0.008959814606570785,
+  "gain_after_change": 0.08290973296005241,
+  "gain_other": 0.028582440107748876,
+  "letter_share": 0.7220542161585688,
+  "n_choruses": 189,
+  "n_notes": 30069
+ },
+ "/private/tmp/claude-501/-Users-alexbarrachina--claude-spares-spare-B45n9H/47ccb2db-4f32-486c-b1f4-50ea80308cc3/scratchpad/dev/run_xc12_256.pt:1500": {
+  "fmt": "xc",
+  "step": 1500,
+  "bits_per_note": 3.748603276586853,
+  "gain_all": 0.05466935636609287,
+  "ci": [
+   0.03883481219051187,
+   0.06667162732409869
+  ],
+  "gain_fourth": 0.009322924104893441,
+  "gain_after_change": 0.13213772249292438,
+  "gain_other": 0.04642567550217128,
+  "letter_share": 0.9327200165485541,
+  "n_choruses": 189,
+  "n_notes": 30069
+ },
+ "/private/tmp/claude-501/-Users-alexbarrachina--claude-spares-spare-B45n9H/47ccb2db-4f32-486c-b1f4-50ea80308cc3/scratchpad/dev/run_xc12_256.pt:3000": {
+  "fmt": "xc",
+  "step": 3000,
+  "bits_per_note": 3.548989199779007,
+  "gain_all": 0.08831173376177698,
+  "ci": [
+   0.06787808245435636,
+   0.10482450327458705
+  ],
+  "gain_fourth": 0.021311248152979873,
+  "gain_after_change": 0.15258610566773012,
+  "gain_other": 0.08147207215262157,
+  "letter_share": 1.0882541139466808,
+  "n_choruses": 189,
+  "n_notes": 30069
+ },
+ "/private/tmp/claude-501/-Users-alexbarrachina--claude-spares-spare-B45n9H/47ccb2db-4f32-486c-b1f4-50ea80308cc3/scratchpad/dev/run_xcf12cos.pt:1000": {
+  "fmt": "xc",
+  "step": 1000,
+  "bits_per_note": 3.8473144646945845,
+  "gain_all": 0.03547941178183482,
+  "ci": [
+   0.026382322715436137,
+   0.04329811219414791
+  ],
+  "gain_fourth": 0.005137344295109731,
+  "gain_after_change": 0.0802835381776532,
+  "gain_other": 0.03071164736572168,
+  "letter_share": 0.7777848711364289,
+  "n_choruses": 189,
+  "n_notes": 30069
+ },
+ "/private/tmp/claude-501/-Users-alexbarrachina--claude-spares-spare-B45n9H/47ccb2db-4f32-486c-b1f4-50ea80308cc3/scratchpad/dev/run_xcf12cos.pt:2000": {
+  "fmt": "xc",
+  "step": 2000,
+  "bits_per_note": 3.69370752804044,
+  "gain_all": 0.055403883378821114,
+  "ci": [
+   0.04020693411699226,
+   0.06773286952543914
+  ],
+  "gain_fourth": 0.013262448080969698,
+  "gain_after_change": 0.13316400378204588,
+  "gain_other": 0.04712915591787523,
+  "letter_share": 0.970575023396352,
+  "n_choruses": 189,
+  "n_notes": 30069
+ },
+ "/private/tmp/claude-501/-Users-alexbarrachina--claude-spares-spare-B45n9H/47ccb2db-4f32-486c-b1f4-50ea80308cc3/scratchpad/dev/run_xcf12cos.pt:3000": {
+  "fmt": "xc",
+  "step": 3000,
+  "bits_per_note": 3.623452746035179,
+  "gain_all": 0.06382764858717051,
+  "ci": [
+   0.0476795650803639,
+   0.07640277964096985
+  ],
+  "gain_fourth": 0.018465022197503282,
+  "gain_after_change": 0.1355966899004304,
+  "gain_other": 0.0561904528894133,
+  "letter_share": 1.0200959094583302,
+  "n_choruses": 189,
+  "n_notes": 30069
+ }
+}

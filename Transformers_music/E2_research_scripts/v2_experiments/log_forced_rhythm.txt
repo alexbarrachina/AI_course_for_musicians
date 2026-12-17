@@ -1,0 +1,12 @@
+X:1
+T:Blues for E2
+C:Charlie Parker (as)
+R:bebop, swing
+M:4/4
+L:1/8
+Q:1/4=200
+K:Bb
+"Bb6"f2 f_B3 c_B|"G7"d4 G3_d-|"Cm7"_d4- _d/=dc/ =B,2|"F7"Cz3 z4|
+"Bb6"z8|"G7"G2 _A3/G/- G2 _A2|"Cm7"G2 _A3/G/- G2 F2|"F7"_B3/G/- G_A3/GF/- FD|
+"Fm7"A_B3 F3_E-|"Bb7"_E_D2C3/D/F/G/-|"Eb6"G2- G/z3/ z4|"Ab7"z_B3- _B/_e_A/- _A/_G_G/|
+"Dm7"_D3/z/ z4 z3/_G/|"G7"F3_E DD _ED|"Cm7"D2 D2 _E2 DC|"F7"_B,2 G,_B,3 _A,_G,-|]

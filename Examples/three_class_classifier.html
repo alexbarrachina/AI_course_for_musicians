@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three-class classifier</title>
+<meta name="claude:search" content="An interactive lab with a small neural network that sorts points into three classes. Students drag the three clusters, change the number of hidden units and the learning rate, train with cross-entropy, and click anywhere on the plane to see the three raw outputs, the softmax probabilities and the prediction. Includes a confusion matrix, accuracy and loss curves, a rings dataset and guided situations, like a three-colour playground for softmax classification.">
+<style>
+/* VOICE everyday teaching tool, calm and exact, same family as the perceptron and loss landscape pages
+   IDEA a sorting table: the plane is split into three coloured territories, one per class, and every point is checked against its territory
+   PICTURE the plane with each class's region tinted by how sure the network is, the points, the cluster handles and a probe
+   COLOUR warm paper ground and ink, blue A, orange B, violet C, red for mistakes
+   TYPE system sans for text, monospace for numbers
+   LAYOUT laptop: controls | plane and confusion matrix | outputs and curves; 720px: plane | controls, then outputs and curves; phone: plane, readouts, controls */
+:root{color-scheme:light;--bg:#faf9f5;--card:#ffffff;--ink:#1a1a1a;--muted:#666666;--border:rgba(11,11,11,.12);--neutral:#f0eee6;--grid:#e6e3da;--axis:#b5b5b5;--blue:#257de0;--orange:#f47230;--violet:#7c4dcc;--bink:#1d64b8;--oink:#b9481a;--vink:#6a3dbb;--red:#c93a3b;--green:#008a17}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1f1e1d;--card:#262624;--ink:#efefef;--muted:#a3a3a3;--border:rgba(255,255,255,.12);--neutral:#30302e;--grid:#353533;--axis:#5a5a58;--blue:#4b9cf0;--orange:#ef7a3c;--violet:#a98bf0;--bink:#7ab6f5;--oink:#f39a66;--vink:#c0a6f5;--red:#eb6263;--green:#2fbf47}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1f1e1d;--card:#262624;--ink:#efefef;--muted:#a3a3a3;--border:rgba(255,255,255,.12);--neutral:#30302e;--grid:#353533;--axis:#5a5a58;--blue:#4b9cf0;--orange:#ef7a3c;--violet:#a98bf0;--bink:#7ab6f5;--oink:#f39a66;--vink:#c0a6f5;--red:#eb6263;--green:#2fbf47}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+main{max-width:1320px;margin:0 auto;padding:28px max(2.5vw,16px) 56px}
+h1{font-size:36px;line-height:1.05;letter-spacing:-.02em;font-weight:650;margin:0 0 8px}
+h2{font-size:22px;line-height:1.2;font-weight:600;margin:44px 0 6px}
+h3{font-size:16px;font-weight:600;margin:0 0 8px}
+p{margin:0 0 10px}
+.sub{color:var(--muted);max-width:72ch;margin:0 0 22px}
+output,.stat .v,.eqn,.mono,.bv,.cm td{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+.lab{display:grid;gap:16px;grid-template-columns:300px minmax(0,1fr) 340px;grid-template-areas:"ctl stage side";align-items:start}
+.stage{grid-area:stage;display:grid;gap:10px}
+.ctl{grid-area:ctl;display:grid;gap:4px 20px;grid-template-columns:minmax(0,1fr)}
+.side{grid-area:side;display:grid;gap:16px}
+.grp{padding:4px 0 12px;border-bottom:1px solid var(--border)}
+.grp:last-child{border-bottom:0;padding-bottom:0}
+.row{margin:0 0 8px}
+.rl{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px;color:var(--muted)}
+.rl output{font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap}
+input[type=range]{width:100%;height:28px;margin:0;accent-color:var(--ink);cursor:pointer}
+button{font:inherit;font-size:15px;color:var(--ink);background:transparent;border:1px solid var(--axis);border-radius:8px;padding:8px 12px;min-height:42px;cursor:pointer}
+button:hover{background:var(--neutral)}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.4;cursor:default;background:transparent;transform:none}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:88px}
+.primary:hover{background:var(--ink);opacity:.88}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 0}
+.seg{display:flex;border:1px solid var(--axis);border-radius:8px;overflow:hidden;margin:0 0 8px}
+.seg button{flex:1;border:0;border-radius:0;min-height:40px;padding:6px 8px;font-size:14px}
+.seg button+button{border-left:1px solid var(--axis)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.note{font-size:14px;color:var(--muted);margin:6px 0 0}
+.hint{font-size:14px;color:var(--muted);margin:0 0 8px}
+.pcard{padding:10px 12px 12px}
+.plane{position:relative;aspect-ratio:1/1;width:100%}
+.plane canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);margin:8px 2px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--blue)}
+.sq{width:9px;height:9px;background:var(--orange)}
+.tri{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:10px solid var(--violet)}
+.ring{width:13px;height:13px;border-radius:50%;border:2px solid var(--red)}
+.strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:var(--neutral);border-radius:8px;padding:8px 12px}
+.stat .k{display:block;font-size:13px;color:var(--muted)}
+.stat .v{display:block;font-size:24px;font-weight:600;line-height:1.2;white-space:nowrap}
+.stat .s{display:block;font-size:13px;color:var(--muted)}
+.msg{grid-column:1/-1;font-size:14px;margin:0;min-height:1.5em}
+svg{display:block;width:100%;height:auto}
+.cap{font-size:14px;color:var(--muted);margin:10px 0 4px}
+.bar{display:grid;grid-template-columns:20px minmax(0,1fr) 64px;align-items:center;gap:8px;margin:4px 0}
+.bl{font-weight:600}
+.tr{position:relative;height:16px;background:var(--neutral);border-radius:3px}
+.tr i{position:absolute;top:0;bottom:0;border-radius:3px}
+.tr.mid::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1.5px solid var(--axis)}
+.bv{font-size:14px;text-align:right;white-space:nowrap}
+.exp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;background:var(--neutral);border-radius:8px;padding:6px 10px;margin:6px 0 0;overflow-wrap:anywhere}
+.res{font-size:15px;margin:10px 0 0}
+.ca{color:var(--bink);font-weight:600}.cb{color:var(--oink);font-weight:600}.cc{color:var(--vink);font-weight:600}
+.ok{color:var(--green);font-weight:600}.bad{color:var(--red);font-weight:600}
+.cmw{overflow-x:auto}
+.cm{border-collapse:collapse;font-size:15px;margin:2px 0 0}
+.cm th{font-weight:600;font-size:13px;color:var(--muted);padding:4px 8px;text-align:center}
+.cm th.rh{text-align:right}
+.cm td{width:56px;height:40px;text-align:center;border:1px solid var(--border);font-variant-numeric:tabular-nums}
+.cmrow{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.fig{position:relative;height:128px}
+.fig.tall{height:260px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.sits{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.sit{display:flex;flex-direction:column;gap:8px}
+.sit p{margin:0;font-size:15px}
+.sit .q{font-weight:600}
+.foot{margin-top:auto;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding-top:4px}
+summary{cursor:pointer;color:var(--bink);font-size:15px;padding:4px 0}
+details p{margin-top:6px}
+pre{overflow-x:auto;background:var(--neutral);border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.55;margin:10px 0 0}
+.ohead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin:0 0 6px}
+.ohead .seg{margin:0;min-width:260px}
+@media (max-width:1199px){
+.lab{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"stage ctl" "side side"}
+.grp{border-bottom:0}
+.side{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.sits{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:719px){
+h1{font-size:32px}
+.lab{grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "strip" "ctl" "side" "conf"}
+.side,.sits{grid-template-columns:minmax(0,1fr)}
+.stage{display:contents}
+.pcard{grid-area:stage}
+.conf{grid-area:conf}
+.strip{grid-area:strip;position:sticky;top:0;z-index:2;background:var(--bg);margin:-8px 0 0;padding:6px 0}
+.stat{padding:6px 10px}
+.stat .v{font-size:20px}
+.stat .s,.msg:empty{display:none}
+.ohead .seg{min-width:0;width:100%}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Three-class classifier</h1>
+<p class="sub">A small network reads a point's two coordinates and gives one number per class. Softmax turns the three numbers into probabilities, and the biggest one is the answer. The plane is tinted by that answer, darker where the network is more sure.</p>
+
+<section class="lab" id="lab" aria-label="Three-class classifier lab">
+  <div class="stage">
+    <div class="card pcard">
+      <p class="hint">Click any spot to see what the network says there. Drag the A, B and C handles to move the clusters.</p>
+      <div class="plane" id="pbox"><canvas id="pc" role="img" aria-label="Plane with three classes of points, the region the network gives to each class, and the cluster handles"></canvas></div>
+      <div class="legend">
+        <span><i class="dot"></i>Class A</span>
+        <span><i class="sq"></i>Class B</span>
+        <span><i class="tri"></i>Class C</span>
+        <span><i class="ring"></i>Wrong answer</span>
+        <span>Tint: the predicted class, darker = more sure</span>
+      </div>
+    </div>
+    <div class="strip">
+      <div class="stat"><span class="k">Accuracy</span><span class="v" id="acc">–</span><span class="s" id="accn"></span></div>
+      <div class="stat"><span class="k">Loss</span><span class="v" id="loss">–</span><span class="s">cross-entropy</span></div>
+      <div class="stat"><span class="k">Epoch</span><span class="v" id="ep">0</span><span class="s">passes over the data</span></div>
+      <p class="msg" id="msg" aria-live="polite"></p>
+    </div>
+    <div class="card conf">
+      <h3>Confusion matrix</h3>
+      <div class="cmrow">
+        <div class="cmw"><table class="cm" id="cm"></table></div>
+        <p class="note" style="max-width:34ch;margin:0">Each row is a true class, each column the class the network chose. The diagonal holds the right answers; every other cell is a kind of mistake.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card ctl">
+    <div class="grp">
+      <h3>Network</h3>
+      <div class="row"><div class="rl"><label for="H">Hidden units (ReLU)</label><output id="Hv" for="H"></output></div><input type="range" id="H" min="0" max="16" step="1"></div>
+      <svg id="arch" viewBox="0 0 260 112" role="img" aria-label="Diagram of the network: 2 inputs, the hidden units and 3 outputs"></svg>
+      <p class="note mono" id="archt"></p>
+      <div class="btns"><button id="neww">New weights</button></div>
+    </div>
+    <div class="grp">
+      <h3>Training</h3>
+      <div class="row"><div class="rl"><label for="lr">Learning rate η</label><output id="lrv" for="lr"></output></div><input type="range" id="lr" min="-3" max="0" step="0.01"></div>
+      <div class="seg" id="speed" role="group" aria-label="Training speed"><button data-k="slow">Slow</button><button data-k="normal">Normal</button><button data-k="fast">Fast</button></div>
+      <div class="btns"><button class="primary" id="train" aria-pressed="false">Train</button><button id="h100">+100 epochs</button><button id="clear">Clear curves</button></div>
+      <p class="note">Gradient descent on the cross-entropy loss, with all points in every step, as in the notebook.</p>
+    </div>
+    <div class="grp">
+      <h3>Data</h3>
+      <div class="seg" id="data" role="group" aria-label="Dataset"><button data-k="clusters">Three clusters</button><button data-k="rings">Rings</button></div>
+      <div class="row"><div class="rl"><label for="spread">Spread</label><output id="spreadv" for="spread"></output></div><input type="range" id="spread" min="0.2" max="2.5" step="0.05"></div>
+      <div class="btns"><button id="resample">New sample</button><button id="recentre">Notebook centres</button></div>
+      <p class="note">Start: centres A (1, 1), B (5, 1), C (3, −2), spread 1, 100 points each, 4 hidden units and η = 0.01, as in the qwerties notebook.</p>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h3>What the network says</h3>
+      <p class="note" id="iwhere" style="margin:0 0 6px"></p>
+      <p class="cap" style="margin-top:0">Raw outputs z, one per class (the logits)</p>
+      <div id="zb"></div>
+      <p class="cap">Softmax: e to the power of each z, divided by their sum</p>
+      <div class="exp" id="sx"></div>
+      <p class="cap">Probabilities, which add up to 100%</p>
+      <div id="pb"></div>
+      <p class="res" id="res"></p>
+    </div>
+    <div class="card">
+      <h3>Learning curves</h3>
+      <p class="cap" style="margin-top:0">Accuracy: share of points given their own class</p>
+      <div class="fig"><canvas id="ca" role="img" aria-label="Accuracy by epoch"></canvas></div>
+      <p class="cap">Loss (cross-entropy): low when the true class gets a high probability</p>
+      <div class="fig"><canvas id="cl" role="img" aria-label="Loss by epoch"></canvas></div>
+      <p class="note" id="hitn"></p>
+    </div>
+  </div>
+</section>
+
+<h2>Situations to try</h2>
+<p class="sub">Each button loads a set-up into the lab above, with fresh weights. Try it, answer the question, then open the explanation.</p>
+<div class="sits">
+  <div class="card sit">
+    <h3>1. 100%, and still learning</h3>
+    <p>Three well separated clusters, 4 hidden units.</p>
+    <p>Press Train. Keep it running after accuracy reaches 100% (a dashed line marks the moment on both curves).</p>
+    <p class="q">Accuracy cannot improve any more, so why does the loss keep falling?</p>
+    <div class="foot"><button data-s="0">Load situation 1</button>
+    <details><summary>Explanation</summary><p>Accuracy only asks whether the biggest output belongs to the right class: right or wrong, nothing in between. The loss is −ln of the probability given to the true class, so it keeps rewarding the network for being more sure, for example for moving a point from 80% to 99%. That is why training uses the loss: it still has a slope to follow when accuracy is flat. Watch the tint get darker while the loss falls.</p></details></div>
+  </div>
+  <div class="card sit">
+    <h3>2. Reading softmax</h3>
+    <p>The notebook's clusters, 4 hidden units.</p>
+    <p>Train until the curves flatten. Then click deep inside a region, on a border between two regions, and where all three meet.</p>
+    <p class="q">What do the three probabilities look like in each place?</p>
+    <div class="foot"><button data-s="1">Load situation 2</button>
+    <details><summary>Explanation</summary><p>Deep inside a region one output is much bigger than the others, and because softmax uses e to the power of z, a lead of a few units becomes a probability near 100%. On a border two outputs are equal, so those two classes get about 50% each. Where three regions meet, all three outputs are equal and each class gets about 33%. Softmax only cares about the differences between the outputs: adding the same number to all three changes nothing.</p></details></div>
+  </div>
+  <div class="card sit">
+    <h3>3. Who gets confused with whom</h3>
+    <p>C moved in between A and B, and every cluster more spread out.</p>
+    <p>Train until the curves flatten, then read the confusion matrix.</p>
+    <p class="q">Which mistakes happen often, which almost never, and why?</p>
+    <div class="foot"><button data-s="2">Load situation 3</button>
+    <details><summary>Explanation</summary><p>Mistakes happen where clusters overlap. C sits between A and B, about 3.9 from each, while A and B are 6 apart, so almost every error is A↔C or B↔C, and A↔B errors hardly ever happen. The confusion matrix shows which pairs of classes are hard, which a single accuracy number hides. Drag C further away and watch those cells empty.</p></details></div>
+  </div>
+  <div class="card sit">
+    <h3>4. Do you need a hidden layer?</h3>
+    <p>The notebook's clusters with 0 hidden units: the inputs go straight into the 3 outputs.</p>
+    <p>Train, note the accuracy, then set 4 hidden units and train again.</p>
+    <p class="q">Does the hidden layer help here? What shape are the regions without it?</p>
+    <div class="foot"><button data-s="3">Load situation 4</button>
+    <details><summary>Explanation</summary><p>Without a hidden layer each output is a straight-line function of x₁ and x₂, so the borders are straight lines that meet at one point, cutting the plane into three wedges. These clusters can already be split that way, so the hidden layer adds almost nothing. Simple problems are solved by simple models, as notebook 3 notes.</p></details></div>
+  </div>
+  <div class="card sit">
+    <h3>5. Rings</h3>
+    <p>A in the middle, B in a ring around it, C in a wider ring. 0 hidden units.</p>
+    <p>Train with 0 hidden units. Then try 4, 8 and 16, pressing Train each time.</p>
+    <p class="q">Why does the network without a hidden layer fail, and what do hidden units add?</p>
+    <div class="foot"><button data-s="4">Load situation 5</button>
+    <details><summary>Explanation</summary><p>Wedges with straight borders cannot wrap one class around another, so with 0 hidden units the network is stuck far below 100%. Each ReLU hidden unit adds a straight fold, and the output layer combines the folds into polygons, so the regions can bend around the middle. More hidden units give more sides to those polygons, so the rings are traced more closely.</p></details></div>
+  </div>
+</div>
+
+<h2>Every point at once, with and without softmax</h2>
+<p class="sub">Notebook 2 plots the network's outputs for all 300 points, first after softmax and then without it. Points are in order: the 100 points of A, then B, then C, so a good network shows each colour on top in its own third.</p>
+<div class="card">
+  <div class="ohead">
+    <h3 style="margin:0">Outputs for each point</h3>
+    <div class="seg" id="outm" role="group" aria-label="Output type"><button data-k="soft">After softmax</button><button data-k="raw">Raw outputs</button></div>
+  </div>
+  <div class="fig tall"><canvas id="oc" role="img" aria-label="The three outputs of the network for every point, ordered by true class"></canvas></div>
+  <div class="legend"><span><i class="dot"></i>Output A</span><span><i class="sq"></i>Output B</span><span><i class="tri"></i>Output C</span></div>
+</div>
+
+<h2>The same network in PyTorch</h2>
+<p class="sub">What the lab does, written the way the qwerties notebook writes it. The numbers follow the lab: change a setting and the code changes.</p>
+<details id="pt"><summary>Show the code</summary>
+  <div class="btns"><button id="copy">Copy</button></div>
+  <pre><code id="code"></code></pre>
+</details>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const FONT='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',V={x0:-2,x1:8,y0:-5,y1:5},GN=100,NB=['A','B','C'],CL=['ca','cb','cc'],CENT=[[1,1],[5,1],[3,-2]];
+const S={data:'clusters',spread:1,centres:CENT.map(c=>c.slice()),H:4,lr:.01,speed:'fast',seed:1,wseed:1,raw:[],pts:[],hist:[],hit:-1,epoch:0,run:false,sel:{i:0},msg:'',out:'soft',drag:null};
+const SITS=[
+  {data:'clusters',spread:.6,H:4,lr:.05,wseed:2},
+  {data:'clusters',spread:1,H:4,lr:.05,wseed:2},
+  {data:'clusters',spread:1.4,H:4,lr:.05,wseed:2,centres:[[0,1.5],[6,1.5],[3,-1]]},
+  {data:'clusters',spread:1,H:0,lr:.05,wseed:2},
+  {data:'rings',spread:1,H:0,lr:.05,wseed:2}
+];
+let net=null,T={},raf=0,last=0;
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){let u=0;while(!u)u=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*r())}
+const f2=v=>(Math.abs(v)<.005?0:v).toFixed(2).replace('-','−');
+const pct=a=>(Math.round(a*10)/10)+'%';
+function gen(){
+  const r=rng(S.seed*7919+13),P=[];
+  for(let c=0;c<3;c++)for(let i=0;i<100;i++)P.push({c,u:gauss(r),v:gauss(r),a:r()*2*Math.PI,g:gauss(r)});
+  S.raw=P;place();
+}
+function place(){
+  S.pts=S.raw.map(p=>{
+    if(S.data==='clusters'){const C=S.centres[p.c];return{x:C[0]+p.u*S.spread,y:C[1]+p.v*S.spread,c:p.c}}
+    if(p.c===0)return{x:3+p.u*.6*S.spread,y:p.v*.6*S.spread,c:0};
+    const R=(p.c===1?2.2:3.8)+p.g*.25*S.spread;return{x:3+R*Math.cos(p.a),y:R*Math.sin(p.a),c:p.c};
+  });
+}
+function init(){
+  const r=rng(S.wseed*104729+3),U=b=>(2*r()-1)*b,H=S.H,K=H||2,bK=1/Math.sqrt(K),b1=1/Math.sqrt(2);
+  net={H,W1:[...Array(H)].map(()=>[U(b1),U(b1)]),c1:[...Array(H)].map(()=>U(b1)),W2:[0,1,2].map(()=>[...Array(K)].map(()=>U(bK))),c2:[0,1,2].map(()=>U(bK))};
+}
+function fwd(x,y){
+  let h=[x,y],pre=null;
+  if(net.H){pre=net.W1.map((w,j)=>w[0]*x+w[1]*y+net.c1[j]);h=pre.map(v=>v>0?v:0)}
+  const z=net.W2.map((w,k)=>{let s=net.c2[k];for(let j=0;j<h.length;j++)s+=w[j]*h[j];return s});
+  const m=Math.max(z[0],z[1],z[2]),e=z.map(v=>Math.exp(v-m)),s=e[0]+e[1]+e[2];
+  return{h,pre,z,p:e.map(v=>v/s)};
+}
+const amax=p=>p[0]>=p[1]&&p[0]>=p[2]?0:p[1]>=p[2]?1:2;
+function stats(){
+  const cm=[[0,0,0],[0,0,0],[0,0,0]];let L=0,ok=0;
+  for(const pt of S.pts){const f=fwd(pt.x,pt.y),k=amax(f.p);cm[pt.c][k]++;if(k===pt.c)ok++;L-=Math.log(Math.max(f.p[pt.c],1e-12))}
+  const n=S.pts.length;return{cm,ok,n,acc:100*ok/n,loss:L/n};
+}
+function record(){const s=stats();S.hist.push({a:s.acc,l:s.loss});if(S.hit<0&&s.ok===s.n)S.hit=S.hist.length-1;return s}
+function epoch(){
+  const P=S.pts,n=P.length,H=net.H,K=H||2;if(!S.hist.length)record();
+  const gW2=[0,1,2].map(()=>new Array(K).fill(0)),gc2=[0,0,0],gW1=net.W1.map(()=>[0,0]),gc1=new Array(H).fill(0);
+  for(const pt of P){
+    const f=fwd(pt.x,pt.y),dz=[f.p[0]-(pt.c===0),f.p[1]-(pt.c===1),f.p[2]-(pt.c===2)];
+    for(let k=0;k<3;k++){gc2[k]+=dz[k];for(let j=0;j<K;j++)gW2[k][j]+=dz[k]*f.h[j]}
+    for(let j=0;j<H;j++){if(f.pre[j]<=0)continue;const dh=net.W2[0][j]*dz[0]+net.W2[1][j]*dz[1]+net.W2[2][j]*dz[2];gW1[j][0]+=dh*pt.x;gW1[j][1]+=dh*pt.y;gc1[j]+=dh}
+  }
+  const a=S.lr/n;
+  for(let k=0;k<3;k++){net.c2[k]-=a*gc2[k];for(let j=0;j<K;j++)net.W2[k][j]-=a*gW2[k][j]}
+  for(let j=0;j<H;j++){net.W1[j][0]-=a*gW1[j][0];net.W1[j][1]-=a*gW1[j][1];net.c1[j]-=a*gc1[j]}
+  S.epoch++;return record();
+}
+function tick(){
+  const s=epoch();
+  if(!isFinite(s.loss)){stop('Diverged: the learning rate is too big. Lower it and press New weights.');return false}
+  if(S.epoch>=20000){stop('Stopped at 20000 epochs. Press Clear curves to count again.');return false}
+  return true;
+}
+function loop(t){
+  if(!S.run)return;
+  const k=S.speed==='fast'?50:S.speed==='normal'?10:1;
+  for(let i=0;i<k;i++)if(!tick()){render();return}
+  render();raf=requestAnimationFrame(loop);
+}
+function start(){if(S.run)return;S.run=true;S.msg='';$('train').textContent='Pause';$('train').setAttribute('aria-pressed','true');raf=requestAnimationFrame(loop)}
+function stop(m){S.run=false;cancelAnimationFrame(raf);$('train').textContent='Train';$('train').setAttribute('aria-pressed','false');if(m)S.msg=m}
+function clearHist(){S.hist=[];S.hit=-1;S.epoch=0;S.msg=''}
+function readTok(){const cs=getComputedStyle(document.documentElement);for(const k of['bg','card','ink','muted','border','grid','axis','blue','orange','violet','red'])T[k]=cs.getPropertyValue('--'+k).trim();T.cls=[T.blue,T.orange,T.violet]}
+const hx=h=>{h=h.replace('#','');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16))};
+const off=document.createElement('canvas');off.width=off.height=GN;
+const octx=off.getContext('2d'),img=octx.createImageData(GN,GN);
+let G=null;
+function shape(c,k,X,Y,s){
+  c.beginPath();
+  if(k===0)c.arc(X,Y,s,0,7);
+  else if(k===1)c.rect(X-s*.9,Y-s*.9,s*1.8,s*1.8);
+  else{c.moveTo(X,Y-s*1.2);c.lineTo(X+s*1.1,Y+s*.8);c.lineTo(X-s*1.1,Y+s*.8);c.closePath()}
+}
+function drawPlane(){
+  const cv=$('pc'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  const m={l:30,r:6,t:6,b:26},pw=W-m.l-m.r,ph=H-m.t-m.b,kx=pw/(V.x1-V.x0),ky=ph/(V.y1-V.y0);
+  const sx=x=>m.l+(x-V.x0)*kx,sy=y=>m.t+(V.y1-y)*ky;
+  G={sx,sy,ix:px=>V.x0+(px-m.l)/kx,iy:py=>V.y1-(py-m.t)/ky};
+  const base=hx(T.card),cols=T.cls.map(hx),d=img.data;
+  for(let j=0;j<GN;j++){const y=V.y1-(j+.5)/GN*(V.y1-V.y0);for(let i=0;i<GN;i++){
+    const x=V.x0+(i+.5)/GN*(V.x1-V.x0),p=fwd(x,y).p,k=amax(p),a=.07+.4*(p[k]-1/3)*1.5,col=cols[k],q=(j*GN+i)*4;
+    d[q]=base[0]+(col[0]-base[0])*a;d[q+1]=base[1]+(col[1]-base[1])*a;d[q+2]=base[2]+(col[2]-base[2])*a;d[q+3]=255}}
+  octx.putImageData(img,0,0);c.imageSmoothingEnabled=true;c.drawImage(off,m.l,m.t,pw,ph);
+  c.lineWidth=1;c.globalAlpha=.5;
+  for(let x=V.x0;x<=V.x1;x++){const px=Math.round(sx(x))+.5;c.strokeStyle=x===0?T.axis:T.grid;c.beginPath();c.moveTo(px,m.t);c.lineTo(px,m.t+ph);c.stroke()}
+  for(let y=V.y0;y<=V.y1;y++){const py=Math.round(sy(y))+.5;c.strokeStyle=y===0?T.axis:T.grid;c.beginPath();c.moveTo(m.l,py);c.lineTo(m.l+pw,py);c.stroke()}
+  c.globalAlpha=1;c.strokeStyle=T.border;c.strokeRect(m.l+.5,m.t+.5,pw-1,ph-1);
+  c.font='13px '+FONT;c.fillStyle=T.muted;c.textAlign='center';c.textBaseline='top';
+  for(let x=-2;x<=6;x+=2)c.fillText(String(x).replace('-','−'),sx(x),m.t+ph+6);
+  c.textAlign='right';c.fillText('x₁',m.l+pw,m.t+ph+6);c.textBaseline='middle';
+  for(let y=-4;y<=4;y+=2)c.fillText(String(y).replace('-','−'),m.l-6,sy(y));
+  c.textBaseline='top';c.fillText('x₂',m.l-6,m.t);
+  c.save();c.beginPath();c.rect(m.l,m.t,pw,ph);c.clip();
+  for(const pt of S.pts){shape(c,pt.c,sx(pt.x),sy(pt.y),4.5);c.fillStyle=T.cls[pt.c];c.fill();c.strokeStyle=T.card;c.lineWidth=1.5;c.stroke()}
+  c.strokeStyle=T.red;c.lineWidth=2;
+  for(const pt of S.pts)if(amax(fwd(pt.x,pt.y).p)!==pt.c){c.beginPath();c.arc(sx(pt.x),sy(pt.y),9,0,7);c.stroke()}
+  if(S.data==='clusters')S.centres.forEach((C,k)=>{const X=sx(C[0]),Y=sy(C[1]);c.beginPath();c.arc(X,Y,13,0,7);c.fillStyle=T.card;c.globalAlpha=.9;c.fill();c.globalAlpha=1;c.strokeStyle=T.cls[k];c.lineWidth=2.5;c.stroke();
+    c.fillStyle=T.ink;c.font='600 14px '+FONT;c.textAlign='center';c.textBaseline='middle';c.fillText(NB[k],X,Y+.5)});
+  const pr=probe();
+  if(pr){const X=sx(pr.x),Y=sy(pr.y);c.strokeStyle=T.ink;c.lineWidth=2;
+    if(pr.i>=0){c.beginPath();c.arc(X,Y,12,0,7);c.stroke()}
+    else{c.beginPath();c.moveTo(X-10,Y);c.lineTo(X-3,Y);c.moveTo(X+3,Y);c.lineTo(X+10,Y);c.moveTo(X,Y-10);c.lineTo(X,Y-3);c.moveTo(X,Y+3);c.lineTo(X,Y+10);c.stroke()}}
+  c.restore();
+}
+function probe(){const s=S.sel;if(s.i>=0){const p=S.pts[s.i];return p?{x:p.x,y:p.y,c:p.c,i:s.i}:null}return{x:s.x,y:s.y,c:-1,i:-1}}
+function drawArch(){
+  const H=S.H,ins=[44,68],outs=[26,56,86],hy=H?[...Array(H)].map((_,j)=>H===1?56:10+j*92/(H-1)):[],r=H>10?3.2:H>6?4.5:6;
+  let h='';const ln=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--axis)" stroke-width="1"/>`;
+  if(H){for(const a of ins)for(const b of hy)h+=ln(26,a,130,b);for(const a of hy)for(const b of outs)h+=ln(130,a,234,b)}
+  else for(const a of ins)for(const b of outs)h+=ln(26,a,234,b);
+  for(const a of ins)h+=`<circle cx="20" cy="${a}" r="7" fill="var(--neutral)" stroke="var(--ink)" stroke-width="1.5"/>`;
+  for(const b of hy)h+=`<circle cx="130" cy="${b}" r="${r}" fill="var(--neutral)" stroke="var(--ink)" stroke-width="1.5"/>`;
+  outs.forEach((b,k)=>{h+=`<circle cx="240" cy="${b}" r="8" fill="var(--${['blue','orange','violet'][k]})"/>`});
+  $('arch').innerHTML=h;
+  const n=H?6*H+3:9;
+  $('archt').textContent=(H?`Linear(2,${H}) → ReLU → Linear(${H},3)`:'Linear(2,3), no hidden layer')+`: ${n} weights and biases`;
+}
+function bars(vals,signed){
+  const mx=signed?Math.max(1,...vals.map(Math.abs)):1;
+  return vals.map((v,k)=>{const w=Math.abs(v)/mx*(signed?50:100),l=signed?(v>=0?50:50-w):0;
+    return`<div class="bar"><span class="bl ${CL[k]}">${NB[k]}</span><span class="tr${signed?' mid':''}"><i style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%;background:var(--${['blue','orange','violet'][k]})"></i></span><span class="bv">${signed?f2(v):pct(100*v)}</span></div>`}).join('');
+}
+function drawInspector(){
+  const pr=probe();if(!pr){$('iwhere').textContent='Click a spot on the plane.';return}
+  const f=fwd(pr.x,pr.y),k=amax(f.p),cn=i=>`<span class="${CL[i]}">${NB[i]}</span>`;
+  $('iwhere').innerHTML=pr.i>=0?`Point ${pr.i+1} of class ${cn(pr.c)} at (${f2(pr.x)}, ${f2(pr.y)})`:`Spot at (${f2(pr.x)}, ${f2(pr.y)}), not a data point`;
+  $('zb').innerHTML=bars(f.z,true);
+  const m=Math.max(...f.z),e=f.z.map(v=>Math.exp(v-m)),s=e[0]+e[1]+e[2],ex=f.z.map(v=>Math.exp(v)),fe=v=>v>=1e4||v<.01?v.toExponential(1):v.toFixed(2);
+  $('sx').textContent=isFinite(ex[0]+ex[1]+ex[2])?f.z.map((v,i)=>`e^${f2(v)} = ${fe(ex[i])}`).join(' · ')+` · sum ${fe(ex[0]+ex[1]+ex[2])}`:'Outputs too large to show e^z directly; softmax subtracts the biggest z first.';
+  $('pb').innerHTML=bars(f.p,false);
+  let t=`Answer: class ${cn(k)} with ${pct(100*f.p[k])}`;
+  if(pr.c>=0)t+=k===pr.c?' <span class="ok">✓ correct</span>':' <span class="bad">✗ wrong</span>',t+=`. Loss for this point: −ln(${(f.p[pr.c]).toFixed(3)}) = ${(-Math.log(Math.max(f.p[pr.c],1e-12))).toFixed(3)}`;
+  $('res').innerHTML=t+'.';
+}
+function drawCM(cm){
+  const tot=cm.map(r=>r[0]+r[1]+r[2]);
+  let h=`<tr><th></th><th colspan="3">Network chose</th></tr><tr><th></th>${NB.map((n,k)=>`<th class="${CL[k]}">${n}</th>`).join('')}</tr>`;
+  cm.forEach((r,i)=>{h+=`<tr><th class="rh">True <span class="${CL[i]}">${NB[i]}</span></th>`+r.map((v,j)=>{const a=tot[i]?v/tot[i]:0,col=i===j?'var(--ink)':'var(--red)',sh=Math.round((i===j?.06+.22*a:v?.12+.5*a:0)*100);
+    return`<td style="background:color-mix(in srgb,${col} ${sh}%,var(--card))">${v}</td>`}).join('')+'</tr>'});
+  $('cm').innerHTML=h;
+}
+function chart(cv,vals,o){
+  const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  const m={l:46,r:10,t:8,b:22},pw=W-m.l-m.r,ph=H-m.t-m.b,n=Math.max(10,vals.length-1),sx=i=>m.l+i/n*pw,sy=v=>m.t+(1-v/o.ymax)*ph;
+  c.font='13px '+FONT;c.fillStyle=T.muted;c.lineWidth=1;c.textAlign='right';c.textBaseline='middle';
+  for(const v of o.ticks){const y=Math.round(sy(v))+.5;c.strokeStyle=v===0?T.axis:T.grid;c.beginPath();c.moveTo(m.l,y);c.lineTo(m.l+pw,y);c.stroke();c.fillText(o.fmt(v),m.l-6,y)}
+  c.textBaseline='top';c.textAlign='left';c.fillText('0',m.l,m.t+ph+4);c.textAlign='right';c.fillText(n+' epochs',m.l+pw,m.t+ph+4);
+  if(vals.length<2){c.textAlign='center';c.textBaseline='middle';c.fillText('Press Train or +100 epochs',m.l+pw/2,m.t+ph/2-6);return}
+  if(S.hit>=0){const x=Math.round(sx(S.hit))+.5;c.strokeStyle=T.green;c.setLineDash([4,4]);c.beginPath();c.moveTo(x,m.t);c.lineTo(x,m.t+ph);c.stroke();c.setLineDash([])}
+  const st=Math.max(1,Math.ceil(vals.length/500));c.strokeStyle=T.ink;c.lineWidth=2;c.lineJoin='round';c.beginPath();
+  for(let i=0;i<vals.length;i+=st){const y=sy(Math.min(vals[i],o.ymax));i?c.lineTo(sx(i),y):c.moveTo(sx(i),y)}
+  c.lineTo(sx(vals.length-1),sy(Math.min(vals[vals.length-1],o.ymax)));c.stroke();
+}
+function niceUp(v){const e=10**Math.floor(Math.log10(v));for(const k of[1,2,5,10])if(v<=k*e*1.0001)return k*e;return 10*e}
+function drawCurves(){
+  const H=S.hist;chart($('ca'),H.map(h=>h.a),{ymax:100,ticks:[0,50,100],fmt:v=>v+'%'});
+  const ym=niceUp(Math.max(.2,...H.map(h=>isFinite(h.l)?h.l:0)));
+  chart($('cl'),H.map(h=>h.l),{ymax:ym,ticks:[0,ym/2,ym],fmt:v=>String(+v.toFixed(3))});
+  $('hitn').textContent=S.hit>=0?`Green dashed line: accuracy first reached 100% at epoch ${S.hit}.`:'A green dashed line will mark the epoch where accuracy first reaches 100%.';
+}
+function drawOutputs(){
+  const cv=$('oc'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  const F=S.pts.map(p=>fwd(p.x,p.y)),soft=S.out==='soft',V2=F.map(f=>soft?f.p:f.z),n=V2.length;
+  let lo=0,hi=1;if(!soft){lo=Math.min(...V2.map(v=>Math.min(...v)));hi=Math.max(...V2.map(v=>Math.max(...v)));const st=niceUp((hi-lo)/4||1);lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st}
+  const m={l:46,r:10,t:22,b:26},pw=W-m.l-m.r,ph=H-m.t-m.b,sx=i=>m.l+(i+.5)/n*pw,sy=v=>m.t+(hi-v)/(hi-lo)*ph;
+  c.font='13px '+FONT;
+  for(let k=0;k<3;k++){const x0=m.l+k*pw/3;c.fillStyle=k%2?T.border:'transparent';c.globalAlpha=.35;c.fillRect(x0,m.t,pw/3,ph);c.globalAlpha=1;c.fillStyle=T.muted;c.textAlign='center';c.textBaseline='bottom';c.fillText(`true ${NB[k]}`,x0+pw/6,m.t-4)}
+  const st=niceUp((hi-lo)/4),tk=[];for(let v=lo;v<=hi+1e-9;v+=st)tk.push(+v.toFixed(6));
+  c.lineWidth=1;c.textAlign='right';c.textBaseline='middle';
+  for(const v of tk){const y=Math.round(sy(v))+.5;c.strokeStyle=v===0?T.axis:T.grid;c.beginPath();c.moveTo(m.l,y);c.lineTo(m.l+pw,y);c.stroke();c.fillStyle=T.muted;c.fillText(soft?Math.round(v*100)+'%':String(v).replace('-','−'),m.l-6,y)}
+  c.textAlign='center';c.textBaseline='top';c.fillText('points, in order of true class',m.l+pw/2,m.t+ph+6);
+  const lw=Math.min(1.5,Math.max(.8,pw/n));for(let k=0;k<3;k++){c.strokeStyle=T.cls[k];c.lineWidth=lw;c.lineJoin='round';c.beginPath();V2.forEach((v,i)=>{i?c.lineTo(sx(i),sy(v[k])):c.moveTo(sx(i),sy(v[k]))});c.stroke()}
+}
+function code(){
+  const H=S.H,lr=String(+S.lr.toPrecision(2));
+  const L=(a,b)=>'    '+a.padEnd(20)+'# '+b;
+  const model=H?`ANNclassify = nn.Sequential(
+${L(`nn.Linear(2, ${H}),`,`input layer: 2 coordinates -> ${H} hidden units`)}
+${L('nn.ReLU(),','activation')}
+${L(`nn.Linear(${H}, 3),`,'output layer: one number per class')}
+)`:`ANNclassify = nn.Linear(2, 3)   # no hidden layer: one number per class`;
+  return`import torch
+import torch.nn as nn
+# data: 300×2 tensor of points, labels: 300 integers (0 = A, 1 = B, 2 = C)
+
+${model}
+
+lossfun   = nn.CrossEntropyLoss()   # applies softmax, then -ln(probability of the true class)
+optimizer = torch.optim.SGD(ANNclassify.parameters(), lr=${lr})
+
+for epoch in range(${Math.max(S.epoch,1000)}):
+    yHat = ANNclassify(data)            # raw outputs z: 300×3
+    loss = lossfun(yHat, labels)
+    optimizer.zero_grad()
+    loss.backward()
+    optimizer.step()
+
+predictions = torch.argmax(yHat, axis=1)              # biggest output wins
+accuracy    = 100 * torch.mean((predictions == labels).float())
+probs       = nn.Softmax(dim=1)(yHat)                 # the three probabilities per point`;
+}
+function render(){
+  const s=stats();
+  $('H').value=S.H;$('Hv').textContent=S.H;$('lr').value=Math.log10(S.lr);$('lrv').textContent=S.lr.toPrecision(2);
+  $('spread').value=S.spread;$('spreadv').textContent=S.spread.toFixed(2);
+  for(const[g,v]of[['speed',S.speed],['data',S.data],['outm',S.out]])for(const b of $(g).querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.k===v));
+  $('recentre').disabled=S.data!=='clusters';
+  $('acc').textContent=pct(s.acc);$('accn').textContent=s.ok+' of '+s.n+' correct';
+  $('loss').textContent=isFinite(s.loss)?s.loss.toFixed(3):'∞';$('ep').textContent=S.epoch;$('msg').textContent=S.msg;
+  drawPlane();drawArch();drawInspector();drawCM(s.cm);drawCurves();drawOutputs();
+  if($('pt').open)$('code').textContent=code();
+}
+function pos(e){const r=$('pc').getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+const cv=$('pc');
+cv.addEventListener('pointerdown',e=>{
+  if(!G)return;const q=pos(e);
+  if(S.data==='clusters'){let bk=-1,bd=18;S.centres.forEach((C,k)=>{const d=Math.hypot(G.sx(C[0])-q.x,G.sy(C[1])-q.y);if(d<bd){bd=d;bk=k}});
+    if(bk>=0){S.drag={k:bk,dx:S.centres[bk][0]-G.ix(q.x),dy:S.centres[bk][1]-G.iy(q.y)};try{cv.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault();return}}
+  let bi=-1,bd=10;S.pts.forEach((p,i)=>{const d=Math.hypot(G.sx(p.x)-q.x,G.sy(p.y)-q.y);if(d<bd){bd=d;bi=i}});
+  S.sel=bi>=0?{i:bi}:{i:-1,x:G.ix(q.x),y:G.iy(q.y)};render();
+});
+cv.addEventListener('pointermove',e=>{
+  if(!G)return;const q=pos(e),D=S.drag;
+  if(D){const x=Math.max(V.x0+.5,Math.min(V.x1-.5,G.ix(q.x)+D.dx)),y=Math.max(V.y0+.5,Math.min(V.y1-.5,G.iy(q.y)+D.dy));S.centres[D.k]=[x,y];place();render();return}
+  let cur='crosshair';
+  if(S.data==='clusters'&&S.centres.some(C=>Math.hypot(G.sx(C[0])-q.x,G.sy(C[1])-q.y)<18))cur='grab';
+  else if(S.pts.some(p=>Math.hypot(G.sx(p.x)-q.x,G.sy(p.y)-q.y)<10))cur='pointer';
+  cv.style.cursor=cur;
+});
+const endDrag=()=>{S.drag=null};
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
+$('H').addEventListener('input',e=>{if(S.run)stop();S.H=+e.target.value;init();clearHist();render()});
+$('lr').addEventListener('input',e=>{S.lr=+(10**+e.target.value).toPrecision(2);render()});
+$('spread').addEventListener('input',e=>{S.spread=+e.target.value;place();clearHist();render()});
+$('speed').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k){S.speed=k;render()}});
+$('data').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k&&k!==S.data){S.data=k;place();clearHist();render()}});
+$('outm').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k){S.out=k;render()}});
+$('train').addEventListener('click',()=>{if(S.run){stop();render()}else start()});
+$('h100').addEventListener('click',()=>{if(S.run)stop();S.msg='';for(let i=0;i<100;i++)if(!tick())break;render()});
+$('clear').addEventListener('click',()=>{if(S.run)stop();clearHist();render()});
+$('neww').addEventListener('click',()=>{if(S.run)stop();S.wseed++;init();clearHist();render()});
+$('resample').addEventListener('click',()=>{S.seed++;gen();clearHist();render()});
+$('recentre').addEventListener('click',()=>{S.centres=CENT.map(c=>c.slice());place();clearHist();render()});
+$('pt').addEventListener('toggle',()=>{if($('pt').open)$('code').textContent=code()});
+$('copy').addEventListener('click',()=>{const b=$('copy');navigator.clipboard.writeText(code()).then(()=>{b.textContent='Copied'},()=>{b.textContent='Select the code to copy it'}).finally(()=>setTimeout(()=>{b.textContent='Copy'},1800))});
+document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{
+  const s=SITS[+b.dataset.s];if(S.run)stop();
+  Object.assign(S,{data:s.data,spread:s.spread,H:s.H,lr:s.lr,wseed:s.wseed,seed:1,speed:'fast',centres:(s.centres||CENT).map(c=>c.slice()),sel:{i:0}});
+  gen();init();clearHist();render();
+  $('lab').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+}));
+const ro=new ResizeObserver(()=>render());
+for(const id of['pbox','ca','cl','oc'])ro.observe(id==='pbox'?$(id):$(id).parentElement);
+const mo=new MutationObserver(()=>{readTok();render()});
+mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readTok();render()});
+readTok();gen();init();for(let i=0;i<300;i++)epoch();render();
+}
+</script>
+</body>
+</html>

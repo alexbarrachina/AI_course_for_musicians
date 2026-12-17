@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overfitting and cross-validation</title>
+<meta name="claude:search" content="An interactive lab about overfitting, validation sets, early stopping and K-fold cross-validation. A small neural network sorts noisy two-class points; students change the number of points, label noise, hidden units, the validation split and the epoch limit, then watch training and validation loss move apart, go back to the best epoch, reshuffle the split and run K-fold.">
+<style>
+/* VOICE everyday teaching tool, calm and exact, same family as the perceptron, loss landscape and three-class pages
+   IDEA an exam: the network studies the filled points and is examined on the hollow ones it never saw
+   PICTURE the plane tinted by the network's answer, its border as a solid line, the true border dashed, filled training points and hollow validation points
+   COLOUR warm paper ground and ink, blue A, orange B, violet for validation curves, green for the best epoch, red for mistakes
+   TYPE system sans for text, monospace for numbers
+   LAYOUT laptop: controls | plane | curves and runs; 720px: plane | controls, then curves and runs; phone: plane, readouts, controls */
+:root{color-scheme:light;--bg:#faf9f5;--card:#ffffff;--ink:#1a1a1a;--muted:#666666;--border:rgba(11,11,11,.12);--neutral:#f0eee6;--grid:#e6e3da;--axis:#b5b5b5;--blue:#257de0;--orange:#f47230;--violet:#7c4dcc;--bink:#1d64b8;--oink:#b9481a;--vink:#6a3dbb;--red:#c93a3b;--green:#008a17}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1f1e1d;--card:#262624;--ink:#efefef;--muted:#a3a3a3;--border:rgba(255,255,255,.12);--neutral:#30302e;--grid:#353533;--axis:#5a5a58;--blue:#4b9cf0;--orange:#ef7a3c;--violet:#a98bf0;--bink:#7ab6f5;--oink:#f39a66;--vink:#c0a6f5;--red:#eb6263;--green:#2fbf47}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1f1e1d;--card:#262624;--ink:#efefef;--muted:#a3a3a3;--border:rgba(255,255,255,.12);--neutral:#30302e;--grid:#353533;--axis:#5a5a58;--blue:#4b9cf0;--orange:#ef7a3c;--violet:#a98bf0;--bink:#7ab6f5;--oink:#f39a66;--vink:#c0a6f5;--red:#eb6263;--green:#2fbf47}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+main{max-width:1320px;margin:0 auto;padding:28px max(2.5vw,16px) 56px}
+h1{font-size:36px;line-height:1.05;letter-spacing:-.02em;font-weight:650;margin:0 0 8px}
+h2{font-size:22px;line-height:1.2;font-weight:600;margin:44px 0 6px}
+h3{font-size:16px;font-weight:600;margin:0 0 8px}
+p{margin:0 0 10px}
+.sub{color:var(--muted);max-width:72ch;margin:0 0 22px}
+output,.stat .v,.mono,.runs td,.fold .n{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+.lab{display:grid;gap:16px;grid-template-columns:300px minmax(0,1fr) 340px;grid-template-areas:"ctl stage side";align-items:start}
+.stage{grid-area:stage;display:grid;gap:10px}
+.ctl{grid-area:ctl;display:grid;gap:4px 20px;grid-template-columns:minmax(0,1fr)}
+.side{grid-area:side;display:grid;gap:16px}
+.grp{padding:4px 0 12px;border-bottom:1px solid var(--border)}
+.grp:last-child{border-bottom:0;padding-bottom:0}
+.row{margin:0 0 8px}
+.rl{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px;color:var(--muted)}
+.rl output{font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap}
+input[type=range]{width:100%;height:28px;margin:0;accent-color:var(--ink);cursor:pointer}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);margin:0}
+.chk{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--muted);cursor:pointer;margin:8px 0 0}
+.shows{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin:10px 2px 0}
+.shows .chk{margin:0}
+button{font:inherit;font-size:15px;color:var(--ink);background:transparent;border:1px solid var(--axis);border-radius:8px;padding:8px 12px;min-height:42px;cursor:pointer}
+button:hover{background:var(--neutral)}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.4;cursor:default;background:transparent;transform:none}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:88px}
+.primary:hover{background:var(--ink);opacity:.88}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 0}
+.seg{display:flex;border:1px solid var(--axis);border-radius:8px;overflow:hidden;margin:0 0 8px}
+.seg button{flex:1;border:0;border-radius:0;min-height:40px;padding:6px 8px;font-size:14px}
+.seg button+button{border-left:1px solid var(--axis)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.note{font-size:14px;color:var(--muted);margin:6px 0 0}
+.hint{font-size:14px;color:var(--muted);margin:0 0 8px}
+.pcard{padding:10px 12px 12px}
+.plane{position:relative;aspect-ratio:1/1;width:100%}
+.plane canvas{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);margin:8px 2px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--blue)}
+.sq{width:9px;height:9px;background:var(--orange)}
+.hol{width:11px;height:11px;border-radius:50%;border:2px solid var(--muted)}
+.ring{width:13px;height:13px;border-radius:50%;border:2px solid var(--red)}
+.ln{width:18px;border-top:2px solid var(--ink)}
+.ln.dsh{border-top:2px dashed var(--muted)}
+.ln.va{border-top-color:var(--violet)}
+.ln.bst{border-top:2px dashed var(--green)}
+.strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:var(--neutral);border-radius:8px;padding:8px 12px}
+.stat .k{display:block;font-size:13px;color:var(--muted)}
+.stat .v{display:block;font-size:24px;font-weight:600;line-height:1.2;white-space:nowrap}
+.stat .s{display:block;font-size:13px;color:var(--muted)}
+.msg{grid-column:1/-1;font-size:14px;margin:0;min-height:1.5em}
+.cap{font-size:14px;color:var(--muted);margin:10px 0 4px}
+.fig{position:relative;height:150px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.big{font-size:15px;margin:6px 0 0}
+.big b{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.tw{overflow-x:auto}
+.runs{border-collapse:collapse;font-size:14px;width:100%}
+.runs th{font-weight:600;font-size:13px;color:var(--muted);text-align:right;padding:4px 6px;border-bottom:1px solid var(--border);white-space:nowrap}
+.runs td{text-align:right;padding:4px 6px;border-bottom:1px solid var(--border);white-space:nowrap;font-variant-numeric:tabular-nums}
+.runs th:first-child,.runs td:first-child,.runs th.l,.runs td.l{text-align:left}
+.runs td.l{font-family:inherit;color:var(--muted);font-size:13px;white-space:normal}
+.sits{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.sit{display:flex;flex-direction:column;gap:8px}
+.sit p{margin:0;font-size:15px}
+.sit .q{font-weight:600}
+.foot{margin-top:auto;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding-top:4px}
+summary{cursor:pointer;color:var(--bink);font-size:15px;padding:4px 0}
+details p{margin-top:6px}
+pre{overflow-x:auto;background:var(--neutral);border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.55;margin:10px 0 0}
+.kf{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start}
+.folds{display:grid;gap:6px}
+.fold{display:grid;grid-template-columns:64px minmax(0,1fr) 64px 88px;align-items:center;gap:10px;font-size:14px}
+.fold.h{font-size:13px;color:var(--muted)}
+.fold.h .n{font-family:inherit}
+.fold .n{text-align:right;white-space:nowrap}
+.cells{display:flex;gap:2px;height:20px}
+.cells i{flex:1;background:var(--neutral);border-radius:3px}
+.cells i.v{background:var(--violet)}
+.cells i.all{background:var(--axis)}
+.fold.cur{font-weight:600}
+.ksum{font-size:15px;margin:12px 0 0}
+@media (max-width:1199px){
+.lab{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"stage ctl" "side side"}
+.grp{border-bottom:0}
+.side{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.sits{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kf{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:719px){
+h1{font-size:32px}
+.lab{grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "strip" "ctl" "side"}
+.side,.sits{grid-template-columns:minmax(0,1fr)}
+.stage{display:contents}
+.pcard{grid-area:stage}
+.strip{grid-area:strip;position:sticky;top:0;z-index:2;background:var(--bg);margin:-8px 0 0;padding:6px 0;gap:6px}
+.stat{padding:6px 8px}
+.stat .k{font-size:12px}
+.stat .v{font-size:18px}
+.stat .s,.msg:empty{display:none}
+.fold{grid-template-columns:44px minmax(0,1fr) 46px 84px;gap:6px;font-size:13px}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Overfitting and cross-validation</h1>
+<p class="sub">The network learns from the filled points only. The hollow points are the validation set: it never trains on them, so they show how well it does on points it has not seen. The dashed curve is the true border between the classes; some labels have been flipped on purpose, as noise.</p>
+
+<section class="lab" id="lab" aria-label="Overfitting lab">
+  <div class="stage">
+    <div class="card pcard">
+      <p class="hint" id="phint">Blue and orange tint: the class the network gives each spot. Solid line: the network's border.</p>
+      <div class="plane" id="pbox"><canvas id="pc" role="img" aria-label="Plane with training points, validation points, the network's border and the true border"></canvas></div>
+      <div class="legend">
+        <span><i class="dot"></i><i class="sq"></i>Training points (A, B)</span>
+        <span><i class="hol"></i>Validation points</span>
+        <span><i class="ring"></i>Wrong answer</span>
+        <span><i class="ln"></i>Network's border</span>
+        <span><i class="ln dsh"></i>True border</span>
+      </div>
+      <div class="shows" role="group" aria-label="What to show on the plane"><span class="hint" style="margin:0">Show:</span>
+        <label class="chk"><input type="checkbox" id="showtr" checked> Training points</label>
+        <label class="chk"><input type="checkbox" id="showva" checked> Validation points</label>
+        <label class="chk"><input type="checkbox" id="showtrue" checked> True border (unknown in real data)</label>
+      </div>
+    </div>
+    <div class="strip">
+      <div class="stat"><span class="k">Training</span><span class="v" id="sa">–</span><span class="s" id="sas"></span></div>
+      <div class="stat"><span class="k">Validation</span><span class="v" id="sv">–</span><span class="s" id="svs"></span></div>
+      <div class="stat"><span class="k">Epoch</span><span class="v" id="se">0</span><span class="s" id="ses"></span></div>
+      <p class="msg" id="msg" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <div class="card ctl">
+    <div class="grp">
+      <h3>Data</h3>
+      <div class="row"><div class="rl"><label for="N">Points in the data set</label><output id="Nv" for="N"></output></div><input type="range" id="N" min="0" max="12" step="1"></div>
+      <div class="row"><div class="rl"><label for="val">Kept for validation</label><output id="valv" for="val"></output></div><input type="range" id="val" min="0.1" max="0.5" step="0.05"></div>
+      <div class="row"><div class="rl"><label for="noise">Label noise (flipped labels)</label><output id="noisev" for="noise"></output></div><input type="range" id="noise" min="0" max="0.3" step="0.01"></div>
+      <p class="note" id="split"></p>
+      <div class="btns"><button id="reshuffle">Reshuffle split</button><button id="newdata">New data</button></div>
+    </div>
+    <div class="grp">
+      <h3>Model</h3>
+      <div class="row"><div class="rl"><label for="H">Hidden units (ReLU)</label><output id="Hv" for="H"></output></div><input type="range" id="H" min="0" max="13" step="1"></div>
+      <p class="note mono" id="arch"></p>
+      <p class="big" id="ratio"></p>
+      <div class="btns"><button id="neww">New weights</button></div>
+    </div>
+    <div class="grp">
+      <h3>Training</h3>
+      <div class="row"><div class="rl"><label for="E">Epoch limit</label><output id="Ev" for="E"></output></div><input type="range" id="E" min="0" max="7" step="1"></div>
+      <div class="seg" id="speed" role="group" aria-label="Training speed"><button data-k="slow">Slow</button><button data-k="normal">Normal</button><button data-k="fast">Fast</button></div>
+      <div class="btns"><button class="primary" id="train" aria-pressed="false">Train</button><button id="h100">+100 epochs</button></div>
+      <p class="note">Adam, a version of gradient descent that adjusts the step for each weight, with η = 0.003 and all training points in every step.</p>
+    </div>
+    <div class="grp">
+      <h3>Early stopping</h3>
+      <p class="hint" style="margin:0 0 6px">Show the weights from</p>
+      <div class="seg" id="view" role="group" aria-label="Which weights to show"><button data-k="last">Last epoch</button><button data-k="best">Best epoch</button></div>
+      <p class="note" id="bestn"></p>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h3>Learning curves</h3>
+      <div class="legend" style="margin:0 0 4px"><span><i class="ln"></i>Training</span><span><i class="ln va"></i>Validation</span><span><i class="ln bst"></i>Lowest validation loss</span></div>
+      <p class="cap">Loss (binary cross-entropy)<span id="lover"></span></p>
+      <div class="fig"><canvas id="cl" role="img" aria-label="Training and validation loss by epoch"></canvas></div>
+      <p class="cap">Accuracy</p>
+      <div class="fig"><canvas id="ca" role="img" aria-label="Training and validation accuracy by epoch"></canvas></div>
+    </div>
+    <div class="card">
+      <h3>Your finished runs</h3>
+      <p class="note" style="margin:0 0 6px">A run is added when training reaches the epoch limit. Accuracies at the last epoch; points are training + validation; noise 10% unless shown.</p>
+      <div class="tw"><table class="runs" id="runs"></table></div>
+      <div class="btns"><button id="clearruns">Clear runs</button></div>
+    </div>
+  </div>
+</section>
+
+<h2>Situations to try</h2>
+<p class="sub">Each button loads a set-up into the lab above, with the same starting weights. Try it, answer the question, then open the explanation.</p>
+<div class="sits">
+  <div class="card sit">
+    <h3>1. Learning by heart</h3>
+    <p>40 points, half kept for validation, 10% of labels flipped. 64 hidden units: 257 weights for 20 training points.</p>
+    <p>Press Train and let it run to 1,000 epochs.</p>
+    <p class="q">Training accuracy reaches 100%. Is the network getting better?</p>
+    <div class="foot"><button data-s="0">Load situation 1</button>
+    <details><summary>Explanation</summary><p>Only on the training points. The validation loss is lowest early on, at the green line, while training accuracy is still about 85%. Then it climbs while the training loss keeps falling to almost 0, and validation accuracy drops from about 90% to 55%. The border bends around single points, including the ones with flipped labels, so the network has learned this particular set of points by heart rather than the rule behind them. This is overfitting: training and validation curves move apart.</p></details></div>
+  </div>
+  <div class="card sit">
+    <h3>2. Go back in time</h3>
+    <p>Situation 1, already trained to 1,000 epochs.</p>
+    <p>Switch "Show the weights from" between Last epoch and Best epoch. Compare the border and the validation accuracy.</p>
+    <p class="q">Which weights would you keep, and how would you find them without looking at the plane?</p>
+    <div class="foot"><button data-s="1">Load situation 2</button>
+    <details><summary>Explanation</summary><p>The weights from the best epoch, the one with the lowest validation loss. Its border is smoother, and validation accuracy is about 90% there against 55% at the last epoch. You don't need the picture to find it: watch the validation loss and keep the weights from where it was lowest. This is called early stopping, and in PyTorch it means saving a copy of the model whenever the validation loss reaches a new low.</p></details></div>
+  </div>
+  <div class="card sit">
+    <h3>3. More data</h3>
+    <p>The same 64-unit network, now with 1000 points: 500 for training, 500 for validation.</p>
+    <p>Train to 3,000 epochs and compare the two curves with situation 1.</p>
+    <p class="q">Same model, same epochs. Why does it hardly overfit now?</p>
+    <div class="foot"><button data-s="2">Load situation 3</button>
+    <details><summary>Explanation</summary><p>With 500 training points, bending the border around one wrong label costs accuracy on the many correct points nearby, so the network learns the overall shape instead. Training and validation accuracy stay close, at about 90% and 86%. They cannot reach 100%: with 10% of labels flipped, even the true border gets about 90% of points right. More data is the most reliable cure for overfitting; data augmentation (app 7) is a way to get more of it.</p></details></div>
+  </div>
+  <div class="card sit">
+    <h3>4. Too small</h3>
+    <p>1000 points, but only 2 hidden units: 9 weights.</p>
+    <p>Train to the end. Then set 16 hidden units, press Train again and compare.</p>
+    <p class="q">Both accuracies are low. Is this overfitting?</p>
+    <div class="foot"><button data-s="3">Load situation 4</button>
+    <details><summary>Explanation</summary><p>No, it is the opposite: underfitting. Two ReLU units can only make a border with one or two bends, so the network cannot follow the wave and misses points on both sets. Training and validation accuracy are low, below 80%, and close together. With 16 units the border follows the wave and both rise to about 85–88%. The right model is big enough to fit the rule and no bigger than the data can support.</p></details></div>
+  </div>
+  <div class="card sit">
+    <h3>5. A lucky split?</h3>
+    <p>60 points, 15 of them for validation, 16 hidden units, 1000 epochs.</p>
+    <p>Train to the end. Press Reshuffle split, then Train again. Do this several times and read Your finished runs.</p>
+    <p class="q">Which validation accuracy is the true one?</p>
+    <div class="foot"><button data-s="4">Load situation 5</button>
+    <details><summary>Explanation</summary><p>None of them alone. With only 15 validation points one point is worth almost 7%, so the validation accuracy jumps from split to split: 87%, 80%, 73%, 87%, 80%, 80%, 100% and 93% for the first eight splits, although the data, the model and the starting weights are the same every time. A single small split can make a model look much better or much worse than it is. K-fold cross-validation, below, uses every point for validation once and averages the results.</p></details></div>
+  </div>
+</div>
+
+<h2>K-fold cross-validation</h2>
+<p class="sub">The data set is cut into K parts. Each part takes one turn as the validation set while a fresh network trains on the other parts, so every point is used for validation exactly once. The mean of the K accuracies is a steadier estimate than one split, and the spread shows how much a single split can vary.</p>
+<div class="card kf">
+  <div>
+    <div class="row"><div class="rl"><label for="K">Number of parts K</label><output id="Kv" for="K"></output></div><input type="range" id="K" min="2" max="10" step="1"></div>
+    <div class="btns"><button class="primary" id="kfrun">Run K-fold</button></div>
+    <p class="note" id="kfset"></p>
+    <p class="note">Every fold starts from the same initial weights and trains up to the lab's epoch limit.</p>
+  </div>
+  <div>
+    <div class="folds" id="folds"></div>
+    <p class="ksum" id="ksum" aria-live="polite"></p>
+  </div>
+</div>
+
+<h2>The same steps in PyTorch</h2>
+<p class="sub">The split, the training loop with early stopping, and K-fold, with the lab's numbers. Change a setting and the code changes.</p>
+<details id="pt"><summary>Show the code</summary>
+  <div class="btns"><button id="copy">Copy</button></div>
+  <pre><code id="code"></code></pre>
+</details>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const FONT='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',V={x0:-3,x1:3,y0:-3,y1:3},GN=90,LR=.003,POOL=1000;
+const NS=[20,30,40,60,80,100,150,200,300,400,600,800,1000],HS=[1,2,3,4,6,8,12,16,24,32,48,64,96,128],ES=[100,200,300,500,1000,2000,3000,5000];
+const TRUE=x=>1.4*Math.sin(1.7*x);
+const S={N:100,val:.3,noise:.1,H:32,E:2000,seed:1,split:1,wseed:1,speed:'normal',view:'last',showTrue:true,showTr:true,showVa:true,run:false,hist:[],best:null,epoch:0,msg:'',runs:[],runNo:0,K:5};
+const SITS=[
+  {N:40,val:.5,noise:.1,H:64,E:1000,seed:6,split:1,wseed:1},
+  {N:40,val:.5,noise:.1,H:64,E:1000,seed:6,split:1,wseed:1,pre:true},
+  {N:1000,val:.5,noise:.1,H:64,E:3000,seed:1,split:1,wseed:1},
+  {N:1000,val:.5,noise:.1,H:2,E:2000,seed:1,split:1,wseed:1},
+  {N:60,val:.25,noise:.1,H:16,E:1000,seed:1,split:1,wseed:1}
+];
+let pool=[],D=[],TR=[],VA=[],net=null,T={},raf=0,A=new Float64Array(128);
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const pct=a=>(Math.round(a*10)/10)+'%';
+const fmtN=n=>n.toLocaleString('en-US');
+function mkPts(n,r){const P=[];for(let i=0;i<n;i++){const x=r()*6-3,y=r()*6-3;P.push({x,y,c0:y>TRUE(x)?1:0,u:r()})}return P}
+function gen(){pool=mkPts(POOL,rng(S.seed*7919+11));label()}
+function label(){for(const p of pool)p.c=p.u<S.noise?1-p.c0:p.c0;split()}
+function perm(n,seed){const r=rng(seed),a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function split(){
+  D=pool.slice(0,S.N);const nv=Math.max(1,Math.round(S.N*S.val)),idx=perm(S.N,S.split*7919+S.seed*31);
+  for(const p of D)p.v=false;for(let i=0;i<nv;i++)D[idx[i]].v=true;
+  VA=D.filter(p=>p.v);TR=D.filter(p=>!p.v);
+}
+/* network: theta = [W (2H) | b (H) | v (H) | c] ; z = c + sum v_j relu(W_j·x + b_j) */
+function makeNet(H,seed){
+  const r=rng(seed*104729+3),u=b=>(2*r()-1)*b,n=4*H+1,t=new Float64Array(n),b1=1/Math.sqrt(2),b2=1/Math.sqrt(H);
+  for(let j=0;j<H;j++){t[2*j]=u(b1);t[2*j+1]=u(b1);t[2*H+j]=u(b1)}for(let j=0;j<H;j++)t[3*H+j]=u(b2);t[4*H]=u(b2);
+  return{H,t,g:new Float64Array(n),m:new Float64Array(n),s:new Float64Array(n),k:0};
+}
+function zf(t,H,x,y){let s=t[4*H];for(let j=0;j<H;j++){const a=t[2*j]*x+t[2*j+1]*y+t[2*H+j];if(a>0)s+=t[3*H+j]*a}return s}
+const bce=(z,c)=>Math.max(z,0)-z*c+Math.log1p(Math.exp(-Math.abs(z)));
+function evalSet(t,H,P){let L=0,ok=0;for(const p of P){const z=zf(t,H,p.x,p.y);L+=bce(z,p.c);if((z>0?1:0)===p.c)ok++}const n=Math.max(P.length,1);return{loss:L/n,acc:100*ok/n,ok,n:P.length}}
+function step(N,P){
+  const{t,g,m,s,H}=N,n=P.length;if(!n)return;g.fill(0);if(A.length<H)A=new Float64Array(H);
+  for(const p of P){
+    let z=t[4*H];for(let j=0;j<H;j++){const a=t[2*j]*p.x+t[2*j+1]*p.y+t[2*H+j];A[j]=a;if(a>0)z+=t[3*H+j]*a}
+    const d=1/(1+Math.exp(-z))-p.c;g[4*H]+=d;
+    for(let j=0;j<H;j++){const a=A[j];if(a>0){g[3*H+j]+=d*a;const dh=d*t[3*H+j];g[2*j]+=dh*p.x;g[2*j+1]+=dh*p.y;g[2*H+j]+=dh}}
+  }
+  N.k++;const c1=1-.9**N.k,c2=1-.999**N.k;
+  for(let i=0;i<t.length;i++){const gi=g[i]/n;m[i]=.9*m[i]+.1*gi;s[i]=.999*s[i]+.001*gi*gi;t[i]-=LR*(m[i]/c1)/(Math.sqrt(s[i]/c2)+1e-8)}
+}
+function reset(){if(S.run)stop();net=makeNet(S.H,S.wseed);S.hist=[];S.best=null;S.epoch=0;S.msg='';S.view='last';record()}
+function record(){
+  const tr=evalSet(net.t,net.H,TR),va=evalSet(net.t,net.H,VA);
+  S.hist.push({tl:tr.loss,ta:tr.acc,vl:va.loss,va:va.acc});
+  if(!S.best||va.loss<S.best.vl)S.best={e:S.epoch,vl:va.loss,t:net.t.slice()};
+}
+function epoch(){step(net,TR);S.epoch++;record()}
+function logRun(){
+  const t=net.t,tr=evalSet(t,net.H,TR),va=evalSet(t,net.H,VA);
+  S.runs.unshift({n:++S.runNo,set:`${S.H} units, ${TR.length}+${VA.length} pts`+(Math.round(S.noise*100)===10?'':`, ${Math.round(S.noise*100)}% noise`),split:S.split,ta:tr.acc,va:va.acc});
+  if(S.runs.length>12)S.runs.pop();
+}
+function atLimit(){stop();logRun();S.msg=`Reached the epoch limit (${fmtN(S.E)}). Run ${S.runNo} added to Your finished runs.`}
+function loop(){
+  if(!S.run)return;
+  const t0=performance.now(),k=S.speed==='slow'?1:S.speed==='normal'?5:1e9;
+  for(let i=0;i<k;i++){if(S.epoch>=S.E){atLimit();break}epoch();if(S.speed==='fast'&&performance.now()-t0>14)break}
+  if(S.run&&S.epoch>=S.E)atLimit();
+  render();if(S.run)raf=requestAnimationFrame(loop);
+}
+function start(){
+  if(S.run)return;
+  if(S.epoch>=S.E){S.msg='Already at the epoch limit. Raise the limit, or press New weights to start again.';render();return}
+  S.run=true;S.view='last';S.msg='';$('train').textContent='Pause';$('train').setAttribute('aria-pressed','true');raf=requestAnimationFrame(loop);
+}
+function stop(){S.run=false;cancelAnimationFrame(raf);$('train').textContent='Train';$('train').setAttribute('aria-pressed','false')}
+function readTok(){const cs=getComputedStyle(document.documentElement);for(const k of['bg','card','ink','muted','border','grid','axis','blue','orange','violet','red','green'])T[k]=cs.getPropertyValue('--'+k).trim()}
+const hx=h=>{h=h.replace('#','');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16))};
+const off=document.createElement('canvas');off.width=off.height=GN;
+const octx=off.getContext('2d'),img=octx.createImageData(GN,GN),Z=new Float64Array((GN+1)*(GN+1));
+const shownT=()=>S.view==='best'&&S.best?S.best.t:net.t;
+function setupCanvas(cv){
+  const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return null;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);return{c,W,H};
+}
+function drawPlane(){
+  const o=setupCanvas($('pc'));if(!o)return;const{c,W,H}=o;
+  const m={l:30,r:8,t:8,b:26},pw=W-m.l-m.r,ph=H-m.t-m.b,kx=pw/(V.x1-V.x0),ky=ph/(V.y1-V.y0);
+  const sx=x=>m.l+(x-V.x0)*kx,sy=y=>m.t+(V.y1-y)*ky,t=shownT(),Hn=net.H,G1=GN+1;
+  for(let j=0;j<=GN;j++){const y=V.y1-j/GN*(V.y1-V.y0);for(let i=0;i<=GN;i++)Z[j*G1+i]=zf(t,Hn,V.x0+i/GN*(V.x1-V.x0),y)}
+  const base=hx(T.card),cb=hx(T.blue),co=hx(T.orange),d=img.data;
+  for(let j=0;j<GN;j++)for(let i=0;i<GN;i++){
+    const z=(Z[j*G1+i]+Z[j*G1+i+1]+Z[(j+1)*G1+i]+Z[(j+1)*G1+i+1])/4,p=1/(1+Math.exp(-z)),a=.05+.4*Math.abs(2*p-1),col=p>.5?co:cb,q=(j*GN+i)*4;
+    d[q]=base[0]+(col[0]-base[0])*a;d[q+1]=base[1]+(col[1]-base[1])*a;d[q+2]=base[2]+(col[2]-base[2])*a;d[q+3]=255}
+  octx.putImageData(img,0,0);c.imageSmoothingEnabled=true;c.drawImage(off,m.l,m.t,pw,ph);
+  c.lineWidth=1;c.globalAlpha=.5;
+  for(let x=V.x0;x<=V.x1;x++){const px=Math.round(sx(x))+.5;c.strokeStyle=x===0?T.axis:T.grid;c.beginPath();c.moveTo(px,m.t);c.lineTo(px,m.t+ph);c.stroke()}
+  for(let y=V.y0;y<=V.y1;y++){const py=Math.round(sy(y))+.5;c.strokeStyle=y===0?T.axis:T.grid;c.beginPath();c.moveTo(m.l,py);c.lineTo(m.l+pw,py);c.stroke()}
+  c.globalAlpha=1;c.strokeStyle=T.border;c.strokeRect(m.l+.5,m.t+.5,pw-1,ph-1);
+  c.font='13px '+FONT;c.fillStyle=T.muted;c.textAlign='center';c.textBaseline='top';
+  for(const x of[-2,0,2])c.fillText(String(x).replace('-','−'),sx(x),m.t+ph+6);
+  c.textAlign='right';c.fillText('x₁',m.l+pw,m.t+ph+6);c.textBaseline='middle';
+  for(const y of[-2,0,2])c.fillText(String(y).replace('-','−'),m.l-6,sy(y));
+  c.textBaseline='top';c.fillText('x₂',m.l-6,m.t);
+  c.save();c.beginPath();c.rect(m.l,m.t,pw,ph);c.clip();
+  if(S.showTrue){c.strokeStyle=T.muted;c.lineWidth=1.8;c.setLineDash([7,5]);c.beginPath();for(let px=0;px<=pw;px+=2){const x=V.x0+px/kx,py=sy(TRUE(x));px?c.lineTo(m.l+px,py):c.moveTo(m.l,py)}c.stroke();c.setLineDash([])}
+  const gx=i=>sx(V.x0+i/GN*(V.x1-V.x0)),gy=j=>sy(V.y1-j/GN*(V.y1-V.y0));
+  c.strokeStyle=T.ink;c.lineWidth=2;c.lineJoin='round';c.beginPath();
+  const seg=(p,q)=>{c.moveTo(gx(p[0]),gy(p[1]));c.lineTo(gx(q[0]),gy(q[1]))};
+  for(let j=0;j<GN;j++)for(let i=0;i<GN;i++){
+    const a=Z[j*G1+i],b=Z[j*G1+i+1],cc=Z[(j+1)*G1+i+1],dd=Z[(j+1)*G1+i],P=[];
+    if((a>0)!==(b>0))P.push([i+a/(a-b),j]);
+    if((b>0)!==(cc>0))P.push([i+1,j+b/(b-cc)]);
+    if((cc>0)!==(dd>0))P.push([i+1-cc/(cc-dd),j+1]);
+    if((dd>0)!==(a>0))P.push([i,j+1-dd/(dd-a)]);
+    if(P.length===2)seg(P[0],P[1]);
+    else if(P.length===4){if(((a+b+cc+dd)>0)===(a>0)){seg(P[0],P[1]);seg(P[2],P[3])}else{seg(P[0],P[3]);seg(P[1],P[2])}}
+  }
+  c.stroke();
+  const shape=(p,X,Y,s)=>{c.beginPath();if(p.c===0)c.arc(X,Y,s,0,7);else c.rect(X-s*.9,Y-s*.9,s*1.8,s*1.8)};
+  const col=p=>p.c?T.orange:T.blue;
+  if(S.showTr)for(const p of TR){shape(p,sx(p.x),sy(p.y),4.5);c.fillStyle=col(p);c.fill();c.strokeStyle=T.card;c.lineWidth=1.5;c.stroke()}
+  if(S.showVa)for(const p of VA){shape(p,sx(p.x),sy(p.y),4);c.fillStyle=T.card;c.fill();c.strokeStyle=col(p);c.lineWidth=2.2;c.stroke()}
+  c.strokeStyle=T.red;c.lineWidth=2;
+  for(const p of D)if((p.v?S.showVa:S.showTr)&&(zf(t,Hn,p.x,p.y)>0?1:0)!==p.c){c.beginPath();c.arc(sx(p.x),sy(p.y),9,0,7);c.stroke()}
+  c.restore();
+}
+function niceUp(v){const e=10**Math.floor(Math.log10(v));for(const k of[1,2,5,10])if(v<=k*e*1.0001)return k*e;return 10*e}
+function chart(cv,series,o){
+  const s=setupCanvas(cv);if(!s)return;const{c,W,H}=s;
+  const m={l:46,r:10,t:10,b:22},pw=W-m.l-m.r,ph=H-m.t-m.b,n=o.xmax,sx=i=>m.l+i/n*pw,sy=v=>m.t+(1-(v-o.ymin)/(o.ymax-o.ymin))*ph;
+  c.font='13px '+FONT;c.fillStyle=T.muted;c.lineWidth=1;c.textAlign='right';c.textBaseline='middle';
+  for(const v of o.ticks){const y=Math.round(sy(v))+.5;c.strokeStyle=v===o.ymin?T.axis:T.grid;c.beginPath();c.moveTo(m.l,y);c.lineTo(m.l+pw,y);c.stroke();c.fillText(o.fmt(v),m.l-6,y)}
+  c.textBaseline='top';c.textAlign='left';c.fillText('0',m.l,m.t+ph+4);c.textAlign='right';c.fillText(fmtN(n)+' epochs',m.l+pw,m.t+ph+4);
+  const len=series[0].vals.length;
+  if(len<2){c.textAlign='center';c.textBaseline='middle';c.fillText('Press Train',m.l+pw/2,m.t+ph/2-6);return}
+  if(o.best!=null){const x=Math.round(sx(o.best))+.5;c.strokeStyle=T.green;c.lineWidth=1.5;c.setLineDash([4,4]);c.beginPath();c.moveTo(x,m.t);c.lineTo(x,m.t+ph);c.stroke();c.setLineDash([])}
+  c.save();c.beginPath();c.rect(m.l,m.t-1,pw,ph+2);c.clip();
+  const st=Math.max(1,Math.ceil(len/600));
+  for(const se of series){c.strokeStyle=se.col;c.lineWidth=2;c.lineJoin='round';c.beginPath();
+    for(let i=0;i<len;i+=st){const y=sy(Math.min(se.vals[i],o.ymax+1));i?c.lineTo(sx(i),y):c.moveTo(sx(i),y)}
+    c.lineTo(sx(len-1),sy(Math.min(se.vals[len-1],o.ymax+1)));c.stroke()}
+  if(o.best!=null&&o.bv!=null){c.fillStyle=T.green;c.beginPath();c.arc(sx(o.best),sy(o.bv),4.5,0,7);c.fill()}
+  c.restore();
+}
+function drawCurves(){
+  const H=S.hist,n=Math.max(S.E,H.length-1),b=S.best?S.best.e:null;
+  const mx=Math.max(.2,...H.map(h=>Math.max(h.tl,h.vl)).filter(isFinite)),ym=Math.min(niceUp(mx),2);
+  chart($('cl'),[{vals:H.map(h=>h.tl),col:T.ink},{vals:H.map(h=>h.vl),col:T.violet}],{xmax:n,ymin:0,ymax:ym,ticks:[0,ym/2,ym],fmt:v=>String(+v.toFixed(2)),best:b,bv:b!=null?S.best.vl:null});
+  $('lover').textContent=mx>ym?` · validation loss goes off the top, up to ${mx.toFixed(1)}`:'';
+  chart($('ca'),[{vals:H.map(h=>h.ta),col:T.ink},{vals:H.map(h=>h.va),col:T.violet}],{xmax:n,ymin:0,ymax:100,ticks:[0,50,100],fmt:v=>v+'%',best:b});
+}
+function drawRuns(){
+  const R=S.runs;
+  $('runs').innerHTML=`<tr><th>#</th><th class="l">Set-up</th><th>Split</th><th>Training</th><th>Validation</th></tr>`+
+    (R.length?R.map(r=>`<tr><td>${r.n}</td><td class="l">${r.set}</td><td>${r.split}</td><td>${pct(r.ta)}</td><td>${pct(r.va)}</td></tr>`).join(''):`<tr><td colspan="5" class="l">No finished runs yet.</td></tr>`);
+}
+/* ---------- K-fold ---------- */
+let KF=null,kfTimer=0;
+function kfParts(){
+  const N=S.N,K=S.K,idx=perm(N,S.split*7919+S.seed*31),parts=[];let a=0;
+  for(let k=0;k<K;k++){const b=Math.round((k+1)*N/K);parts.push(idx.slice(a,b));a=b}return parts;
+}
+function kfStart(){
+  if(KF&&KF.running){kfStop();return}
+  const parts=kfParts();
+  KF={running:true,K:S.K,parts,E:S.E,H:S.H,wseed:S.wseed,fold:0,e:0,res:[],set:`${S.H} hidden units, ${S.N} points, ${Math.round(S.noise*100)}% noise, ${fmtN(S.E)} epochs`};
+  kfPrep();$('kfrun').textContent='Stop';kfTimer=setTimeout(kfWork,0);drawKF();
+}
+function kfPrep(){
+  const k=KF.fold,P=pool.slice(0,S.N);
+  const vs=new Set(KF.parts[k]);KF.tr=P.filter((_,i)=>!vs.has(i));KF.va=P.filter((_,i)=>vs.has(i));
+  KF.net=makeNet(KF.H,KF.wseed);KF.e=0;
+}
+function kfWork(){
+  if(!KF||!KF.running)return;const t0=performance.now();
+  while(performance.now()-t0<30){
+    step(KF.net,KF.tr);KF.e++;
+    if(KF.e>=KF.E){
+      const t=KF.net.t;KF.res.push({ta:evalSet(t,KF.H,KF.tr).acc,va:evalSet(t,KF.H,KF.va).acc,nv:KF.va.length});
+      KF.fold++;
+      if(KF.fold>=KF.K){KF.running=false;$('kfrun').textContent='Run K-fold';drawKF();return}
+      kfPrep();
+    }
+  }
+  drawKF();kfTimer=setTimeout(kfWork,0);
+}
+function kfStop(){if(KF){KF.running=false;clearTimeout(kfTimer);KF.stopped=true}$('kfrun').textContent='Run K-fold';drawKF()}
+function drawKF(){
+  $('Kv').textContent=S.K;$('K').value=S.K;
+  const K=KF?KF.K:S.K,parts=KF?KF.parts:kfParts();
+  const cells=(k)=>`<div class="cells">${parts.map((p,j)=>`<i class="${j===k?'v':''}" style="flex:${p.length}"></i>`).join('')}</div>`;
+  let h=`<div class="fold h"><span>Fold</span><span>Violet part = validation</span><span class="n">Train</span><span class="n">Validation</span></div>`;
+  for(let k=0;k<K;k++){const r=KF&&KF.res[k],cur=KF&&KF.running&&KF.fold===k;
+    h+=`<div class="fold${cur?' cur':''}"><span>Fold ${k+1}</span>${cells(k)}<span class="n">${r?pct(r.ta):cur?'…':'–'}</span><span class="n">${r?pct(r.va):cur?Math.round(100*KF.e/KF.E)+'%':'–'}</span></div>`}
+  $('folds').innerHTML=h;
+  $('kfset').textContent=KF?`Results for: ${KF.set}.`:`Uses the lab's points (all ${S.N}, ignoring its split), noise, hidden units and epoch limit.`;
+  let t='';
+  if(KF&&KF.res.length){
+    const v=KF.res.map(r=>r.va),mu=v.reduce((a,b)=>a+b,0)/v.length,sd=Math.sqrt(v.reduce((a,b)=>a+(b-mu)**2,0)/v.length);
+    t=`Mean validation accuracy over ${v.length} fold${v.length>1?'s':''}: <b>${pct(mu)}</b>, spread ± ${sd.toFixed(1)} (lowest ${pct(Math.min(...v))}, highest ${pct(Math.max(...v))}).`;
+    if(KF.running)t+=` Training fold ${KF.fold+1}…`;
+    else if(KF.stopped)t+=' Stopped.';
+  }else if(KF&&KF.running)t='Training fold 1…';
+  $('ksum').innerHTML=t;
+}
+/* ---------- code ---------- */
+function code(){
+  const H=S.H,nv=VA.length,lr=LR,E=S.E,K=S.K;
+  return`import copy
+import numpy as np
+import torch
+import torch.nn as nn
+from sklearn.model_selection import KFold
+
+# data: ${S.N}×2 tensor of points, labels: ${S.N}×1 tensor of 0.0 / 1.0
+# (${Math.round(S.noise*100)}% of the labels were flipped on purpose)
+
+# ---- one split: ${TR.length} for training, ${nv} for validation ----
+perm = torch.randperm(${S.N})                   # "Reshuffle split" = a new permutation
+val_idx, train_idx = perm[:${nv}], perm[${nv}:]
+Xtr, ytr = data[train_idx], labels[train_idx]
+Xva, yva = data[val_idx], labels[val_idx]
+
+def make_model():                             # ${4*H+1} weights and biases
+    return nn.Sequential(nn.Linear(2, ${H}), nn.ReLU(), nn.Linear(${H}, 1))
+
+model     = make_model()
+lossfun   = nn.BCEWithLogitsLoss()            # sigmoid + binary cross-entropy
+optimizer = torch.optim.Adam(model.parameters(), lr=${lr})
+
+best_loss = float('inf')
+for epoch in range(${E}):
+    loss = lossfun(model(Xtr), ytr)           # all training points in every step
+    optimizer.zero_grad()
+    loss.backward()
+    optimizer.step()
+
+    with torch.no_grad():                     # validation: measure, never train
+        val_loss = lossfun(model(Xva), yva).item()
+    if val_loss < best_loss:                  # early stopping: remember the best epoch
+        best_loss  = val_loss
+        best_state = copy.deepcopy(model.state_dict())
+
+model.load_state_dict(best_state)             # "Best epoch" in the lab
+
+# ---- K-fold cross-validation, K = ${K} ----
+accs = []
+for train_idx, val_idx in KFold(n_splits=${K}, shuffle=True).split(data):
+    model     = make_model()                  # fresh weights for every fold
+    optimizer = torch.optim.Adam(model.parameters(), lr=${lr})
+    # ... train for ${E} epochs on data[train_idx], labels[train_idx] as above ...
+    with torch.no_grad():
+        pred = (model(data[val_idx]) > 0).float()
+    accs.append(100 * (pred == labels[val_idx]).float().mean().item())
+print(f'{np.mean(accs):.1f}% ± {np.std(accs):.1f}')`;
+}
+function render(){
+  const t=shownT(),Hn=net.H,tr=evalSet(t,Hn,TR),va=evalSet(t,Hn,VA);
+  $('N').value=NS.indexOf(S.N);$('Nv').textContent=S.N;
+  $('val').value=S.val;$('valv').textContent=Math.round(S.val*100)+'%';
+  $('noise').value=S.noise;$('noisev').textContent=Math.round(S.noise*100)+'%';
+  $('H').value=HS.indexOf(S.H);$('Hv').textContent=S.H;
+  $('E').value=ES.indexOf(S.E);$('Ev').textContent=fmtN(S.E);
+  $('split').textContent=`${TR.length} training points (filled) and ${VA.length} validation points (hollow). Split number ${S.split}.`;
+  $('arch').textContent=`Linear(2,${S.H}) → ReLU → Linear(${S.H},1)`;
+  $('ratio').innerHTML=`<b>${fmtN(4*S.H+1)}</b> weights and biases for <b>${TR.length}</b> training points`;
+  for(const[g,v]of[['speed',S.speed],['view',S.view]])for(const b of $(g).querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.k===v));
+  $('sa').textContent=pct(tr.acc);$('sas').textContent=`${tr.ok}/${tr.n} right · loss ${tr.loss.toFixed(2)}`;
+  $('sv').textContent=pct(va.acc);$('svs').textContent=`${va.ok}/${va.n} right · loss ${va.loss.toFixed(2)}`;
+  const be=S.best?S.best.e:0;
+  $('se').textContent=S.view==='best'?be:S.epoch;$('ses').textContent=S.view==='best'?`best epoch, of ${S.epoch} run`:`limit ${fmtN(S.E)}`;
+  $('bestn').textContent=S.epoch?`Lowest validation loss so far: ${S.best.vl.toFixed(3)} at epoch ${be}.`:'Train first; the lab remembers the weights from the epoch with the lowest validation loss.';
+  $('msg').textContent=S.view==='best'?`Showing the weights from epoch ${be}, where the validation loss was lowest (early stopping).`:S.msg;
+  $('phint').textContent=S.view==='best'?`Showing the network as it was at epoch ${be}. Tint: the class it gives each spot. Solid line: its border.`:'Blue and orange tint: the class the network gives each spot. Solid line: the network\'s border.';
+  $('showtr').checked=S.showTr;$('showva').checked=S.showVa;$('showtrue').checked=S.showTrue;
+  drawPlane();drawCurves();drawRuns();
+  if($('pt').open)$('code').textContent=code();
+}
+function settingsChanged(){if(KF&&KF.running)kfStop()}
+$('N').addEventListener('input',e=>{S.N=NS[+e.target.value];split();reset();settingsChanged();render();drawKF()});
+$('val').addEventListener('input',e=>{S.val=+e.target.value;split();reset();render()});
+$('noise').addEventListener('input',e=>{S.noise=+e.target.value;label();reset();settingsChanged();render()});
+$('H').addEventListener('input',e=>{S.H=HS[+e.target.value];reset();settingsChanged();render()});
+$('E').addEventListener('input',e=>{S.E=ES[+e.target.value];settingsChanged();render()});
+$('speed').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k){S.speed=k;render()}});
+$('view').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k){if(S.run)stop();S.view=k;render()}});
+$('train').addEventListener('click',()=>{if(S.run){stop();render()}else start()});
+$('h100').addEventListener('click',()=>{
+  if(S.run)stop();S.view='last';
+  if(S.epoch>=S.E){S.msg='Already at the epoch limit. Raise the limit, or press New weights to start again.';render();return}
+  S.msg='';for(let i=0;i<100&&S.epoch<S.E;i++)epoch();if(S.epoch>=S.E)atLimit();render();
+});
+$('neww').addEventListener('click',()=>{S.wseed++;reset();render()});
+$('reshuffle').addEventListener('click',()=>{S.split++;split();reset();S.msg=`New split (number ${S.split}), same starting weights. Press Train.`;render();drawKF()});
+$('newdata').addEventListener('click',()=>{S.seed++;gen();reset();settingsChanged();render();drawKF()});
+$('showtrue').addEventListener('change',e=>{S.showTrue=e.target.checked;render()});
+$('showtr').addEventListener('change',e=>{S.showTr=e.target.checked;render()});
+$('showva').addEventListener('change',e=>{S.showVa=e.target.checked;render()});
+$('clearruns').addEventListener('click',()=>{S.runs=[];S.runNo=0;render()});
+$('K').addEventListener('input',e=>{S.K=+e.target.value;if(KF&&KF.running)kfStop();KF=null;drawKF();if($('pt').open)$('code').textContent=code()});
+$('kfrun').addEventListener('click',kfStart);
+$('pt').addEventListener('toggle',()=>{if($('pt').open)$('code').textContent=code()});
+$('copy').addEventListener('click',()=>{const b=$('copy');navigator.clipboard.writeText(code()).then(()=>{b.textContent='Copied'},()=>{b.textContent='Select the code to copy it'}).finally(()=>setTimeout(()=>{b.textContent='Copy'},1800))});
+document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{
+  const s=SITS[+b.dataset.s];if(S.run)stop();if(KF&&KF.running)kfStop();KF=null;
+  const newSeed=s.seed!==S.seed;Object.assign(S,{N:s.N,val:s.val,noise:s.noise,H:s.H,E:s.E,seed:s.seed,split:s.split,wseed:s.wseed,speed:'normal',showTr:true,showVa:true});
+  if(newSeed||!pool.length)gen();else label();
+  reset();
+  if(s.pre){while(S.epoch<S.E)epoch();S.msg=`Trained to ${fmtN(S.E)} epochs. Now switch between Last epoch and Best epoch.`}
+  render();drawKF();
+  $('lab').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+}));
+const ro=new ResizeObserver(()=>render());
+for(const id of['pbox','cl','ca'])ro.observe(id==='pbox'?$(id):$(id).parentElement);
+const mo=new MutationObserver(()=>{readTok();render()});
+mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readTok();render()});
+readTok();gen();reset();for(let i=0;i<200;i++)epoch();render();drawKF();
+}
+</script>
+</body>
+</html>

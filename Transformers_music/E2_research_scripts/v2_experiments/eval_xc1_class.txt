@@ -1,0 +1,20 @@
+run_xc1_256.pt 2500 {'N': '30', 'T': '0.9', 'prompt': 'class', 'out': 'gen_xc1_class.json'}
+                   real  generated
+bar_ok            1.000      0.916
+n_bars           24.635     25.400
+finished          1.000      0.967
+notes_per_bar     5.715      5.475
+chord_tone        0.502      0.464
+chord_tone_beat   0.518      0.452
+scale_tone        0.836      0.827
+rest_frac         0.213      0.206
+phrase_len       19.588     19.469
+abs_interval      2.779      2.563
+leap_frac         0.038      0.035
+step_frac         0.516      0.534
+repeat_frac       0.049      0.082
+pitch_range      24.683     27.633
+triplet_frac      0.052      0.039
+chords_per_bar    0.733      1.078
+changes_per_bar   0.710      0.777
+chord_logp       -2.941     -2.879

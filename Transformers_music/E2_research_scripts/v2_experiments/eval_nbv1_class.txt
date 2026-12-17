@@ -1,0 +1,20 @@
+../nbfull/E2_files/e2_jazz_gpt.pt 3000 {'N': '30', 'T': '0.8', 'prompt': 'class', 'out': 'gen_nbv1_class_T08.json'}
+                   real  generated
+bar_ok            1.000      0.781
+n_bars           24.635     18.567
+finished          1.000      0.833
+notes_per_bar     5.715      6.373
+chord_tone        0.502      0.422
+chord_tone_beat   0.518      0.443
+scale_tone        0.836      0.739
+rest_frac         0.213      0.184
+phrase_len       19.588     27.709
+abs_interval      2.779      2.524
+leap_frac         0.038      0.026
+step_frac         0.516      0.485
+repeat_frac       0.049      0.117
+pitch_range      24.683     24.700
+triplet_frac      0.052      0.033
+chords_per_bar    0.733      1.018
+changes_per_bar   0.710      0.929
+chord_logp       -2.941     -2.510

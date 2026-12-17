@@ -1,0 +1,105 @@
+Run 2026-11-25: E2d notebook Parts 6-7 with the trained checkpoints (best of each), CPU, one seed per basis. EXPLORATORY. Full output:
+written 51 cells
+OK 608
+first training:  344 tunes, 391,003 characters
+second training: 2,064 tunes, 2,348,244 characters
+K:Em     EG FE A2 c2 & EG FE A2 c2|B2 e2 "_5 4"B,2- "_#"B,A, & B2 e4 ^d2
+K:Am     Ac BA d2 f2 & Ac BA d2 f2|e2 a2 "_5 4"E2- "_#"ED & e2 a4 ^g2
+K:Bm     B,D CB, E2 G2 & B,D CB, E2 G2|F2 B2 "_5 4"F,2- "_#"F,E, & F2 B4 ^A2
+K:Dm     DF ED G2 B2 & DF ED G2 B2|A2 d2 "_5 4"A,2- "_#"A,G, & A2 d4 ^c2
+K:F#m    FA GF B2 d2 & FA GF B2 d2|c2 f2 "_5 4"C2- "_#"CB, & c2 f4 ^e2
+K:Gm     GB AG c2 e2 & GB AG c2 e2|d2 g2 "_5 4"D2- "_#"DC & d2 g4 ^f2
+
+[ # the training tunes in 6 keys N_KEYS    08:15:24 08:15:27 ]
+[ #@title Train again (time not measured y 08:15:27 08:15:27 ]
+first : best validation loss 0.784 at step 1600 · train 0.535 · gap 0.250
+second: best validation loss 0.710 at step 3800 · train 0.465 · gap 0.245
+
+[ # the two trainings side by side (same v 08:15:27 08:15:27 ]
+FIRST TRAINING
+12 bars · 50% with the right length · 0 unreadable · finished: True · strong-beat fit 79% (chance 32%)
+
+SECOND TRAINING
+12 bars · 100% with the right length · 0 unreadable · finished: True · strong-beat fit 86% (chance 38%)
+
+CORELLI
+12 bars · 100% with the right length · 0 unreadable · finished: True · strong-beat fit 100% (chance 29%)
+
+[ # listen: the same unseen bass, first mo 08:15:27 08:15:30 ]
+         fit  chance  bars_ok  notes
+who                                 
+first   66.7    35.7     54.5    4.0
+real    98.9    29.2     98.8    6.1
+second  75.2    37.6     69.4    4.7
+
+[ # measure: the test of Part 5 for both m 08:15:30 08:17:19 ]
+[ @torch.no_grad() def bar_candidates(text 08:17:19 08:17:19 ]
+bar 1   bass: F,,2 "_5"F,2- "_4 2"F,2 "_6"E,2
+   fit   0%                z8
+   fit   0%                zA AA c2 zc
+   fit 100%      <-- kept  z2 c2 g2 g2
+   fit   0%                z8
+   wrong length            f2- f/2f/2f/2 ed/2e/2 g2-
+   wrong length            z12
+   fit 100%                c'3d'/2c'/2 d'c' c'2-
+   wrong length            c'3c' a3/2a/2 ge c'2-
+
+bar 2   bass: F,4 G,4
+   fit  50%                fa fg e4
+   wrong length            f3f g6
+   fit 100%      <-- kept  a4 g4
+   fit 100%                a4 d4
+   fit 100%                f4 d4
+   fit 100%                f4 g4
+   fit 100%                f4 gf ed
+   fit 100%                a4 b4
+
+bar 3   bass: "_5"A,4 D,4
+   fit  50%                a4 e4
+   fit 100%      <-- kept  c4 f4
+   fit 100%                e4 d4
+   fit   0%                f4 z4
+   fit 100%                e4 d4
+   fit  50%                a4 g4
+   wrong length            ag f4
+   fit 100%                e4 d4
+
+bar 4   bass: "_n"G,2 "_5"A,2 "_4"G,2 "_n"G,,2
+   fit  50%                =B2 c2 =B4
+   fit 100%      <-- kept  g2 g4 g2
+   fit 100%                =B4 c4
+   fit 100%                =B2 c2 d4
+   fit  50%                =B2 A4 d2-
+   fit  50%                =Bc AB B4
+   fit 100%                =B4 z2 d2
+   fit 100%                =B2 A2 G2 G2
+
+[ def generate_select(bass_bars, header, n 08:17:19 08:17:21 ]
+NO SELECTION
+12 bars · 100% with the right length · 0 unreadable · finished: True · strong-beat fit 86% (chance 38%)
+
+A. BEST BAR OF 8
+12 bars · 100% with the right length · 0 unreadable · finished: True · strong-beat fit 100% (chance 39%)
+
+B. BEST MELODY OF 8
+12 bars · 100% with the right length · 0 unreadable · finished: True · strong-beat fit 86% (chance 38%)
+
+CORELLI
+12 bars · 100% with the right length · 0 unreadable · finished: True · strong-beat fit 100% (chance 29%)
+
+[ # listen: the same unseen bass, without  08:17:21 08:17:51 ]
+                           fit  weak_fit  bars_ok  notes
+who                                                     
+0 no selection            74.2      57.2     76.9    4.1
+A bars, n=2               82.8      70.9     86.2    3.2
+A bars, n=8               90.5      71.8     97.7    3.4
+A bars, n=8, length only  71.6      76.7     97.7    3.2
+B melodies, n=8           82.9      61.4     89.4    3.0
+real                      98.9      82.1     98.8    6.1
+
+[ def weak_fit(abc):   # like strong_fit,  08:17:51 08:24:47 ]
+12 bars · 100% with the right length · 0 unreadable · finished: True · strong-beat fit 79% (chance 40%)
+
+[ # your own score: this example likes not 08:24:47 08:25:06 ]
+
+[exited with code 0]

@@ -1,0 +1,20 @@
+run_xcf12cos.pt 3000 {'N': '40', 'T': '0.9', 'out': 'gen_xcf12cos_T0.9.json'}
+                   real  generated
+bar_ok            1.000      0.923
+n_bars           24.635     27.750
+finished          1.000      0.675
+notes_per_bar     5.715      6.579
+chord_tone        0.502      0.437
+chord_tone_beat   0.518      0.452
+scale_tone        0.836      0.795
+rest_frac         0.213      0.196
+phrase_len       19.588     23.245
+abs_interval      2.779      2.683
+leap_frac         0.038      0.033
+step_frac         0.516      0.511
+repeat_frac       0.049      0.079
+pitch_range      24.683     29.475
+triplet_frac      0.052      0.026
+chords_per_bar    0.733      1.208
+changes_per_bar   0.710      0.951
+chord_logp       -2.941     -3.339

@@ -1,0 +1,17 @@
+Run 2026-11-24 on E2d_files/e2d_baroque_gpt.pt ('best', step 1600), validation tunes only, CPU. EXPLORATORY: one seed, few tunes.
+Loss: train 0.535 / validation 0.784 at step 1600 (best); 0.435 / 0.849 at step 2000: it overfits.
+Teacher forcing, 48 validation tunes, 5,362 melody notes: real bass + figures 4.60 bits per melody note; bass of other bars 5.37; figures removed 5.59
+  (the last one is out of the training distribution: the model never saw bars without figures, so do not read it as the value of figures).
+Generation over real basses (10 validation movements x 12 bars: 6 Corelli, 4 chorales; mean):
+  REAL      fit 97.9 %  bars ok 93.7 %  notes/bar 4.8  16th-or-shorter notes 26.8 %
+  T=0.5     fit 78.9    bars ok 73.5    notes/bar 2.6  short notes 3.8
+  T=0.8     fit 70.4    bars ok 70.6    notes/bar 3.4  short notes 5.0
+  T=1.0     fit 69.0    bars ok 49.8    notes/bar 3.8  short notes 6.9
+Candidate selection, T=0.8, 6 movements (4 Corelli, 2 chorales), chance 31-37 %:
+  REAL                                   fit 98.6  bars 95.6  notes/bar 4.9  short 32.7 %
+  1 candidate (baseline)                 fit 71.6  bars 65.6  notes/bar 2.5  short 4.0
+  8 candidates, right length             fit 68.3  bars 94.2  notes/bar 3.1  short 3.1
+  8, right length + highest likelihood   fit 78.8  bars 95.6  notes/bar 2.1  short 8.3  (more rests: 20 %)
+  8, right length + best strong-beat fit fit 91.1  bars 94.2  notes/bar 3.1  short 2.6   (fit is also the thing selected: not independent evidence)
+  same, T=1.0                            fit 89.0  bars 95.6  notes/bar 3.4  short 3.2
+Bars ok of real music is below 100 % because the 12-bar cut ends on a shorter bar in some tunes.

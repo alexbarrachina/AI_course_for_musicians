@@ -1,0 +1,20 @@
+run_xc12_256.pt 3000 {'N': '40', 'T': '0.8', 'out': 'gen_xc12_T0.8.json'}
+                   real  generated
+bar_ok            1.000      0.864
+n_bars           24.635     28.350
+finished          1.000      0.525
+notes_per_bar     5.715      8.812
+chord_tone        0.502      0.461
+chord_tone_beat   0.518      0.464
+scale_tone        0.836      0.805
+rest_frac         0.213      0.170
+phrase_len       19.588     41.958
+abs_interval      2.779      2.545
+leap_frac         0.038      0.032
+step_frac         0.516      0.515
+repeat_frac       0.049      0.092
+pitch_range      24.683     29.975
+triplet_frac      0.052      0.020
+chords_per_bar    0.733      1.284
+changes_per_bar   0.710      1.050
+chord_logp       -2.941     -2.793

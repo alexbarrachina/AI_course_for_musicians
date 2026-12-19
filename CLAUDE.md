@@ -9,6 +9,7 @@ This repository is public. Do not commit personal data or keys.
 - Each app is one offline HTML file in `Examples/`. Do not add external libraries or split a file.
 - `*_game.html` files are the gamified versions, in Catalan. The other apps are the originals, in English. Do not change an original when you work on its game.
 - Before you plan, build or change a game, read `Examples/GAMIFICATION.md` and follow it. When the user gives new general feedback about the games, add it there.
+- Wrap a page's script in a function, `(()=>{ … })();`. Never wrap it in a plain block, `{ … }`. With a plain block, the page loads in Safari but the app does not start ("Can't find variable").
 - Some files hold a network or images in one very long line (`<script id="blob">` or `<script id="model">`). Never print that line: search with `grep -n … | cut -c1-200`, and read the file in parts.
 
 ## What the user decided for each game

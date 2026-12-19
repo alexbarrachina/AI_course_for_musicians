@@ -281,7 +281,7 @@ h1{font-size:32px}
 </main>
 
 <script>
-{
+(()=>{
 const $=id=>document.getElementById(id);
 const FONT='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',V={x0:-3,x1:3,y0:-3,y1:3},GN=90;
 // The true limit is an arc around the top-right corner: the jury admits who plays in tune and in time, and forgives a little of one
@@ -974,7 +974,7 @@ readTok();learnt();load(save.lv<LAB?save.lv:0,0);
 for(const id of['pbox','cl','ca'])ro.observe(id==='pbox'?$(id):$(id).parentElement);
 mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readTok();render()});
-}
+})();
 </script>
 </body>
 </html>

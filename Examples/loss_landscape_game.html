@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cap al fons</title>
+<meta name="claude:search" content="Un joc de dos nivells sobre la loss i el gradient descent. Els alumnes mouen una weight i miren com canvien la loss, la tangent i els tres càlculs (forward pass, backward pass i update), calculen el pendent amb el backpropagation, trien el learning rate per arribar al fons en un sol pas, busquen la millor recta en un paisatge de la loss en 3D i proven learning rates massa petits i massa grans. Inclou un laboratori lliure. In Catalan: loss landscape game, gradient descent, backpropagation, chain rule, learning rate, 3D surface.">
+<style>
+/* Same family as loss_landscape.html and the other games: same colour tokens, mission card, scoreboard.
+   New here: a 3D view of the loss surface next to the top-view map, and the three calculations of one step (from backpropagation_example.html).
+   LAYOUT laptop: mission and controls | scoreboard, 3D view and loss chart | map, data and chain; 720px: mission, then stage | controls, then side (one weight: side goes under the controls); phone: one column */
+:root{color-scheme:light;--bg:#faf9f5;--card:#ffffff;--ink:#1a1a1a;--muted:#666666;--border:rgba(11,11,11,.12);--neutral:#f0eee6;--grid:#e6e3da;--axis:#b5b5b5;--blue:#257de0;--orange:#f47230;--bink:#1d64b8;--oink:#b9481a;--red:#c93a3b;--green:#008a17;--gold:#966300}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1f1e1d;--card:#262624;--ink:#efefef;--muted:#a3a3a3;--border:rgba(255,255,255,.12);--neutral:#30302e;--grid:#353533;--axis:#5a5a58;--blue:#4b9cf0;--orange:#ef7a3c;--bink:#7ab6f5;--oink:#f39a66;--red:#eb6263;--green:#2fbf47;--gold:#f0b93a}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1f1e1d;--card:#262624;--ink:#efefef;--muted:#a3a3a3;--border:rgba(255,255,255,.12);--neutral:#30302e;--grid:#353533;--axis:#5a5a58;--blue:#4b9cf0;--orange:#ef7a3c;--bink:#7ab6f5;--oink:#f39a66;--red:#eb6263;--green:#2fbf47;--gold:#f0b93a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+main{max-width:1400px;margin:0 auto;padding:24px max(2.5vw,16px) 56px}
+h1{font-size:36px;line-height:1.05;letter-spacing:-.02em;font-weight:650;margin:0 0 8px}
+h2{font-size:22px;line-height:1.2;font-weight:600;margin:44px 0 6px}
+h3{font-size:16px;font-weight:600;margin:0 0 6px}
+p{margin:0 0 10px}
+.sub{color:var(--muted);max-width:80ch;margin:0 0 16px}
+output,.stat .v,.eqn,.mono,.chain{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+button{font:inherit;font-size:15px;color:var(--ink);background:transparent;border:1px solid var(--axis);border-radius:8px;padding:8px 12px;min-height:44px;cursor:pointer}
+button:hover{background:var(--neutral)}
+button:active{transform:scale(.98)}
+button:disabled{cursor:default;opacity:.55;transform:none}
+button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:88px}
+.primary:hover{background:var(--ink);opacity:.88}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 0}
+
+.levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 16px}
+.levels button{text-align:left;line-height:1.25;padding:8px 12px}
+.levels button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.levels b{display:block;font-weight:600}
+.st{color:var(--gold);letter-spacing:.08em;white-space:nowrap}
+[aria-current=true] .st{color:inherit}
+
+.lab{display:grid;gap:16px;grid-template-columns:320px minmax(0,1fr) 340px;grid-template-rows:auto 1fr;grid-template-areas:"mis stage side" "ctl stage side";align-items:start}
+.mis{grid-area:mis}.stage{grid-area:stage;display:grid;gap:16px}.ctl{grid-area:ctl}.side{grid-area:side;display:grid;gap:16px}
+.mtop{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;color:var(--muted);margin:0 0 2px}
+.mis h2{margin:0 0 8px}
+.task{font-weight:600}
+.pick{display:grid;gap:8px;margin:0 0 10px}
+.pick button{text-align:left;line-height:1.3}
+.pick.num{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pick.num button{text-align:center}
+.pick .good{border-color:var(--green);opacity:1}
+.pick .wrong{border-color:var(--red)}
+.goals{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px;font-size:15px;line-height:1.35}
+.goals li{display:grid;grid-template-columns:22px minmax(0,1fr)}
+.goals li::before{content:'○';color:var(--muted)}
+.goals .done::before{content:'✓';color:var(--green);font-weight:700}
+.fb{border-radius:8px;padding:10px 12px;margin:0 0 10px;background:var(--neutral);font-size:15px}
+.fb b.t{display:block}
+.fb.ok b.t{color:var(--green)}
+.fb.bad b.t{color:var(--red)}
+.fb p{margin:6px 0 0}
+.fb .goals{margin:4px 0 0}
+.big{font-size:34px;line-height:1.1;margin:0 0 6px}
+
+.strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:var(--neutral);border-radius:8px;padding:6px 12px}
+.stat .k{display:block;font-size:13px;color:var(--muted)}
+.stat .v{display:block;font-size:24px;font-weight:600;line-height:1.2;white-space:nowrap}
+.stat .s{display:block;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msg{grid-column:1/-1;font-size:14px;margin:0;min-height:1.5em}
+.pcard{padding:10px 12px 12px}
+.hint{font-size:14px;color:var(--muted);margin:0 0 6px}
+.v3{position:relative;aspect-ratio:4/3;width:100%;max-width:760px;margin:0 auto}
+.v3 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+.v3 canvas:active{cursor:grabbing}
+.plane{position:relative;aspect-ratio:1/1;width:100%}
+.plane canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);margin:8px 2px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--orange)}
+.bdot{width:9px;height:9px;border-radius:50%;background:var(--blue)}
+.gdot{width:6px;height:6px;border-radius:50%;background:var(--muted)}
+.ring{width:12px;height:12px;border-radius:50%;border:2px solid var(--ink)}
+.ramp{width:34px;height:10px;border-radius:3px;background:linear-gradient(90deg,var(--blue),color-mix(in srgb,var(--blue) 8%,var(--card)));border:1px solid var(--border)}
+.sw{width:18px;border-top:2.5px solid var(--orange)}
+.sw.ink{border-top:1.5px dashed var(--ink)}
+.sw.tan{border-top:2px dashed var(--muted)}
+.sw.blue{border-top:2.5px solid var(--blue)}
+.sw.red{border-top:1.5px solid var(--red)}
+.eqn{font-size:14px;margin:8px 2px 0;overflow-wrap:anywhere}
+.cap{font-size:14px;color:var(--muted);margin:4px 0 2px}
+.fig{position:relative;height:220px}
+.fig.short{height:170px}
+.fig.tall{height:380px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+#cc{touch-action:manipulation}
+
+.grp{padding:4px 0 12px;border-bottom:1px solid var(--border)}
+.grp.end{border-bottom:0;padding-bottom:0}
+.row{margin:0 0 8px}
+.row.lock{opacity:.5}
+.rl{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px;color:var(--muted)}
+.rl output{font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap}
+.lrrow{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;align-items:center}
+.lrrow button{padding:0;min-height:40px;font-size:18px;line-height:1}
+input[type=range]{width:100%;height:28px;margin:0;accent-color:var(--ink);cursor:pointer}
+input:disabled{cursor:not-allowed}
+.seg{display:flex;border:1px solid var(--axis);border-radius:8px;overflow:hidden;margin:0 0 8px}
+.seg button{flex:1;border:0;border-radius:0;min-height:42px;padding:6px 8px;font-size:14px;line-height:1.2}
+.seg button+button{border-left:1px solid var(--axis)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.note{font-size:14px;color:var(--muted);margin:6px 0 0}
+
+.chain{font-size:14px}
+.chn{display:flex;align-items:center;gap:2px;margin:2px 0 4px}
+.chn+.lbl{margin-bottom:10px}
+.node{flex:1 1 0;background:var(--neutral);border-radius:8px;padding:4px 4px;text-align:center;line-height:1.3}
+.node i{display:block;font-style:normal;font-size:12px;color:var(--muted);white-space:nowrap}
+.node b{display:block;font-weight:600;white-space:nowrap}
+.node.off{outline:2px solid var(--red)}
+.arr{flex:none;color:var(--muted)}
+.chain .note{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.chain .lbl{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:13px;color:var(--muted);margin:0 0 2px}
+.bk{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;margin:0 0 8px}
+.bk span:nth-child(even){text-align:right;font-weight:600}
+.bk .tot{border-top:1px solid var(--border);padding-top:3px}
+.passes{display:grid;gap:8px}
+.pass{background:var(--neutral);border-radius:8px;padding:8px 12px;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+.pass h4{font:600 14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--muted);margin:0 0 2px}
+.left{color:var(--oink)}.right{color:var(--bink)}.ok0{color:var(--green)}
+.q{color:var(--red);font-weight:600}
+.learnt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.learnt p{margin:0;font-size:15px}
+.learnt .no{color:var(--muted)}
+summary{cursor:pointer;color:var(--bink);font-size:15px;padding:8px 0}
+pre{overflow-x:auto;background:var(--neutral);border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.55;margin:10px 0 0}
+@media (max-width:1199px){
+.lab{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"mis mis" "stage ctl" "side side"}
+.lab.noctl{grid-template-areas:"mis mis" "stage stage" "side side"}
+.side{grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-items:start}
+.lab.one{grid-template-rows:auto auto 1fr;grid-template-areas:"mis mis" "stage ctl" "stage side"}
+.lab.one.noctl{grid-template-rows:auto 1fr;grid-template-areas:"mis mis" "stage side"}
+.lab.one .side{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:719px){
+main{padding-top:16px}
+h1{font-size:32px}
+.levels button{padding:6px 8px;font-size:14px}
+.lab,.lab.noctl,.lab.one,.lab.one.noctl{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"mis" "stage" "ctl" "side"}
+.strip{position:sticky;top:0;z-index:2;background:var(--bg);margin:-8px 0;padding:6px 0}
+.stat{padding:5px 10px}
+.stat .v{font-size:20px}
+.stat .s{display:none}
+.fig.tall{height:300px}
+.learnt{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Cap al fons</h1>
+<p class="sub">Entrenar un model és baixar per un paisatge. Cada combinació de weights té una <b>loss</b>, un número que diu com d’equivocat va el model, i el <b>gradient descent</b> la fa baixar a passos, sentint només el pendent del lloc on és. Dos nivells amb models petits de veritat. Els punts són inventats.</p>
+
+<nav class="levels" id="levels" aria-label="Nivells"></nav>
+
+<section class="lab" id="lab" aria-label="Joc">
+  <div class="card mis" id="mis"></div>
+
+  <div class="stage">
+    <div class="strip">
+      <div class="stat"><span class="k">Loss</span><span class="v" id="lnow">–</span><span class="s" id="lsub"></span></div>
+      <div class="stat"><span class="k" id="k2">Epoch</span><span class="v" id="ep">0</span><span class="s" id="s2"></span></div>
+      <div class="stat"><span class="k" id="k3">Jugades</span><span class="v" id="v3">0</span><span class="s" id="s3"></span></div>
+      <p class="msg" id="msg" aria-live="polite"></p>
+    </div>
+    <div class="card pcard" id="v3card">
+      <h3>El paisatge de la loss, en 3D</h3>
+      <p class="hint">L’alçada és la loss. Arrossega per girar-lo.</p>
+      <div class="v3" id="v3box"><canvas id="c3" role="img" aria-label="Superfície en 3D de la loss: la weight w i el bias b al terra, la loss com a alçada, amb el camí del gradient descent i la bola taronja on és el model ara"></canvas></div>
+      <div class="legend">
+        <span><i class="ramp"></i>Més blau: loss més baixa</span>
+        <span><i class="ring"></i>Inici</span>
+        <span><i class="gdot"></i>Passos anteriors</span>
+        <span><i class="dot"></i>Ara</span>
+      </div>
+    </div>
+    <div class="card pcard" id="curvecard">
+      <h3>Loss L(w) = (2w − 4)²</h3>
+      <p class="hint" id="chint">El pendent de la tangent és la derivada, dL/dw.</p>
+      <div class="legend" style="margin:0 2px 6px">
+        <span><i class="sw blue"></i>Corba de la loss</span>
+        <span id="lgtan"><i class="sw tan"></i>Tangent</span>
+        <span><i class="dot"></i>w ara</span>
+        <span id="lgprev"><i class="gdot"></i>Passos anteriors</span>
+      </div>
+      <div class="fig tall"><canvas id="cc" role="img" aria-label="Paràbola de la loss L segons la weight w, amb el fons a w = 2, el punt on és el model ara i la seva tangent"></canvas></div>
+      <p class="cap" id="chov"></p>
+    </div>
+    <div class="card" id="dercard">
+      <h3>El pendent, dL/dw</h3>
+      <div class="fig short"><canvas id="cd" role="img" aria-label="La derivada dL/dw segons w: una recta que creua el zero al fons de la loss"></canvas></div>
+      <p class="cap">Positiu: la loss puja cap a la dreta. Negatiu: puja cap a l’esquerra. Zero: el fons.</p>
+    </div>
+    <div class="card" id="losscard">
+      <h3>Loss a cada epoch</h3>
+      <p class="cap">Escala logarítmica: cada línia de la quadrícula és 10 vegades l’anterior</p>
+      <div class="fig short"><canvas id="lc" role="img" aria-label="La loss després de cada epoch, en escala logarítmica"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card ctl" id="ctl">
+    <div class="grp" id="gm">
+      <h3>Model</h3>
+      <div class="seg" id="model" role="group" aria-label="Model"><button data-k="one">Una weight</button><button data-k="line">Recta</button><button data-k="relu">Neurona ReLU</button></div>
+    </div>
+    <div class="grp" id="gw">
+      <h3 id="gwh">Weights</h3>
+      <div class="row" id="rw"><div class="rl"><label for="w" id="lw">w, la weight</label><output id="wv" for="w"></output></div><input type="range" id="w" step="0.05"></div>
+      <div class="row" id="rb"><div class="rl"><label for="b">b, el bias</label><output id="bv" for="b"></output></div><input type="range" id="b" step="0.05"></div>
+      <p class="note" id="wnote"></p>
+    </div>
+    <div class="grp" id="gt">
+      <h3>Entrenament</h3>
+      <div class="row" id="rlr"><div class="rl"><label for="lr">Learning rate η</label><output id="lrv" for="lr"></output></div>
+        <div class="lrrow"><button id="lrm" aria-label="Learning rate més petit">−</button><input type="range" id="lr"><button id="lrp" aria-label="Learning rate més gran">+</button></div></div>
+      <div class="seg" id="speed" role="group" aria-label="Velocitat de l’entrenament"><button data-k="slow">Lenta</button><button data-k="normal">Normal</button><button data-k="fast">Ràpida</button></div>
+      <div class="btns"><button class="primary" id="train" aria-pressed="false">Entrena</button><button id="one">1 pas</button><button id="back">Torna a l’inici</button></div>
+      <p class="note" id="tnote"></p>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card pcard" id="mapcard">
+      <h3>El mapa, des de dalt</h3>
+      <p class="hint" id="maptip"></p>
+      <div class="plane" id="mbox"><canvas id="mc" role="img" aria-label="Mapa de la loss vist des de dalt: w en horitzontal i b en vertical, amb línies de nivell i el camí del gradient descent"></canvas></div>
+      <div class="legend" id="maplg">
+        <span><i class="ring"></i>Inici</span>
+        <span><i class="dot"></i>Ara</span>
+        <span id="lgstep"><i class="sw ink"></i>Pas següent</span>
+        <span id="lgmin">+ Fons</span>
+      </div>
+      <p class="eqn" id="hov"></p>
+    </div>
+    <div class="card" id="datacard">
+      <h3>Els punts i el model</h3>
+      <div class="fig"><canvas id="dc" role="img" aria-label="Els punts de les dades, la predicció del model i els errors"></canvas></div>
+      <div class="legend">
+        <span><i class="bdot"></i>Punts (x, y)</span>
+        <span><i class="sw"></i>Predicció ŷ</span>
+        <span><i class="sw red"></i>Errors e = ŷ − y</span>
+      </div>
+      <p class="eqn" id="deq"></p>
+    </div>
+    <div class="card" id="excard">
+      <h3>L’exemple: x = 2, y = 4</h3>
+      <div class="fig short"><canvas id="xc" role="img" aria-label="Recta numèrica amb la resposta correcta y = 4, la predicció ŷ i l’error entre totes dues, amb un quadrat d’àrea igual a la loss"></canvas></div>
+    </div>
+    <div class="card" id="chaincard">
+      <h3 id="chh"></h3>
+      <div class="chain" id="chain"></div>
+    </div>
+  </div>
+</section>
+
+<h2>Què has après</h2>
+<p class="sub">Cada nivell resolt obre la seva explicació.</p>
+<div class="learnt" id="learnt"></div>
+
+<h2>El mateix en PyTorch</h2>
+<p class="sub">El model que ara tens a la pantalla, escrit en PyTorch. El codi canvia amb els controls.</p>
+<details id="pt"><summary>Mostra el codi</summary>
+  <div class="btns"><button id="copy">Copia</button></div>
+  <pre><code id="code"></code></pre>
+</details>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const FONT='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',GN=110,NG=44,LAB=2;
+const VIEW={one:{W:[-1,5],B:[-1,1]},line:{W:[-2,4],B:[-3,3]},relu:{W:[-3,3],B:[-3,3]}};
+const SOFT={line:6,relu:1.5};                 // 3D height: K·(1 − e^(−L/K)), true loss near the bottom, high peaks flattened
+const S={model:'one',lr:.1,speed:'normal',w:0,b:0,start:[0,0],tr:[],epoch:0,run:false,job:null,msg:'',over:false,sel:-1,az:-.35,el:.62,drag:null};
+const Q={lv:0,rd:0,moves:0,slips:0,solved:false,tries:0,fb:null,showHint:false,late:false,data:{}};
+let T={},raf=0,last=0,save={stars:[0,0],lv:0};
+try{save=Object.assign(save,JSON.parse(localStorage.getItem('cap-al-fons')||'{}'))}catch(e){}
+if(save.stars.length>LAB){save.stars=save.stars.slice(0,LAB);save.lv=0} // saved by the first version, with 4 levels
+const store=()=>{try{localStorage.setItem('cap-al-fons',JSON.stringify(save))}catch(e){}};
+
+// ---------- numbers ----------
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){let u=0;while(!u)u=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*r())}
+const f2=v=>(Math.abs(v)<.005?0:v).toFixed(2).replace('-','−');
+const sg2=v=>(v<0?'−':'+')+Math.abs(v).toFixed(2);
+const fL=v=>!isFinite(v)||v>=1e6?'∞':v>=1e4?v.toExponential(1).replace('e+','e'):v>=100?v.toFixed(0):v>=10?v.toFixed(1):v.toFixed(3);
+const fLr=v=>String(+v.toFixed(v<.01?4:3));
+const fT=v=>String(+v.toFixed(4)).replace('-','−');
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+const fLog=v=>{const e=Math.round(Math.log10(v));return e>=-3&&e<=3?String(+(10**e).toPrecision(1)):'10'+String(e).split('').map(ch=>SUP[ch]).join('')};
+
+// ---------- the three models ----------
+// one:  ŷ = w·x with one example x = 2, y = 4 (the back-propagation page)
+// line: ŷ = w·x + b on 30 points around y = x (the loss landscape lab)
+// relu: ŷ = relu(w·x + b) on 24 points shaped like a V
+let P=[],ST={},C=null;
+const CACHE={};
+function genLine(){const r=rng(7932),p=[];for(let i=0;i<30;i++){const x=gauss(r),g=gauss(r);p.push({x,y:x+.5*g})}return p}
+function genRelu(){const r=rng(11),p=[];for(let i=0;i<24;i++){const x=-2+4*i/23;p.push({x,y:1.5*Math.max(0,x-.5)+Math.max(0,-x-.5)+.15*gauss(r)})}return p}
+function lossAt(w,b){
+  if(S.model==='one'){const e=2*w-4;return e*e}
+  let L=0;
+  if(S.model==='line')for(const p of P){const e=w*p.x+b-p.y;L+=e*e}
+  else for(const p of P){const z=w*p.x+b,e=(z>0?z:0)-p.y;L+=e*e}
+  return L/P.length;
+}
+function grad(w,b){
+  if(S.model==='one')return[2*(2*w-4)*2,0];
+  let gw=0,gb=0;const lin=S.model==='line';
+  for(const p of P){const z=w*p.x+b;if(lin||z>0){const e=z-p.y;gw+=2*e*p.x;gb+=2*e}}
+  return[gw/P.length,gb/P.length];
+}
+const isDead=(w,b)=>S.model==='relu'&&P.every(p=>w*p.x+b<=0);
+function statsLine(){
+  const n=P.length;let a=0,b=0,c=0,d=0;for(const p of P){a+=p.x;b+=p.y;c+=p.x*p.x;d+=p.x*p.y}a/=n;b/=n;c/=n;d/=n;
+  const w=(d-a*b)/(c-a*a),bb=b-w*a,tr=c+1,df=Math.sqrt((c-1)**2+4*a*a);
+  return{w,b:bb,Lmin:lossAt(w,bb),lmax:tr+df,lmin:tr-df,mins:[{w,b:bb,L:lossAt(w,bb),k:'bowl'}]}; // eigenvalues of the Hessian 2·[[mean x², mean x],[mean x, 1]]
+}
+function statsRelu(){
+  const ms=[];
+  for(const s of[[2,0],[-2,0],[0,2]]){
+    let w=s[0],b=s[1];for(let i=0;i<8000;i++){const g=grad(w,b);w-=.1*g[0];b-=.1*g[1]}
+    if(!ms.some(m=>Math.hypot(m.w-w,m.b-b)<.05))ms.push({w,b,L:lossAt(w,b),k:w>.8?'right':w<-.4?'left':'flat'});
+  }
+  ms.sort((p,q)=>p.L-q.L);
+  return{mins:ms,w:ms[0].w,b:ms[0].b,Lmin:ms[0].L,plateau:P.reduce((s,p)=>s+p.y*p.y,0)/P.length};
+}
+function gridL(n,corner){
+  const V=VIEW[S.model],L=new Float64Array(n*n),fr=k=>corner?k/(n-1):(k+.5)/n;
+  const wa=i=>V.W[0]+fr(i)*(V.W[1]-V.W[0]),ba=j=>V.B[0]+fr(j)*(V.B[1]-V.B[0]);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++)L[j*n+i]=lossAt(wa(i),ba(j));
+  return{n,L,wa,ba};
+}
+function contours(g,lev){ // marching squares: line segments [w1, b1, w2, b2]
+  const n=g.n,L=g.L,seg=[];
+  for(const v of lev)for(let j=0;j<n-1;j++)for(let i=0;i<n-1;i++){
+    const a=L[j*n+i],b=L[j*n+i+1],c=L[(j+1)*n+i+1],d=L[(j+1)*n+i],t=(p,q)=>(v-p)/(q-p),E=[];
+    if(a>v!==b>v)E.push([i+t(a,b),j]);if(b>v!==c>v)E.push([i+1,j+t(b,c)]);if(d>v!==c>v)E.push([i+t(d,c),j+1]);if(a>v!==d>v)E.push([i,j+t(a,d)]);
+    for(let k=0;k+1<E.length;k+=2)seg.push(g.wa(E[k][0]),g.ba(E[k][1]),g.wa(E[k+1][0]),g.ba(E[k+1][1]));
+  }
+  return seg;
+}
+function useModel(m){
+  S.model=m;
+  if(!CACHE[m]){
+    const c=CACHE[m]={};
+    P=c.P=m==='line'?genLine():m==='relu'?genRelu():[];
+    ST=c.ST=m==='line'?statsLine():m==='relu'?statsRelu():{w:2,b:0,Lmin:0,mins:[]};
+    if(m!=='one'){
+      c.map=gridL(GN,false);c.g3=gridL(NG+1,true);
+      const q=m==='line'?1.6:1.22,hi=Math.min(80,Math.max(...c.map.L)),lev=[];
+      for(let v=ST.Lmin*q;v<hi;v*=q)lev.push(v);
+      c.cont=contours(c.map,lev);
+    }
+  }
+  C=CACHE[m];P=C.P;ST=C.ST;
+}
+const lossNow=()=>lossAt(S.w,S.b);
+function classify(w,b){ // which valley the run ended in
+  if(isDead(w,b))return'dead';
+  let best=null,bd=.4;for(const m of ST.mins){const d=Math.hypot(m.w-w,m.b-b);if(d<bd){bd=d;best=m}}
+  return best?best.k:'?';
+}
+const VALLEY={right:'la vall del braç dret',flat:'la vall de la recta plana',left:'la vall del braç esquerre',dead:'la plana'};
+
+// ---------- training ----------
+function resetTrail(){S.w=S.start[0];S.b=S.model==='one'?0:S.start[1];S.tr=[{w:S.w,b:S.b,L:lossNow()}];S.epoch=0;S.over=false;S.msg=''}
+function stepGD(){
+  const[gw,gb]=grad(S.w,S.b),dw=-S.lr*gw,db=S.model==='one'?0:-S.lr*gb;
+  S.w+=dw;S.b+=db;S.epoch++;const L=lossNow();S.tr.push({w:S.w,b:S.b,L});return{L,mv:Math.hypot(dw,db)};
+}
+function why(r){
+  if(!isFinite(r.L)||r.L>1e6||Math.abs(S.w)>1e3||Math.abs(S.b)>1e3)return'div';
+  if(r.mv<1e-7)return isDead(S.w,S.b)?'dead':'conv';
+  return'';
+}
+function reversals(){let n=0;const t=S.tr;for(let k=2;k<t.length;k++){const a=[t[k].w-t[k-1].w,t[k].b-t[k-1].b],b=[t[k-1].w-t[k-2].w,t[k-1].b-t[k-2].b];if(a[0]*b[0]+a[1]*b[1]<0)n++}return n}
+function outcome(w){
+  const t=S.tr,L=t[t.length-1].L,div=w==='div'||L>t[0].L;
+  return{why:w,div,L,L0:t[0].L,lr:S.lr,rev:reversals(),arr:!div&&L-ST.Lmin<ARRIVE};
+}
+const ARRIVE=.05; // a run has reached the bottom when its loss is within 0.05 of the lowest
+const frame=()=>{if(document.hidden)setTimeout(()=>loop(performance.now()),16);else raf=requestAnimationFrame(loop)};
+function loop(t){
+  if(!S.run)return;
+  let k;
+  if(S.job){const J=S.job;if(!J.t0)J.t0=t;const tau=Math.min(1,(t-J.t0)/(J.sec*1000)),due=Math.min(J.n,Math.ceil(J.n*tau));k=Math.max(0,due-J.k)}
+  else{k=S.speed==='fast'?10:1;if(S.speed==='slow'){if(t-last<250)k=0;else last=t}}
+  for(;k>0;k--){
+    const w=why(stepGD());
+    if(S.job){S.job.k++;if(w||S.job.k>=S.job.n){finish(w);return}}
+    else if(w||S.epoch>=5000){finish(w||'max');return}
+  }
+  render();frame();
+}
+function start(){if(S.run)return;S.run=true;last=0;frame();layoutBtns()}
+function stopRun(){S.run=false;S.job=null;cancelAnimationFrame(raf);layoutBtns()}
+const MSG={div:'S’ha disparat: cada pas aterra més amunt que l’anterior. Baixa η i torna a l’inici.',dead:'La bola no es mou: z és negatiu per a tots els punts, la ReLU dona 0 i el pendent és 0.',max:'Aturat a les 5000 epochs.'};
+function finish(w){
+  const J=S.job;S.run=false;S.job=null;cancelAnimationFrame(raf);
+  if(J){J.done(outcome(w));layoutBtns();mission();render();return}
+  S.over=true;
+  if(w==='conv'){const k=S.model==='relu'?classify(S.w,S.b):'';S.msg=k&&k!==ST.mins[0].k?`Ha arribat a un fons, ${VALLEY[k]}, però no és el més profund.`:'Ha arribat al fons: el pendent és gairebé 0 i els passos s’aturen.'}
+  else S.msg=MSG[w]||'';
+  layoutBtns();render();
+}
+// A level run: E epochs from the start, in about sec seconds, then done(outcome).
+function runJob(sec,done){const r=R();stopRun();resetTrail();Q.fb=null;S.job={n:r.E,k:0,sec,done};S.run=true;last=0;mission();layoutBtns();frame()}
+
+// ---------- levels ----------
+const R=()=>LV[Q.lv]?.rounds[Q.rd];
+const val=(v,...a)=>typeof v==='function'?v(...a):v||'';
+const starsNow=()=>Math.max(1,3-Q.slips-(!Q.solved&&R()?.target&&Q.moves>R().target?1:0));
+const star=n=>`<span class="st" role="img" aria-label="${n} de 3 estrelles">${'★'.repeat(n)}${'☆'.repeat(3-n)}</span>`;
+const bad=t=>{Q.slips++;Q.tries++;Q.fb=['bad',t]},miss=t=>{Q.tries++;Q.fb=['bad',t]};
+const hid=k=>Q.lv<LAB&&!Q.solved&&(' '+(R()?.hide||'')+' ').includes(' '+k+' ');
+const see=k=>!hid(k);
+function base(o){
+  stopRun();
+  Object.assign(S,{lr:.1,sel:-1,msg:''},o);
+  useModel(o.model);resetTrail();
+}
+const LV=[
+{name:'La loss i el pendent',
+ teach:'La loss converteix «com d’equivocat va el model» en un sol número: aquí, l’error al quadrat, L = (ŷ − y)². Diu quant t’equivoques, però no cap a on. Cap a on ho diu el pendent, dL/dw: si és positiu, la loss puja cap a la dreta i el pas va cap a l’esquerra; si és negatiu, al revés. El backpropagation calcula el pendent amb la cadena w → ŷ → e → L: comença per la loss i multiplica les derivades locals cap enrere, dL/dw = 2e · 1 · x. Després el gradient descent fa el pas w ← w − η · dL/dw. El learning rate η decideix la mida del pas, i com que el pendent s’aplana a prop del fons, els passos s’hi escurcen.',
+ rounds:[
+ {story:'El model més petit possible: una neurona amb una sola weight, <b>ŷ = w·x</b>. Té un sol exemple per aprendre: quan l’entrada és <b>x = 2</b>, la resposta correcta és <b>y = 4</b>. La loss diu com d’equivocat va, <b>L = (ŷ − y)²</b>, i el seu pendent, <b>dL/dw</b>, diu cap a on puja.',
+  task:'Mou w, mira com canvien la loss i el pendent, i aconsegueix, en l’ordre que vulguis:',show:'w',free:'w',hide:'der',
+  init(){base({model:'one',start:[4.5,0]});Q.data={done:[0,0,0]}},
+  goals:[
+   {t:'Loss 4 amb el pendent positiu.',ok:()=>Math.abs(lossNow()-4)<.2&&S.w>2,win:()=>`<b>Loss 4 a w = ${f2(S.w)}, pendent ${sg2(8*(S.w-2))}:</b> ŷ = ${f2(2*S.w)}, 2 per sobre de 4. La loss puja cap a la dreta: w ha de baixar.`},
+   {t:'Loss 4 amb el pendent negatiu.',ok:()=>Math.abs(lossNow()-4)<.2&&S.w<2,win:()=>`<b>Loss 4 a w = ${f2(S.w)}, pendent ${sg2(8*(S.w-2))}:</b> ŷ = ${f2(2*S.w)}, 2 per sota de 4. La loss puja cap a l’esquerra: w ha de pujar.`},
+   {t:'Pendent 0.',ok:()=>Math.abs(S.w-2)<.01,win:()=>`<b>Pendent 0 a w = ${f2(S.w)}:</b> és el fons de la corba. Loss 0, i ŷ = ${f2(2*S.w)}, just la resposta correcta.`}],
+  hint:'ŷ = 2·w. Per tenir loss 4, l’error e = ŷ − y ha de ser 2 o −2, perquè 2² = 4 i (−2)² = 4. El pendent és 0 on la tangent queda plana.',
+  win:'<p><b>La loss diu quant t’equivoques; el signe del pendent, cap a on anar.</b> A w = 1 i a w = 3 la loss és la mateixa, 4, però els pendents són −8 i +8, i els passos van en sentits contraris.</p>'},
+ {story:'Ara el pendent el calcules tu, com ho fa el backpropagation: recorre la cadena <b>w → ŷ → e → L</b> cap enrere, des de la loss fins a w. Cada baula té la seva derivada local, que diu quant canvia un valor quan l’anterior canvia una mica. Ara w = 0.5.',
+  task:'Quant val dL/dw a w = 0.5?',hide:'tan der prod',after:'w',
+  init(){base({model:'one',start:[.5,0]})},
+  choices:['12','−6','−12','−3'],
+  pick(i,c){
+    if(i===2){solve();return}
+    c.state='wrong';
+    bad(['Mira la corba: a la dreta de w = 0.5 la loss baixa. Un pendent positiu voldria dir que la loss puja quan w puja.','−6 és dL/de, només la primera baula. w no toca e directament: passa per ŷ = 2·w, que canvia el doble que w.','','Has sumat les derivades locals, i les baules d’una cadena es multipliquen. Si ŷ canvia 2 per cada unitat de w, i e canvia 1 per cada unitat de ŷ, aleshores e canvia 2 × 1 = 2 per cada unitat de w.'][i]);
+  },
+  hint:'Agafa e del forward pass i calcula dL/de = 2e. Després, les altres dues derivades locals. Per comprovar-ho amb la corba: a w = 0.5 la loss és 9, i a w = 0.6 és 7.84.',
+  win:'dL/de = 2 × (−3) = −6, i dL/dw = −6 × 1 × 2 = <b>−12</b>. És el pendent de la tangent: a w = 0.5 la loss baixa a un ritme de 12 per cada unitat que puja w. <b>Negatiu: la loss baixa cap a la dreta, i el pas va cap a la dreta.</b> Al gràfic del pendent és el punt (0.5, −12). Ara pots moure w i mirar com canvia: com més lluny del fons, més pendent.'},
+ {story:'Ara w = 5: la loss és 36 i el pendent, dL/dw = 24. Un pas de gradient descent fa <b>w ← w − η · dL/dw</b>. El learning rate η decideix la mida del pas.',
+  task:'Tria η perquè un sol pas des de w = 5 aterri al fons, a w = 2.',show:'t',free:'lr',target:2,k3:'Intents',
+  init(){base({model:'one',start:[5,0],lr:.05})},
+  act:{t:'Fes 1 pas des de w = 5',run(){
+    resetTrail();stepGD();Q.moves++;
+    if(Math.abs(S.w-2)<=.05){solve();return}
+    miss(`El pas ha mesurat η × 24 = ${fLr(S.lr)} × 24 = ${f2(S.lr*24)}: w ha anat de 5 a ${f2(S.w)}. ${S.w>2?'Es queda curt.':'Passa de llarg.'}`);mission();
+  }},
+  hint:'El pas ha de portar w de 5 a 2: ha de mesurar 3. I el pas és η × 24.',
+  win:()=>`η = ${fLr(S.lr)}: el pas η × dL/dw = ${fLr(S.lr)} × 24 = ${f2(S.lr*24)}, just la distància fins a w = 2. Amb un η més petit, el pas es queda curt i en calen més. Amb un de més gran, passa de llarg. Amb dades de veritat no saps on és el fons, i per això el η no es pot calcular així: es tria provant, com al nivell 2.`}]},
+{name:'El paisatge i el learning rate',
+ teach:'Amb dues weights, la loss és un paisatge: cada lloc és una recta, i l’alçada diu com d’equivocada va amb els 30 punts. El fons no és a 0, perquè el soroll dels punts no es pot predir. El gradient descent hi baixa a passos: a cada epoch calcula un pendent per a cada weight i mou cada una en sentit contrari. El learning rate η decideix la mida dels passos. Massa petit: en les epochs que tens, no arribes al fons. Massa gran: cada pas passa el fons i aterra a l’altra paret de la vall, i el camí fa zig-zag. Encara més gran: cada salt aterra més amunt que l’anterior i l’entrenament es dispara. Per això el η es tria provant: prou gran per avançar de pressa, prou petit per no passar-se. Una xarxa de veritat té milers o milions de weights: el seu paisatge no es pot dibuixar, però cada pas es fa igual.',
+ rounds:[
+ {story:'Ara el model és una recta, <b>ŷ = w·x + b</b>, amb dues weights: w, la inclinació, i b, el bias, l’alçada. Ha d’aprendre de 30 punts. Cada parella (w, b) és una recta diferent, i la seva loss és la mitjana dels errors al quadrat dels 30 punts. Per això la loss és un paisatge: cada lloc del mapa és una recta, i l’alçada diu com d’equivocada va. La bola taronja és la teva recta.',
+  task:()=>`Mou w i b fins que la loss baixi de ${f2(Q.data.thr)}.`,show:'w',free:'w b',target:6,hide:'min step Closs Cchain',
+  init(){base({model:'line',start:[-1.5,2.5]});Q.data={thr:Math.ceil((ST.Lmin+.06)*100)/100}},
+  auto:()=>lossNow()<Q.data.thr,
+  hint:'Mira els punts: la millor recta puja d’esquerra a dreta i passa pel mig del núvol. O mira el 3D i porta la bola al fons de la vall.',
+  win:()=>`Loss ${fL(lossNow())}: la recta passa entre els punts i els errors, les línies vermelles, són petits. El fons del paisatge (+) és a ${fL(ST.Lmin)}, no a 0: els punts tenen soroll, i cap recta no el pot predir.`},
+ {story:'A la ronda anterior has buscat el fons a mà. Ara el busca el <b>gradient descent</b>: a cada epoch calcula un pendent per a cada weight, dL/dw i dL/db, i mou cada una en sentit contrari. El <b>learning rate η</b> decideix la mida dels passos: cada pas és η × el pendent. Cada entrenament comença al mateix lloc, el cercle de l’inici, i fa 20 epochs.',
+  task:'Tria η, prem «Entrena» i aconsegueix, en l’ordre que vulguis:',show:'t',free:'lr train',E:20,hide:'Cchain',
+  init(){base({model:'line',start:[-1.5,2.5],lr:.01});Q.data={done:[0,0,0,0]}},
+  goals:[
+   {t:'Una run que no arriba al fons en 20 epochs.',ok:o=>!o.div&&!o.arr&&o.rev===0,win:o=>`<b>η = ${fLr(o.lr)}: massa petit.</b> Amb passos curts, en 20 epochs es queda a loss ${fL(o.L)}, lluny del fons (${fL(ST.Lmin)}).`},
+   {t:'Una run que arriba al fons sense zig-zag.',ok:o=>o.arr&&o.rev===0,win:o=>`<b>η = ${fLr(o.lr)}: baixa per una paret i s’atura al fons.</b>`},
+   {t:'Una run que fa zig-zag però arriba al fons.',ok:o=>o.arr&&o.rev>=3,win:o=>`<b>η = ${fLr(o.lr)}: zig-zag.</b> Cada pas passa el fons i aterra a l’altra paret, una mica més avall.`},
+   {t:'Una run que es dispara.',ok:o=>o.div,win:o=>`<b>η = ${fLr(o.lr)}: es dispara.</b> Cada salt aterra més amunt, on el pendent és més fort, i el pas següent és encara més llarg.`}],
+  end(o){const s=o.div?'S’ha disparat.':o.arr?(o.rev>=3?'Ha arribat al fons fent zig-zag.':o.rev?'Ha arribat al fons amb algun rebot.':'Ha arribat al fons sense zig-zag.'):'No ha arribat al fons.';S.msg=`η = ${fLr(o.lr)}: ${s} Loss final ${fL(o.L)}.`},
+  hint:'Prova η = 0.01, 0.3, 0.8 i 1.2, més o menys.'},
+ {story:()=>`Amb η = ${fLr(Q.data.lr)}, el camí fa zig-zag d’una paret a l’altra de la vall.`,
+  task:'Abans d’entrenar: què farà la loss, pas a pas?',E:20,hide:'Cchain',
+  init(){base({model:'line',start:[-1.5,2.5],lr:LRZ()});Q.data={lr:S.lr}},
+  choices:['Puja i baixa a cada pas: el camí va d’una paret a l’altra','Baixa a cada pas: cada salt aterra a l’altra paret, una mica més avall','Puja: cada salt passa de llarg el fons'],
+  pick(i,c){
+    runJob(2.4,o=>{
+      Q.data.o=o;
+      if(i===1){solve();return}
+      c.state='wrong';bad(`Mira el gràfic de la loss: ha baixat a cada un dels 20 passos, de ${fL(o.L0)} a ${fL(o.L)}. El camí va d’una paret a l’altra, però cada vegada aterra més avall.`);
+    });
+  },
+  hint:'Mira el 3D mentre s’entrena: cada vegada que la bola toca una paret, és més amunt o més avall que l’última vegada?',
+  win:()=>{const o=Q.data.o;return`La loss ha baixat a cada pas, de ${fL(o.L0)} a ${fL(o.L)}. <b>El zig-zag és a les weights, no a la loss:</b> cada salt passa el fons, però aterra més avall que l’anterior. Si aterrés més amunt, amb un η més gran, la loss pujaria i l’entrenament es dispararia.`}}]}
+];
+function LRZ(){const c=CACHE.line.ST;return Math.round(1.6/c.lmax*100)/100} // past the first overshoot (1/λmax), well below divergence (2/λmax)
+
+function load(lv,rd){
+  stopRun();
+  if(rd===0)Object.assign(Q,{slips:0,data:{}});
+  Object.assign(Q,{lv,rd,moves:0,solved:false,tries:0,late:false,fb:null,showHint:false});
+  S.drag=null;
+  if(lv<LAB){const r=R();r.st=[];r.init();Q.story=val(r.story)}
+  else{S.msg='';if(S.model==='one'&&!S.tr.length)resetTrail()}
+  save.lv=lv;store();nav();mission();layout();render();
+}
+function solve(t,title){
+  if(Q.solved)return;
+  const r=R(),lastRd=Q.rd===LV[Q.lv].rounds.length-1;
+  if(r.target&&Q.moves>r.target)Q.slips++;
+  Q.solved=true;Q.fb=['ok',t||val(r.win),title||'Resolt'];
+  if(lastRd){save.stars[Q.lv]=Math.max(save.stars[Q.lv],starsNow());store();nav();learnt()}
+  mission();layout();render();
+  const b=$('next');if(b){b.focus({preventScroll:true});const q=b.getBoundingClientRect();if(q.bottom<0||q.bottom>innerHeight)$('mis').scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})}
+}
+const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+// One finished change of a slider.
+function moved(){
+  const r=R();if(Q.lv===LAB||!r||Q.solved||S.job)return;
+  Q.moves++;
+  r.goals?.forEach((g,i)=>{if(!Q.data.done[i]&&g.ok())Q.data.done[i]=g.win()});
+  if(r.auto&&r.auto())solve();
+  else if(r.goals&&Q.data.done.every(Boolean))solve(goals(r)+val(r.win));
+  else{if(r.target&&Q.moves===r.target||!r.target&&Q.moves===10)Q.tries++;if(Q.fb)Q.fb=null;mission();render()}
+}
+// One finished training run of a level.
+function ended(o){
+  const r=R();
+  if(r.goals){
+    Q.moves++;const before=Q.data.done.filter(Boolean).length;
+    r.goals.forEach((g,i)=>{if(!Q.data.done[i]&&g.ok(o))Q.data.done[i]=g.win(o)});
+    r.end?.(o);
+    if(Q.data.done.every(Boolean)){solve(goals(r)+val(r.win));return}
+    if(Q.data.done.filter(Boolean).length===before&&Q.moves>=3)Q.tries++;
+  }else r.end?.(o);
+}
+function mission(){
+  const M=$('mis');
+  if(Q.lv===LAB){
+    M.innerHTML=`<p class="mtop"><span>Sense objectius, tots els controls</span></p><h2>Laboratori lliure</h2><p>Tria el model. Amb una weight, mou w per triar on comença; amb dues, fes clic al mapa. Després prem «Entrena» o «1 pas».</p><p class="note" style="margin:0">Prova-hi els learning rates dels nivells, o tria la neurona ReLU: el seu paisatge té més d’una vall, i on comences decideix on acabes.</p>`;return;
+  }
+  const l=LV[Q.lv],r=R(),n=l.rounds.length,end=Q.solved&&Q.rd===n-1,busy=!!S.job;
+  const head=`<p class="mtop"><span>Nivell ${Q.lv+1}${n>1?`, ronda ${Q.rd+1} de ${n}`:''}</span>${end?'':`<span>${star(starsNow())} possibles</span>`}</p><h2>${l.name}</h2>`;
+  const fb=Q.fb?`<div class="fb ${Q.fb[0]}" aria-live="polite">${Q.fb[0]?`<b class="t">${Q.fb[2]||(Q.fb[0]==='ok'?'Sí':'Encara no')}</b>`:''}${Q.fb[1]}</div>`:'';
+  if(end){
+    M.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${l.teach}</p><div class="btns"><button class="primary" id="next">${Q.lv<LAB-1?'Nivell següent':'Obre el laboratori lliure'}</button><button id="again">Torna a jugar aquest nivell</button></div>`;
+  }else{
+    const ch=r.choices?`<div class="pick${r.choices.every(t=>t.length<5)?' num':''}">${r.choices.map((t,i)=>{const s=r.st[i]?.state||'';return`<button data-c="${i}" class="${s}" ${busy||Q.solved||s?'disabled':''}>${t}</button>`}).join('')}</div>`:'';
+    const canHint=r.hint&&!Q.solved&&(Q.tries||r.target&&Q.moves>=r.target);
+    M.innerHTML=`${head}<p>${Q.story}</p><p class="task">${val(r.task)}</p>${r.goals&&!Q.solved?goals(r):''}${Q.solved?'':ch}${fb}${Q.showHint&&!Q.solved?`<div class="fb"><b class="t">Pista</b>${r.hint}</div>`:''}<div class="btns">${Q.solved?`<button class="primary" id="next">Ronda següent</button>`:`${r.act?`<button class="primary" id="actb" ${busy?'disabled':''}>${r.act.t}</button>`:''}${canHint&&!Q.showHint?'<button id="hintb">Mostra una pista</button>':''}`}</div>${busy?'<p class="note">S’està entrenant…</p>':''}`;
+  }
+}
+const goals=r=>`<ul class="goals" aria-live="polite">${r.goals.map((g,i)=>`<li class="${Q.data.done[i]?'done':''}"><span>${Q.data.done[i]||g.t}</span></li>`).join('')}</ul>`;
+$('mis').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const r=R();
+  if(b.dataset.c!=null){
+    const i=+b.dataset.c;if(S.job||Q.solved)return;
+    r.pick(i,r.st[i]=r.st[i]||{});if(!Q.solved){mission();layout();render();$('mis').querySelector(`[data-c="${i}"]:enabled`)?.focus({preventScroll:true})}
+  }
+  else if(b.id==='next'){Q.rd<(LV[Q.lv]?.rounds.length||0)-1?load(Q.lv,Q.rd+1):load(Q.lv+1,0);const t=$('lab').getBoundingClientRect().top;if(t<0)$('lab').scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})}
+  else if(b.id==='again')load(Q.lv,0);
+  else if(b.id==='hintb'){Q.showHint=true;mission()}
+  else if(b.id==='actb'){r.act.run();render()}
+});
+function nav(){
+  const t=save.stars.reduce((a,b)=>a+b,0);
+  $('levels').innerHTML=LV.map((l,i)=>`<button data-l="${i}" aria-current="${i===Q.lv}"><b>${i+1}. ${l.name}</b>${star(save.stars[i])}</button>`).join('')+`<button data-l="${LAB}" aria-current="${Q.lv===LAB}"><b>Laboratori lliure</b>${t} de ${3*LAB} estrelles</button>`;
+}
+$('levels').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;load(+b.dataset.l,0);$('levels').querySelector(`[data-l="${b.dataset.l}"]`).focus()});
+function learnt(){$('learnt').innerHTML=LV.map((l,i)=>`<div class="card"><h3>${i+1}. ${l.name}</h3>${save.stars[i]?`<p>${l.teach}</p>`:`<p class="no">Resol el nivell ${i+1} per llegir-ho.</p>`}</div>`).join('')}
+
+// ---------- which controls and cards a round shows ----------
+const can=k=>Q.lv===LAB?!S.job:!S.job&&(' '+((Q.solved?R().after:R().free)||'')+' ').includes(' '+k+' ');
+function layout(){
+  const lab=Q.lv===LAB,r=R(),af=!lab&&Q.solved&&r.after||'',sh=lab?'mwt':(r.show||'')+(af.includes('w')?'w':''),one=S.model==='one';
+  $('gm').hidden=!lab;$('gw').hidden=!sh.includes('w');$('gt').hidden=!sh.includes('t');
+  $('ctl').hidden=!lab&&!sh;$('lab').classList.toggle('noctl',$('ctl').hidden);$('lab').classList.toggle('one',one);
+  const vis=['gm','gw','gt'].filter(id=>!$(id).hidden);for(const id of['gm','gw','gt'])$(id).classList.toggle('end',id===vis[vis.length-1]);
+  $('rb').hidden=one;$('speed').hidden=!lab;
+  const V=VIEW[S.model];$('w').min=V.W[0];$('w').max=V.W[1];$('b').min=V.B[0];$('b').max=V.B[1];
+  const lr=$('lr');if(one){lr.min=.005;lr.max=.3;lr.step=.005}else{lr.min=-3;lr.max=.3;lr.step=.01}
+  $('lw').textContent=one?'w, la weight':S.model==='line'?'w, la inclinació':'w, la weight';
+  $('gwh').textContent=lab?'On comença':'Weights';
+  $('wnote').textContent=lab?(one?'Moure w hi posa el model i hi fa començar l’entrenament.':'Moure w o b hi posa el model i hi fa començar l’entrenament. També pots fer clic al mapa.'):'';
+  for(const[id,k]of[['v3card','C3d'],['mapcard','Cmap'],['datacard','Cdata'],['losscard','Closs']])$(id).hidden=one||hid(k);
+  $('curvecard').hidden=$('excard').hidden=!one;$('dercard').hidden=!one||hid('der');
+  $('chaincard').hidden=hid('Cchain');$('chh').textContent=one?'Els tres càlculs':'La cadena del backpropagation';
+  $('maptip').textContent=lab||can('click')?'Cada lloc és un model. Fes clic per triar on comença l’entrenament.':'Cada lloc és un model: w en horitzontal, b en vertical.';
+  layoutBtns();
+}
+function layoutBtns(){
+  const lab=Q.lv===LAB,r=R(),busy=!!S.job;
+  for(const[id,k]of[['train','train'],['one','one'],['back','back']]){const sh=lab||(' '+((Q.solved?r?.after:r?.free)||'')+' ').includes(' '+k+' ');$(id).hidden=!sh;$(id).disabled=busy}
+  const tr=$('train'),run=S.run&&!busy;tr.textContent=run?'Pausa':busy?'S’està entrenant…':'Entrena';tr.setAttribute('aria-pressed',String(run));
+  const o=can('lr');for(const id of['lr','lrm','lrp'])$(id).disabled=!o;$('rlr').classList.toggle('lock',!o);
+  $('tnote').textContent=lab?'':r&&r.E&&!Q.solved?`Cada entrenament fa ${r.E} epochs des de l’inici.`:'';
+}
+
+// ---------- drawing ----------
+function readTok(){const cs=getComputedStyle(document.documentElement);for(const k of['bg','card','ink','muted','border','grid','axis','blue','orange','red','green','neutral'])T[k]=cs.getPropertyValue('--'+k).trim()}
+const hx=h=>{h=h.replace('#','');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16))};
+function niceUp(v){const e=10**Math.floor(Math.log10(v));for(const k of[1,2,5,10])if(v<=k*e*1.0001)return k*e;return 10*e}
+function ticks(lo,hi,n){const st=niceUp((hi-lo)/n),out=[];for(let v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st)out.push(+v.toFixed(6));return out}
+function frame2(cv,o){
+  const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return null;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  const m=o.m||{l:58,r:12,t:12,b:40},pw=W-m.l-m.r,ph=H-m.t-m.b;
+  const ty=o.ylog?Math.log10:v=>v,Y0=ty(o.y0),Y1=ty(o.y1);
+  const sx=v=>m.l+(v-o.x0)/(o.x1-o.x0)*pw,sy=v=>m.t+(Y1-ty(v))/(Y1-Y0)*ph;
+  const F={c,W,H,m,pw,ph,sx,sy,ix:px=>o.x0+(px-m.l)/pw*(o.x1-o.x0),iy:py=>o.y1-(py-m.t)/ph*(o.y1-o.y0)};
+  if(o.bg)o.bg(F);
+  c.font='13px '+FONT;c.lineWidth=1;c.fillStyle=T.muted;c.textAlign='center';c.textBaseline='top';
+  for(const v of o.xt||[]){const x=Math.round(sx(v))+.5;c.strokeStyle=T.grid;c.globalAlpha=o.ga??1;c.beginPath();c.moveTo(x,m.t);c.lineTo(x,m.t+ph);c.stroke();c.globalAlpha=1;c.fillText((o.xf||fT)(v),x,m.t+ph+5)}
+  c.textAlign='right';c.textBaseline='middle';
+  for(const v of o.yt||[]){const y=Math.round(sy(v))+.5;c.strokeStyle=o.zero&&v===0?T.axis:T.grid;c.globalAlpha=o.ga??1;c.beginPath();c.moveTo(m.l,y);c.lineTo(m.l+pw,y);c.stroke();c.globalAlpha=1;c.fillText((o.yf||fT)(v),m.l-6,y)}
+  c.strokeStyle=T.axis;c.beginPath();c.moveTo(m.l,m.t+ph+.5);c.lineTo(m.l+pw,m.t+ph+.5);c.moveTo(m.l-.5,m.t);c.lineTo(m.l-.5,m.t+ph);c.stroke();
+  if(o.xl){c.textAlign='center';c.textBaseline='bottom';c.fillText(o.xl,m.l+pw/2,H-1)}
+  if(o.yl){c.save();c.translate(10,m.t+ph/2);c.rotate(-Math.PI/2);c.textAlign='center';c.textBaseline='middle';c.fillText(o.yl,0,0);c.restore()}
+  return F;
+}
+function clip(F){F.c.save();F.c.beginPath();F.c.rect(F.m.l,F.m.t,F.pw,F.ph);F.c.clip()}
+function arrow(c,A,B,col,dash,wd){
+  const L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<4)return;
+  const ux=(B[0]-A[0])/L,uy=(B[1]-A[1])/L;
+  c.strokeStyle=col;c.fillStyle=col;c.lineWidth=wd||1.5;c.setLineDash(dash||[]);c.beginPath();c.moveTo(A[0],A[1]);c.lineTo(B[0]-ux*7,B[1]-uy*7);c.stroke();c.setLineDash([]);
+  c.beginPath();c.moveTo(B[0],B[1]);c.lineTo(B[0]-ux*11-uy*5,B[1]-uy*11+ux*5);c.lineTo(B[0]-ux*11+uy*5,B[1]-uy*11-ux*5);c.closePath();c.fill();
+}
+function ballAt(c,x,y){c.beginPath();c.arc(x,y,7,0,7);c.fillStyle=T.orange;c.fill();c.strokeStyle=T.card;c.lineWidth=2;c.stroke()}
+// Colour of a loss value: the same blue ramp on the map and on the 3D surface.
+function colRamp(lift){ // lift: how far the high ground is pushed from the card colour towards the axis grey, so the 3D surface stands out
+  const base=hx(T.card).map((v,i)=>v+(hx(T.axis)[i]-v)*(lift||0)),bl=hx(T.blue),Lf=Math.max(ST.Lmin,1e-3),Lhi=Math.min(Math.max(...C.map.L),60*Lf),den=Math.log(Lhi/Lf);
+  return L=>{const t=clamp(Math.log(Math.max(L,Lf)/Lf)/den,0,1),a=.06+.62*(1-t)**1.6;return[base[0]+(bl[0]-base[0])*a,base[1]+(bl[1]-base[1])*a,base[2]+(bl[2]-base[2])*a]};
+}
+function mapImage(){
+  const key=S.model+T.blue+T.card;if(C.imgKey===key)return C.img;
+  const g=C.map,n=g.n,cv=document.createElement('canvas');cv.width=cv.height=n;
+  const x=cv.getContext('2d'),im=x.createImageData(n,n),d=im.data,col=colRamp();
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const q=col(g.L[j*n+i]),k=((n-1-j)*n+i)*4;d[k]=q[0];d[k+1]=q[1];d[k+2]=q[2];d[k+3]=255}
+  x.putImageData(im,0,0);C.img=cv;C.imgKey=key;return cv;
+}
+let MF=null;
+function drawMap(){
+  if($('mapcard').hidden)return;
+  const V=VIEW[S.model];
+  MF=frame2($('mc'),{x0:V.W[0],x1:V.W[1],y0:V.B[0],y1:V.B[1],xt:ticks(V.W[0],V.W[1],6),yt:ticks(V.B[0],V.B[1],6),xl:'weight w',yl:'bias b',m:{l:40,r:8,t:8,b:40},ga:.45,bg:F=>{
+    F.c.imageSmoothingEnabled=true;F.c.drawImage(mapImage(),F.m.l,F.m.t,F.pw,F.ph);
+  }});
+  if(!MF)return;
+  const F=MF,c=F.c,{sx,sy}=F;clip(F);
+  const s=C.cont;c.strokeStyle=T.ink;c.globalAlpha=.22;c.lineWidth=1;c.beginPath();
+  for(let k=0;k<s.length;k+=4){c.moveTo(sx(s[k]),sy(s[k+1]));c.lineTo(sx(s[k+2]),sy(s[k+3]))}c.stroke();c.globalAlpha=1;
+  if(see('min')){c.strokeStyle=T.ink;c.lineWidth=2;for(const m of ST.mins){const X=sx(m.w),Y=sy(m.b);c.beginPath();c.moveTo(X-7,Y);c.lineTo(X+7,Y);c.moveTo(X,Y-7);c.lineTo(X,Y+7);c.stroke()}}
+  const tr=S.tr;
+  if(tr.length>1){
+    const st=Math.max(1,Math.ceil(tr.length/1500));c.strokeStyle=T.ink;c.globalAlpha=.7;c.lineWidth=1.25;c.lineJoin='round';c.beginPath();
+    for(let i=0;i<tr.length;i+=st){const p=tr[i];i?c.lineTo(sx(p.w),sy(p.b)):c.moveTo(sx(p.w),sy(p.b))}
+    c.lineTo(sx(S.w),sy(S.b));c.stroke();c.globalAlpha=1;
+    c.fillStyle=T.muted;for(let i=Math.max(1,tr.length-300);i<tr.length-1;i++){c.beginPath();c.arc(sx(tr[i].w),sy(tr[i].b),2.5,0,7);c.fill()}
+  }
+  c.strokeStyle=T.ink;c.lineWidth=2;c.beginPath();c.arc(sx(S.start[0]),sy(S.start[1]),6,0,7);c.stroke();
+  const cur=[sx(S.w),sy(S.b)];
+  if(see('step')){const[gw,gb]=grad(S.w,S.b);if(isFinite(gw))arrow(c,cur,[sx(S.w-S.lr*gw),sy(S.b-S.lr*gb)],T.ink,[4,3])}
+  ballAt(c,cur[0],cur[1]);
+  c.restore();
+}
+// ---------- 3D surface ----------
+function draw3D(){
+  if($('v3card').hidden)return;
+  const cv=$('c3'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  const g=C.g3,n=g.n,V=VIEW[S.model],K=SOFT[S.model],zs=1.15,hN=L=>zs*(1-Math.exp(-Math.min(L,1e6)/K));
+  const ca=Math.cos(S.az),sa=Math.sin(S.az),ce=Math.cos(S.el),se=Math.sin(S.el);
+  const s=Math.min(W/(2*Math.SQRT2*1.02),(H-36)/(zs*ce+2*Math.SQRT2*se)),cx=W/2,cy=(H-36)/2+12+s*(zs*ce)/2;
+  const U=w=>2*(w-V.W[0])/(V.W[1]-V.W[0])-1,Vb=b=>2*(b-V.B[0])/(V.B[1]-V.B[0])-1;
+  const pr=(u,v,z)=>{const x1=u*ca-v*sa,y1=u*sa+v*ca;return[cx+s*x1,cy-s*(z*ce+y1*se),-y1*ce+z*se]};
+  const X=new Float64Array(n*n),Y=new Float64Array(n*n),D=new Float64Array(n*n),Z=new Float64Array(n*n);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=j*n+i,z=hN(g.L[k]),p=pr(2*i/(n-1)-1,2*j/(n-1)-1,z);X[k]=p[0];Y[k]=p[1];D[k]=p[2];Z[k]=z}
+  // floor and the loss axis
+  const fl=[[-1,-1],[1,-1],[1,1],[-1,1]].map(q=>pr(q[0],q[1],0));
+  c.strokeStyle=T.axis;c.lineWidth=1;c.beginPath();fl.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.stroke();
+  const bu=sa>=0?1:-1,bv=ca>=0?1:-1,a0=pr(bu,bv,0),a1=pr(bu,bv,zs);
+  c.beginPath();c.moveTo(a0[0],a0[1]);c.lineTo(a1[0],a1[1]);c.stroke();
+  c.fillStyle=T.muted;c.font='13px '+FONT;c.textAlign='center';c.textBaseline='bottom';c.fillText('loss',a1[0],a1[1]-4);
+  const col=colRamp(.3),lt=[-.35,.45,.82],items=[],a=2/(n-1);
+  for(let j=0;j<n-1;j++)for(let i=0;i<n-1;i++){const k=j*n+i;items.push({d:(D[k]+D[k+1]+D[k+n]+D[k+n+1])/4,q:k})}
+  const tr=S.tr,inV=p=>p.w>=V.W[0]&&p.w<=V.W[1]&&p.b>=V.B[0]&&p.b<=V.B[1];
+  const P3=tr.map(p=>inV(p)&&isFinite(p.L)?pr(U(p.w),Vb(p.b),hN(p.L)+.012):null);
+  items.sort((p,q)=>p.d-q.d);
+  c.lineJoin='round';
+  for(const it of items){
+    if(it.q!=null){
+      const k=it.q,i=k%n,j=(k-i)/n,p=Z[k+1]-Z[k],q=Z[k+n]-Z[k],nl=Math.hypot(p*a,q*a,a*a),lam=Math.max(0,(-p*a*lt[0]-q*a*lt[1]+a*a*lt[2])/nl);
+      const L=(g.L[k]+g.L[k+1]+g.L[k+n]+g.L[k+n+1])/4,cc=col(L),f=.62+.38*lam,fill=`rgb(${cc[0]*f|0},${cc[1]*f|0},${cc[2]*f|0})`;
+      c.beginPath();c.moveTo(X[k],Y[k]);c.lineTo(X[k+1],Y[k+1]);c.lineTo(X[k+n+1],Y[k+n+1]);c.lineTo(X[k+n],Y[k+n]);c.closePath();
+      c.fillStyle=fill;c.fill();c.strokeStyle=fill;c.lineWidth=.7;c.stroke();
+      if(i%4===0||j%4===0){c.strokeStyle=T.ink;c.globalAlpha=.14;c.beginPath();if(j%4===0){c.moveTo(X[k],Y[k]);c.lineTo(X[k+1],Y[k+1])}if(i%4===0){c.moveTo(X[k],Y[k]);c.lineTo(X[k+n],Y[k+n])}c.stroke();c.globalAlpha=1}
+    }
+  }
+  // the path, the start, the bottoms and the ball always stay on top, so a near wall never hides them
+  c.strokeStyle=T.ink;c.lineWidth=1.6;c.beginPath();let pen=false;
+  for(const q of P3){if(!q){pen=false;continue}pen?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]);pen=true}c.stroke();
+  c.fillStyle=T.muted;for(let k=Math.max(1,P3.length-300);k<P3.length-1;k++)if(P3[k]){c.beginPath();c.arc(P3[k][0],P3[k][1],2.3,0,7);c.fill()}
+  if(see('min'))for(const m of ST.mins){const q=pr(U(m.w),Vb(m.b),hN(m.L)+.012);c.strokeStyle=T.ink;c.lineWidth=2;c.beginPath();c.moveTo(q[0]-6,q[1]);c.lineTo(q[0]+6,q[1]);c.moveTo(q[0],q[1]-6);c.lineTo(q[0],q[1]+6);c.stroke()}
+  if(inV({w:S.start[0],b:S.start[1]})){const q=pr(U(S.start[0]),Vb(S.start[1]),hN(lossAt(S.start[0],S.start[1]))+.012);c.strokeStyle=T.ink;c.lineWidth=2;c.beginPath();c.arc(q[0],q[1],6,0,7);c.stroke()}
+  const curP=P3[P3.length-1];if(curP)ballAt(c,curP[0],curP[1]);
+  // axis names on the two front edges of the floor
+  c.fillStyle=T.muted;c.font='13px '+FONT;c.textBaseline='middle';
+  const ev=-bv,eu=-bu,m1=pr(0,ev*1.16,0),m2=pr(eu*1.16,0,0);
+  c.textAlign='center';c.fillText('weight w',m1[0],m1[1]);c.fillText('bias b',m2[0],m2[1]);
+  for(const[u,v,t]of[[-.9,ev*1.08,V.W[0]],[.9,ev*1.08,V.W[1]],[eu*1.08,-.9,V.B[0]],[eu*1.08,.9,V.B[1]]]){const q=pr(u,v,0);c.fillText(fT(t),q[0],q[1])}
+}
+// ---------- one weight: loss curve, slope, example ----------
+let CF=null;
+function drawCurve(){
+  if($('curvecard').hidden)return;
+  CF=frame2($('cc'),{x0:-1,x1:5,y0:0,y1:40,xt:[-1,0,1,2,3,4,5],yt:[0,10,20,30,40],xl:'weight w',yl:'loss L',m:{l:46,r:12,t:10,b:40}});if(!CF)return;
+  const F=CF,c=F.c,{sx,sy}=F,Lw=w=>(2*w-4)**2;clip(F);
+  if(see('min')){c.strokeStyle=T.muted;c.setLineDash([2,4]);c.beginPath();c.moveTo(sx(2),F.m.t);c.lineTo(sx(2),F.m.t+F.ph);c.stroke();c.setLineDash([])}
+  c.strokeStyle=T.blue;c.lineWidth=2.5;c.beginPath();for(let k=0;k<=120;k++){const w=-1+6*k/120;k?c.lineTo(sx(w),sy(Lw(w))):c.moveTo(sx(w),sy(Lw(w)))}c.stroke();
+  const tr=S.tr;
+  if(tr.length>1){for(let i=1;i<tr.length;i++)arrow(c,[sx(tr[i-1].w),sy(tr[i-1].L)],[sx(tr[i].w),sy(tr[i].L)],T.muted,null,1.25);
+    c.fillStyle=T.muted;for(let i=0;i<tr.length-1;i++){c.beginPath();c.arc(sx(tr[i].w),sy(tr[i].L),4,0,7);c.fill()}}
+  if(see('tan')){const g=8*(S.w-2),L=Lw(S.w);c.strokeStyle=T.muted;c.lineWidth=2;c.setLineDash([6,4]);c.beginPath();c.moveTo(sx(S.w-1.3),sy(L-1.3*g));c.lineTo(sx(S.w+1.3),sy(L+1.3*g));c.stroke();c.setLineDash([])}
+  c.restore();
+  ballAt(c,sx(S.w),sy(Lw(S.w)));
+}
+function drawDer(){
+  if($('dercard').hidden)return;
+  const F=frame2($('cd'),{x0:-1,x1:5,y0:-30,y1:30,xt:[-1,0,1,2,3,4,5],yt:[-30,-15,0,15,30],zero:true,xl:'weight w',yl:'dL/dw',m:{l:46,r:12,t:8,b:38}});if(!F)return;
+  const c=F.c,{sx,sy}=F;clip(F);
+  c.strokeStyle=T.axis;c.lineWidth=1.5;c.beginPath();c.moveTo(F.m.l,sy(0)+.5);c.lineTo(F.m.l+F.pw,sy(0)+.5);c.stroke();
+  c.strokeStyle=T.blue;c.lineWidth=2.5;c.beginPath();c.moveTo(sx(-1),sy(-24));c.lineTo(sx(5),sy(24));c.stroke();
+  c.fillStyle=T.muted;for(let i=0;i<S.tr.length-1;i++){const w=S.tr[i].w;c.beginPath();c.arc(sx(w),sy(8*(w-2)),4,0,7);c.fill()}
+  ballAt(c,sx(S.w),sy(8*(S.w-2)));
+  c.restore();
+}
+function drawEx(){
+  if($('excard').hidden)return;
+  const cv=$('xc'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  const x0=-3,x1=11,Y=H-34,u=Math.min((W-28)/(x1-x0),(Y-4)/6),ml=(W-u*(x1-x0))/2,mr=ml,sx=v=>ml+(v-x0)*u; // the same scale both ways: the square is a true e × e
+  const yh=2*S.w,e=yh-4,lo=Math.min(yh,4),side=Math.abs(e)*u;
+  c.fillStyle=T.red;c.globalAlpha=.14;c.fillRect(sx(lo),Y-side,side,side);c.globalAlpha=1;
+  c.strokeStyle=T.red;c.lineWidth=1.25;c.strokeRect(sx(lo)+.5,Y-side+.5,side,side);
+  if(Math.abs(e)>.6&&side>22){c.fillStyle=T.red;c.font='13px '+FONT;c.textAlign='center';c.textBaseline='middle';const X=sx(lo)+side/2,two=side>66;c.fillText('L = e²',X,Y-side/2-(two?9:0));if(two)c.fillText('= '+f2(e*e),X,Y-side/2+9)}
+  c.strokeStyle=T.axis;c.lineWidth=1;c.beginPath();c.moveTo(ml,Y+.5);c.lineTo(W-mr,Y+.5);c.stroke();
+  c.fillStyle=T.muted;c.font='13px '+FONT;c.textAlign='center';c.textBaseline='top';
+  for(let v=-2;v<=10;v+=2){const x=Math.round(sx(v))+.5;c.beginPath();c.moveTo(x,Y-3);c.lineTo(x,Y+3);c.stroke();c.fillText(String(v).replace('-','−'),x,Y+6)}
+  c.strokeStyle=T.red;c.lineWidth=3;c.beginPath();c.moveTo(sx(4),Y);c.lineTo(sx(yh),Y);c.stroke();
+  c.strokeStyle=T.ink;c.lineWidth=2.5;c.beginPath();c.moveTo(sx(4),Y-14);c.lineTo(sx(4),Y+4);c.stroke();
+  ballAt(c,sx(yh),Y);
+  c.font='600 13px '+FONT;c.textBaseline='bottom';c.fillStyle=T.ink;c.textAlign=yh<4?'left':'right';c.fillText('y = 4',sx(4)+(yh<4?4:-4),Y-16);
+  c.fillStyle=T.orange;c.textAlign=yh<4?'right':'left';c.fillText('ŷ',sx(yh)+(yh<4?-9:9),Y-6);
+}
+// ---------- data, loss per epoch ----------
+let DF=null;
+function drawData(){
+  if($('datacard').hidden)return;
+  const lin=S.model==='line',R0=lin?{x0:-3,x1:3,y0:-4.5,y1:4.5}:{x0:-2.3,x1:2.3,y0:-.8,y1:3};
+  DF=frame2($('dc'),{...R0,xt:ticks(R0.x0,R0.x1,6),yt:ticks(R0.y0,R0.y1,4),xl:'entrada x',yl:'y',m:{l:40,r:10,t:10,b:38}});if(!DF)return;
+  const F=DF,c=F.c,{sx,sy}=F,f=x=>{const z=S.w*x+S.b;return lin||z>0?z:0};clip(F);
+  c.strokeStyle=T.red;c.globalAlpha=.6;c.lineWidth=1.25;c.beginPath();for(const p of P){c.moveTo(sx(p.x),sy(p.y));c.lineTo(sx(p.x),sy(f(p.x)))}c.stroke();c.globalAlpha=1;
+  c.strokeStyle=T.orange;c.lineWidth=2.5;c.beginPath();for(let k=0;k<=160;k++){const x=R0.x0+(R0.x1-R0.x0)*k/160;k?c.lineTo(sx(x),sy(f(x))):c.moveTo(sx(x),sy(f(x)))}c.stroke();
+  for(const p of P){c.beginPath();c.arc(sx(p.x),sy(p.y),4.5,0,7);c.fillStyle=T.blue;c.fill();c.strokeStyle=T.card;c.lineWidth=1.5;c.stroke()}
+  if(S.sel>=0&&P[S.sel]){const p=P[S.sel];c.strokeStyle=T.ink;c.lineWidth=2;c.beginPath();c.arc(sx(p.x),sy(p.y),9,0,7);c.stroke()}
+  c.restore();
+  $('deq').textContent=lin?`ŷ = ${f2(S.w)}·x ${S.b<0?'−':'+'} ${f2(Math.abs(S.b))}`:`ŷ = relu(${f2(S.w)}·x ${S.b<0?'−':'+'} ${f2(Math.abs(S.b))})`+(isDead(S.w,S.b)?': 0 per a tots els punts':'');
+}
+function drawLoss(){
+  if($('losscard').hidden)return;
+  const v=S.tr.map(t=>t.L),lo=10**Math.floor(Math.log10(Math.max(ST.Lmin,1e-3)*.95)),fin=v.filter(x=>isFinite(x));
+  const hi=Math.min(1e8,10**Math.ceil(Math.log10(Math.max(lo*100,...fin)))),dec=Math.round(Math.log10(hi/lo)),sk=dec>6?2:1,yt=[];for(let e=0;e<=dec;e+=sk)yt.push(lo*10**e);
+  const n=Math.max(R()?.E&&Q.lv<LAB?Math.min(R().E,Math.max(20,v.length-1)):10,v.length-1);
+  const F=frame2($('lc'),{x0:0,x1:n,y0:lo,y1:hi,ylog:true,yt,yf:fLog,xt:ticks(0,n,4),xl:'epoch',m:{l:50,r:20,t:10,b:38}});if(!F)return;
+  const c=F.c,{sx,sy}=F,cl=x=>sy(Math.min(Math.max(x,lo),hi));clip(F);
+  if(see('min')){c.strokeStyle=T.muted;c.setLineDash([5,4]);c.lineWidth=1.25;c.beginPath();c.moveTo(F.m.l,cl(ST.Lmin));c.lineTo(F.m.l+F.pw,cl(ST.Lmin));c.stroke();c.setLineDash([])}
+  const st=Math.max(1,Math.ceil(v.length/600));c.strokeStyle=T.orange;c.lineWidth=2;c.lineJoin='round';c.beginPath();
+  for(let i=0;i<v.length;i+=st)i?c.lineTo(sx(i),cl(v[i])):c.moveTo(sx(i),cl(v[i]));
+  c.lineTo(sx(v.length-1),cl(v[v.length-1]));c.stroke();
+  if(v.length<=61){c.fillStyle=T.orange;for(let i=0;i<v.length;i++){c.beginPath();c.arc(sx(i),cl(v[i]),3,0,7);c.fill()}}
+  c.restore();
+  if(see('min')){c.fillStyle=T.muted;c.font='13px '+FONT;c.textAlign='left';c.textBaseline='bottom';c.fillText(S.model==='relu'?'el fons més profund':'el fons',F.m.l+6,cl(ST.Lmin)-3)}
+}
+// ---------- the back-propagation chain ----------
+const node=(n,v,cls)=>`<div class="node ${cls||''}"><i>${n}</i><b>${v}</b></div>`;
+const chainRow=a=>`<div class="chn">${a.join('<span class="arr">→</span>')}</div>`;
+const bk=rows=>`<div class="bk">${rows.map(r=>`<span${r[2]?' class="tot"':''}>${r[0]}</span><span class="${r[2]?'tot':''}">${r[1]}</span>`).join('')}</div>`;
+const Qm='<span class="q">?</span>';
+function chain(){
+  const el=$('chain');if($('chaincard').hidden)return;
+  if(S.model==='one'){
+    // as in backpropagation_example.html; in a round with one step, the calculations are those of the step from the start
+    const act=Q.lv<LAB&&!!R().act,w=act?S.start[0]:S.w,yh=2*w,e=yh-4,g=2*e*2,ask=hid('prod'),nw=act&&!S.epoch?Qm:(w-S.lr*g).toFixed(3).replace('-','−');
+    const box=(h,a)=>`<div class="pass"><h4>${h}</h4>${a.join('<br>')}</div>`,par=v=>v<-.004?`(${f2(v)})`:f2(v);
+    const[cls,dir]=g>.005?['left','pendent &gt; 0 → w baixa']:g<-.005?['right','pendent &lt; 0 → w puja']:['ok0','pendent 0 → al fons'],slope=t=>`<span class="${cls}">${t}</span>`; // the slope has one colour, by its sign, in boxes 2 and 3
+    el.innerHTML='<div class="passes">'+box('1. Forward pass',[`ŷ = w·x = ${f2(w)} × 2 = ${f2(yh)}`,`e = ŷ − y = ${f2(yh)} − 4 = ${f2(e)}`,`L = e² = ${f2(e*e)}`])+
+      box('2. Backward pass (regla de la cadena)',[`dL/de = 2e = ${ask?Qm:f2(2*e)}`,'de/dŷ = 1','dŷ/dw = x = 2',ask?`dL/dw = ${Qm}`:slope(`dL/dw = ${f2(2*e)} × 1 × 2 = ${f2(g)}`)])+
+      (ask?'':box(`3. Update (gradient descent), amb learning rate η&nbsp;=&nbsp;${fLr(S.lr)}`,['w ← w − η · dL/dw',`= ${f2(w)} − ${fLr(S.lr)} × ${par(g)}`,`= ${nw}`,slope(dir)]))+'</div>';
+    return;
+  }
+  const[gw,gb]=grad(S.w,S.b),n=P.length;
+  if(S.model==='line'){
+    el.innerHTML=`<p class="lbl">Per a cada punt: ŷ = w·x + b, e = ŷ − y, i la seva part de la loss, e². Enrere, cada punt dona dL/dw = 2e · x i dL/db = 2e · 1.</p><p class="lbl">Mitjana dels ${n} punts:</p>${bk([['dL/dw',sg2(gw)],['dL/db',sg2(gb)]])}`;
+    return;
+  }
+  const i=S.sel>=0?S.sel:n-1,p=P[i],z=S.w*p.x+S.b,yh=z>0?z:0,e=yh-p.y,d=z>0?1:0;
+  el.innerHTML=`<p class="lbl">El punt encerclat, x = ${f2(p.x)}, y = ${f2(p.y)}. Endavant:</p>${chainRow([node('w',f2(S.w)),node('z',f2(z)),node('ŷ',f2(yh)),node('e',f2(e)),node('L',f2(e*e))])}<p class="lbl">z = w·x + b, ŷ = relu(z), e = ŷ − y, L = e²</p>`+
+    `<p class="lbl">Enrere, derivades locals:</p>${bk([['dL/de = 2e',f2(2*e)],['de/dŷ',f2(1)],['dŷ/dz, la ReLU',f2(d)+(d?' (z > 0)':' (z < 0)')],['dz/dw = x',f2(p.x)],['dL/dw, aquest punt',`${f2(2*e)} × 1 × ${d} × ${f2(p.x)} = ${f2(2*e*d*p.x)}`,1]])}`+
+    `<p class="lbl">Mitjana dels ${n} punts:</p>${bk([['dL/dw',sg2(gw)],['dL/db',sg2(gb)]])}`+(Q.lv===LAB?'<p class="note">Fes clic en un punt per veure’n la cadena.</p>':'');
+}
+
+// ---------- PyTorch ----------
+function code(){
+  const lr=fLr(S.lr),w=f2(S.start[0]).replace('−','-'),b=f2(S.start[1]).replace('−','-');
+  if(S.model==='one')return`import torch
+
+x = torch.tensor([2.0])                       # l’entrada
+y = torch.tensor([4.0])                       # la resposta correcta
+w = torch.tensor([${w}], requires_grad=True)  # la weight, on comença
+lr = ${lr}
+
+for epoch in range(10):
+    yHat = w * x                  # endavant: w → ŷ
+    e = yHat - y                  #           ŷ → e
+    loss = (e ** 2).mean()        #           e → L
+    loss.backward()               # enrere: w.grad = dL/dw
+    with torch.no_grad():
+        w -= lr * w.grad          # w ← w − η · dL/dw
+        w.grad.zero_()`;
+  return`import torch
+import torch.nn as nn
+# x, y: tensors N×1 amb els ${P.length} punts
+
+model = ${S.model==='line'?'nn.Linear(1, 1)                    # ŷ = w·x + b':'nn.Sequential(nn.Linear(1, 1), nn.ReLU())   # ŷ = relu(w·x + b)'}
+lin = ${S.model==='line'?'model':'model[0]'}
+with torch.no_grad():                         # on comença
+    lin.weight[:] = ${w}
+    lin.bias[:]   = ${b}
+
+lossfun   = nn.MSELoss()                      # mitjana dels errors al quadrat
+optimizer = torch.optim.SGD(model.parameters(), lr=${lr})
+
+for epoch in range(${Q.lv<LAB&&R()?.E||100}):                 # totes les dades: un pas per epoch
+    loss = lossfun(model(x), y)
+    optimizer.zero_grad()
+    loss.backward()                           # backpropagation: dL/dw i dL/db
+    optimizer.step()                          # w ← w − lr·dL/dw, i el mateix per a b`;
+}
+
+// ---------- render ----------
+function setSlider(id,v){const e=$(id);e.value=clamp(v,+e.min,+e.max)}
+function render(){
+  const r=R(),lab=Q.lv===LAB,one=S.model==='one',L=lossNow();
+  setSlider('w',S.w);setSlider('b',S.b);
+  for(const[id,row,v]of[['w','rw',S.w],['b','rb',S.b]]){const o=can(id);$(id).disabled=!o;$(row).classList.toggle('lock',!o);$(id+'v').textContent=f2(v)+(o||Q.solved||S.job||lab?'':' fix')}
+  $('lr').value=one?S.lr:Math.log10(S.lr);$('lrv').textContent=fLr(S.lr)+(can('lr')||lab||Q.solved||S.job?'':' fix');
+  for(const[g,v]of[['speed',S.speed],['model',S.model]])for(const b of $(g).querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.k===v));
+  $('lnow').textContent=isFinite(L)?fL(L):'∞';$('lsub').textContent=one?'error al quadrat':'mitjana dels errors al quadrat';
+  if(one&&!lab){const g=8*(S.w-2);$('k2').textContent='Pendent';$('ep').textContent=hid('prod')?'?':Math.abs(g)<.005?'0.00':sg2(g);$('s2').textContent='dL/dw'}
+  else{$('k2').textContent='Epoch';$('ep').textContent=S.epoch;$('s2').textContent='passos fets'}
+  if(lab){$('k3').textContent='El fons';$('v3').textContent=fL(ST.Lmin);$('s3').textContent=S.model==='relu'?'la vall més profunda':'la loss més baixa possible'}
+  else{$('k3').textContent=r.k3||(r.target?'Jugades':'Estrelles');$('v3').innerHTML=r.target?Q.moves:star(starsNow());$('s3').textContent=r.target?'màxim '+r.target+' per a ★★★':'encara possibles'}
+  const out=!one&&(S.w<VIEW[S.model].W[0]||S.w>VIEW[S.model].W[1]||S.b<VIEW[S.model].B[0]||S.b>VIEW[S.model].B[1]);
+  $('msg').hidden=one&&!lab;$('msg').textContent=S.msg||(out?'La bola ha sortit del mapa.':'');
+  $('lgtan').hidden=$('chint').hidden=hid('tan');$('lgprev').hidden=S.tr.length<2;
+  $('lgstep').hidden=hid('step');$('lgmin').hidden=hid('min');
+  if(!$('chov').dataset.on)$('chov').textContent='Passa el punter per sobre del gràfic per llegir la loss de qualsevol w.';
+  drawCurve();drawDer();drawEx();draw3D();drawMap();drawData();drawLoss();chain();
+  if($('pt').open)$('code').textContent=code();
+}
+
+// ---------- events ----------
+function setWeights(){S.start=[S.w,S.b];resetTrail()}
+for(const id of['w','b']){
+  $(id).addEventListener('input',e=>{if(!can(id))return;stopRun();if(id==='w')S.w=+e.target.value;else S.b=+e.target.value;setWeights();if(Q.fb&&Q.lv<LAB&&!Q.solved){Q.fb=null;mission()}render()});
+  $(id).addEventListener('change',()=>{if(can(id))moved()});
+}
+function setLr(v){S.lr=S.model==='one'?+(+v).toFixed(3):+(10**+v).toPrecision(3);if(Q.lv<LAB&&R().act)resetTrail();render()} // a new η: the ball goes back to the start of the step
+$('lr').addEventListener('input',e=>{if(can('lr'))setLr(e.target.value)});
+for(const[id,d]of[['lrm',-1],['lrp',1]])$(id).addEventListener('click',()=>{if(!can('lr'))return;const e=$('lr');d<0?e.stepDown():e.stepUp();setLr(e.value)});
+$('speed').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k){S.speed=k;render()}});
+$('model').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(!k||k===S.model)return;stopRun();useModel(k);
+  S.start=k==='one'?[5,0]:k==='line'?[-1.5,2.5]:[-1,2.6];S.lr=k==='one'?.1:k==='line'?.05:.1;S.sel=k==='relu'?P.length-1:-1;resetTrail();layout();render()});
+$('train').addEventListener('click',()=>{
+  if(Q.lv<LAB&&!Q.solved){if(!can('train'))return;runJob(2.4,o=>{ended(o)});return}
+  if(S.run){stopRun();render();return}
+  if(S.over)resetTrail();S.msg='';start();
+});
+$('one').addEventListener('click',()=>{if(!can('one'))return;stopRun();if(S.over)resetTrail();S.msg='';const w=why(stepGD());if(w)finish(w);else render()});
+$('back').addEventListener('click',()=>{if(!can('back'))return;stopRun();resetTrail();render()});
+const mc=$('mc');
+const mapPt=e=>{if(!MF)return null;const r=mc.getBoundingClientRect(),w=MF.ix(e.clientX-r.left),b=MF.iy(e.clientY-r.top),V=VIEW[S.model];return w>=V.W[0]&&w<=V.W[1]&&b>=V.B[0]&&b<=V.B[1]?[w,b]:null};
+mc.addEventListener('pointermove',e=>{const q=mapPt(e);$('hov').textContent=q?`Punter: w = ${f2(q[0])}, b = ${f2(q[1])}, loss = ${fL(lossAt(q[0],q[1]))}`:''});
+mc.addEventListener('pointerleave',()=>{$('hov').textContent=''});
+mc.addEventListener('click',e=>{const q=mapPt(e);if(!q||!can('click'))return;stopRun();S.start=[+q[0].toFixed(2),+q[1].toFixed(2)];resetTrail();if(Q.fb&&Q.lv<LAB){Q.fb=null;mission()}render()});
+const cc=$('cc');
+cc.addEventListener('pointermove',e=>{if(!CF)return;const r=cc.getBoundingClientRect(),w=CF.ix(e.clientX-r.left);const o=$('chov');if(w<-1||w>5){o.dataset.on='';return}o.dataset.on='1';o.textContent=`Punter: w = ${f2(w)}, loss = ${f2((2*w-4)**2)}`});
+cc.addEventListener('pointerleave',()=>{$('chov').dataset.on='';render()});
+$('dc').addEventListener('click',e=>{if(S.model!=='relu'||Q.lv<LAB||!DF)return;const r=$('dc').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let bi=-1,bd=16;P.forEach((p,i)=>{const d=Math.hypot(DF.sx(p.x)-x,DF.sy(p.y)-y);if(d<bd){bd=d;bi=i}});if(bi>=0){S.sel=bi;render()}});
+const c3=$('c3');
+c3.addEventListener('pointerdown',e=>{S.drag={x:e.clientX,y:e.clientY,az:S.az,el:S.el};c3.setPointerCapture(e.pointerId)});
+c3.addEventListener('pointermove',e=>{if(!S.drag)return;S.az=S.drag.az-(e.clientX-S.drag.x)*.01;S.el=clamp(S.drag.el+(e.clientY-S.drag.y)*.006,.2,1.35);draw3D()});
+for(const ev of['pointerup','pointercancel'])c3.addEventListener(ev,()=>{S.drag=null});
+$('pt').addEventListener('toggle',()=>{if($('pt').open)$('code').textContent=code()});
+$('copy').addEventListener('click',()=>{const b=$('copy');navigator.clipboard.writeText(code()).then(()=>{b.textContent='Copiat'},()=>{b.textContent='Selecciona el codi per copiar-lo'}).finally(()=>setTimeout(()=>{b.textContent='Copia'},1800))});
+const ro=new ResizeObserver(()=>render());
+for(const id of['v3box','mbox'])ro.observe($(id));
+for(const id of['cc','cd','xc','dc','lc'])ro.observe($(id).parentElement);
+new MutationObserver(()=>{readTok();render()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readTok();render()});
+readTok();useModel('line');useModel('relu');useModel('one');learnt();
+load(Math.min(save.lv||0,LAB),0);
+}
+</script>
+</body>
+</html>

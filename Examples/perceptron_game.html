@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qui canta?</title>
+<meta name="claude:search" content="Un joc de quatre nivells sobre una neurona artificial, explicat amb un cor. Cada nota té un pitch i un loudness. Els alumnes mouen els weights i el bias, arrosseguen la recta divisòria, busquen la millor recta quan hi ha dues notes barrejades i afegeixen una segona neurona per classificar notes: baix i soprano, tenor i contralt, o moviment contrari. Cada nivell dona fins a tres estrelles i obre una explicació. Inclou un laboratori lliure del perceptron amb so. In Catalan: perceptron game, single neuron, choir.">
+<style>
+/* Same family as perceptron_lab.html: same colour tokens, one big plane, readouts beside it.
+   New here: a mission card with two singers, a scoreboard above the plane, sound.
+   LAYOUT laptop: mission and controls | scoreboard and plane | neuron and curves; 720px: mission, then plane | controls; phone: one column */
+:root{color-scheme:light;--bg:#faf9f5;--card:#ffffff;--ink:#1a1a1a;--muted:#666666;--border:rgba(11,11,11,.12);--neutral:#f0eee6;--grid:#e6e3da;--axis:#b5b5b5;--blue:#257de0;--orange:#f47230;--bink:#1d64b8;--oink:#b9481a;--red:#c93a3b;--green:#008a17;--gold:#966300}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1f1e1d;--card:#262624;--ink:#efefef;--muted:#a3a3a3;--border:rgba(255,255,255,.12);--neutral:#30302e;--grid:#353533;--axis:#5a5a58;--blue:#4b9cf0;--orange:#ef7a3c;--bink:#7ab6f5;--oink:#f39a66;--red:#eb6263;--green:#2fbf47;--gold:#f0b93a}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1f1e1d;--card:#262624;--ink:#efefef;--muted:#a3a3a3;--border:rgba(255,255,255,.12);--neutral:#30302e;--grid:#353533;--axis:#5a5a58;--blue:#4b9cf0;--orange:#ef7a3c;--bink:#7ab6f5;--oink:#f39a66;--red:#eb6263;--green:#2fbf47;--gold:#f0b93a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+main{max-width:1360px;margin:0 auto;padding:24px max(2.5vw,16px) 56px}
+h1{font-size:36px;line-height:1.05;letter-spacing:-.02em;font-weight:650;margin:0 0 8px}
+h2{font-size:22px;line-height:1.2;font-weight:600;margin:44px 0 6px}
+h3{font-size:16px;font-weight:600;margin:0 0 8px}
+p{margin:0 0 10px}
+.sub{color:var(--muted);max-width:76ch;margin:0 0 16px}
+.fwd,output,.stat .v,.eqn{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+button{font:inherit;font-size:15px;color:var(--ink);background:transparent;border:1px solid var(--axis);border-radius:8px;padding:8px 12px;min-height:44px;cursor:pointer}
+button:hover{background:var(--neutral)}
+button:active{transform:scale(.98)}
+button:disabled{cursor:default;opacity:.55;transform:none}
+button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:88px}
+.primary:hover{background:var(--ink);opacity:.88}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 0}
+
+.levels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) auto;gap:8px;margin:0 0 16px}
+.levels button{text-align:left;line-height:1.25;padding:8px 12px}
+.levels button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.levels b{display:block;font-weight:600}
+.st{color:var(--gold);letter-spacing:.08em;white-space:nowrap}
+[aria-current=true] .st{color:inherit}
+
+.lab{display:grid;gap:16px;grid-template-columns:336px minmax(0,1fr) 320px;grid-template-rows:auto 1fr;grid-template-areas:"mis stage side" "ctl stage side";align-items:start}
+.mis{grid-area:mis}.stage{grid-area:stage}.ctl{grid-area:ctl}.side{grid-area:side;display:grid;gap:16px}
+.mtop{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;color:var(--muted);margin:0 0 2px}
+.mis h2{margin:0 0 8px}
+.choir{display:flex;justify-content:center;gap:36px;background:var(--neutral);border-radius:8px;padding:10px 8px 8px;margin:0 0 12px}
+.choir figure{margin:0;text-align:center;font-size:14px;font-weight:600}
+.choir svg{width:58px;height:69px;margin:0 auto;transition:transform .25s}
+.mouth{transform-box:fill-box;transform-origin:center;transform:scaleY(.3);transition:transform .12s}
+.sing .mouth{transform:scaleY(1)}
+.sing svg{transform:translateY(-3px)}
+.sing.up svg{transform:translateY(-9px)}
+.sing.down svg{transform:translateY(7px)}
+.task{font-weight:600}
+.pick{display:grid;gap:8px;margin:0 0 10px}
+.pick button{text-align:left;line-height:1.3}
+.pick .good{border-color:var(--green);opacity:1}
+.pick .wrong{border-color:var(--red)}
+.goals{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px;font-size:15px;line-height:1.35}
+.goals li{display:grid;grid-template-columns:22px minmax(0,1fr)}
+.goals li::before{content:'○';color:var(--muted)}
+.goals .done::before{content:'✓';color:var(--green);font-weight:700}
+.fb{border-radius:8px;padding:10px 12px;margin:0 0 10px;background:var(--neutral);font-size:15px}
+.fb b.t{display:block}
+.fb.ok b.t{color:var(--green)}
+.fb.bad b.t{color:var(--red)}
+.fb table{border-collapse:collapse;width:100%;margin:6px 0;font-size:15px}
+.fb th,.fb td{text-align:left;font-weight:400;padding:3px 8px 3px 0;border-bottom:1px solid var(--border)}
+.fb thead th{color:var(--muted);font-size:14px}
+.big{font-size:34px;line-height:1.1;margin:0 0 6px}
+
+.strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 10px}
+.stat{background:var(--neutral);border-radius:8px;padding:6px 12px}
+.stat .k{display:block;font-size:13px;color:var(--muted)}
+.stat .v{display:block;font-size:24px;font-weight:600;line-height:1.2;white-space:nowrap}
+.stat .s{display:block;font-size:13px;color:var(--muted)}
+.msg{grid-column:1/-1;font-size:14px;margin:0;min-height:1.5em}
+.pcard{padding:10px 12px 12px}
+.hint{font-size:14px;color:var(--muted);margin:0 0 8px}
+.hint b{color:var(--ink);font-weight:600}
+.plane{position:relative;aspect-ratio:1/1;width:min(100%,max(320px,calc(100vh - 210px)));margin:0 auto}
+.plane canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);margin:8px 2px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--blue)}
+.sq{width:9px;height:9px;background:var(--orange)}
+.ring{width:13px;height:13px;border-radius:50%;border:2px solid var(--red)}
+.sw{width:18px;border-top:2.5px solid var(--ink)}
+.sw.dash{border-top:1.5px dashed var(--muted)}
+.bar{width:72px;height:11px;border:1px solid var(--axis);border-radius:3px;background:linear-gradient(90deg,var(--blue),var(--card),var(--orange))}
+.sw.gh{border-top:2.5px dotted var(--green)}
+.eqn{font-size:14px;margin:8px 2px 0;overflow-wrap:anywhere}
+
+.grp{padding:4px 0 12px;border-bottom:1px solid var(--border)}
+.grp:last-child,.grp.end{border-bottom:0;padding-bottom:0}
+.row{margin:0 0 8px}
+.row.lock{opacity:.5}
+.rl{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px;color:var(--muted)}
+.rl output{font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap}
+input[type=range]{width:100%;height:28px;margin:0;accent-color:var(--ink);cursor:pointer}
+input:disabled{cursor:not-allowed}
+.mix p{font-size:14px;margin:0}
+.mix p~p{margin-top:10px}
+.mix .rl{font-size:14px;font-weight:600;color:var(--ink)}
+#trust{margin:12px 0 0}
+.mbar{display:flex;height:12px;border-radius:4px;overflow:hidden;background:var(--neutral);margin:3px 0 0}
+.mbar i{flex:none}
+.seg{display:flex;border:1px solid var(--axis);border-radius:8px;overflow:hidden;margin:0 0 8px}
+.seg button{flex:1;border:0;border-radius:0;min-height:42px;padding:6px 8px;font-size:14px;line-height:1.2}
+.seg button+button{border-left:1px solid var(--axis)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.lbl{font-size:15px;color:var(--muted);margin:10px 0 4px}
+.note{font-size:14px;color:var(--muted);margin:6px 0 0}
+svg{display:block;width:100%;height:auto}
+#nsvg text{font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
+#nsvg text.in{stroke:none}
+.fwd{font-size:14px;line-height:1.7;background:var(--neutral);border-radius:8px;padding:8px 12px;margin:8px 0 0;overflow-wrap:anywhere}
+.cb{color:var(--bink);font-weight:600}
+.co{color:var(--oink);font-weight:600}
+.ok{color:var(--green);font-weight:600}
+.bad{color:var(--red);font-weight:600}
+.fb.ok,.fb.bad{color:var(--ink);font-weight:400}
+.cap{font-size:14px;color:var(--muted);margin:4px 0 2px}
+.fig{position:relative;height:128px}
+#zc .fig{height:176px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.learnt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.learnt p{margin:0;font-size:15px}
+.learnt .no{color:var(--muted)}
+summary{cursor:pointer;color:var(--bink);font-size:15px;padding:8px 0}
+pre{overflow-x:auto;background:var(--neutral);border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.55;margin:10px 0 0}
+@media (max-width:1199px){
+.lab{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"mis mis" "stage ctl" "side side"}
+.lab.noctl{grid-template-areas:"mis mis" "stage side"}
+.lab.noctl .side{grid-template-columns:minmax(0,1fr)}
+.side{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.learnt{grid-template-columns:repeat(2,minmax(0,1fr))}
+.levels{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:719px){
+main{padding-top:16px}
+h1{font-size:32px}
+.levels button{padding:6px 8px;font-size:14px}
+.lab,.lab.noctl{grid-template-columns:minmax(0,1fr);grid-template-areas:"mis" "strip" "stage" "ctl" "side"}
+.stage{display:contents}
+.strip{grid-area:strip;position:sticky;top:0;z-index:2;background:var(--bg);margin:-8px 0;padding:6px 0}
+.pcard{grid-area:stage}
+.stat{padding:5px 10px}
+.stat .v{font-size:20px}
+.learnt{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Qui canta?</h1>
+<p class="sub" style="max-width:none">Una neurona artificial rep dos números de cada nota, <b>x₁ = pitch</b> i <b>x₂ = loudness</b>, i ha de dir quina veu l’ha cantada. La configures tu, en quatre nivells. Les notes són inventades.</p>
+
+<nav class="levels" id="levels" aria-label="Nivells"></nav>
+
+<section class="lab" id="lab" aria-label="Joc">
+  <div class="card mis" id="mis"></div>
+
+  <div class="stage">
+    <div class="strip">
+      <div class="stat"><span class="k">Accuracy</span><span class="v" id="acc">–</span><span class="s" id="accn"></span></div>
+      <div class="stat"><span class="k">Loss</span><span class="v" id="loss">–</span><span class="s" id="lossn"></span></div>
+      <div class="stat"><span class="k" id="k3">Jugades</span><span class="v" id="v3">0</span><span class="s" id="s3"></span></div>
+      <p class="msg" id="msg" aria-live="polite"></p>
+    </div>
+    <div class="card pcard">
+      <p class="hint"><b id="xkey"></b> <span id="tip"></span></p>
+      <div class="plane" id="pbox"><canvas id="pc" tabindex="0" role="img" aria-label="Pla amb un punt per nota: x₁, el pitch, va cap a la dreta i x₂, el loudness, cap amunt. Mostra la recta divisòria de la neurona, la fletxa dels weights i el color de la seva resposta. Les tecles de fletxa esquerra i dreta passen d’una nota a l’altra, i Retorn fa sonar la nota triada."></canvas></div>
+      <div class="legend">
+        <span><i class="dot"></i><span id="lg0"></span></span>
+        <span><i class="sq"></i><span id="lg1"></span></span>
+        <span><i class="ring"></i>Resposta incorrecta</span>
+        <span><i class="sw"></i>Recta divisòria, z = 0</span>
+        <span id="lgd"><i class="sw dash"></i>ŷ = 0.1 i ŷ = 0.9</span>
+        <span id="lgy"><span id="ly0"></span><i class="bar"></i><span id="ly1"></span></span>
+        <span id="lgg"><i class="sw gh"></i>La teva recta</span>
+      </div>
+      <p class="eqn" id="eqn"></p>
+    </div>
+  </div>
+
+  <div class="card ctl" id="ctl">
+    <div class="grp" id="gw">
+      <h3>Weights i bias</h3>
+      <div class="seg" id="which" role="group" aria-label="Neurona que vols canviar"><button data-k="0">Neurona A</button><button data-k="1">Neurona B</button></div>
+      <div class="row" id="rw1"><div class="rl"><label for="w1" id="lw1"></label><output id="w1v" for="w1"></output></div><input type="range" id="w1" min="-5" max="5" step="0.01"></div>
+      <div class="row" id="rw2"><div class="rl"><label for="w2" id="lw2"></label><output id="w2v" for="w2"></output></div><input type="range" id="w2" min="-5" max="5" step="0.01"></div>
+      <div class="row" id="rb"><div class="rl"><label for="b" id="lb"></label><output id="bv" for="b"></output></div><input type="range" id="b" min="-10" max="10" step="0.05"></div>
+    </div>
+    <div class="grp" id="gs">
+      <h3>Seguretat</h3>
+      <div class="btns"><button id="x2">Tot ×2</button><button id="half">Tot ÷2</button><button id="rand">Recta a l’atzar</button></div>
+      <p class="note">Multiplica o divideix w₁, w₂ i b alhora.</p>
+      <div class="mix" id="trust"><div class="rl"><span>Confiança en el pitch</span><span id="tv"></span></div><div class="mbar"><i id="tb" style="background:var(--ink)"></i></div></div>
+    </div>
+    <div class="grp" id="ga">
+      <h3>Activation</h3>
+      <div class="seg" id="act" role="group" aria-label="Funció d’activation"><button data-k="step">Step</button><button data-k="sigmoid">Sigmoid</button></div>
+      <p class="note" id="rule"></p>
+    </div>
+    <div class="grp" id="gt">
+      <h3>Entrenament</h3>
+      <div class="row"><div class="rl"><label for="lr">Learning rate η</label><output id="lrv" for="lr"></output></div><input type="range" id="lr" min="-3" max="0" step="0.05"></div>
+      <div class="seg" id="speed" role="group" aria-label="Velocitat de l’entrenament"><button data-k="slow">Lenta</button><button data-k="normal">Normal</button><button data-k="fast">Ràpida</button></div>
+      <div class="btns"><button class="primary" id="train" aria-pressed="false">Entrena</button><button id="one">1 epoch</button><button id="clear">Esborra les corbes</button></div>
+    </div>
+    <div class="grp" id="gd">
+      <h3>Notes</h3>
+      <div class="seg" id="data" role="group" aria-label="Notes per classificar"><button data-k="bs">Baix, soprano</button><button data-k="ta">Tenor, contralt</button><button data-k="xor">Dues veus</button></div>
+      <div class="row"><div class="rl"><label for="dist">Distància entre grups</label><output id="distv" for="dist"></output></div><input type="range" id="dist" min="0" max="6" step="0.1"></div>
+      <div class="row"><div class="rl"><label for="spread">Dispersió</label><output id="spreadv" for="spread"></output></div><input type="range" id="spread" min="0.2" max="2.5" step="0.05"></div>
+      <div class="btns"><button id="resample">Notes noves</button></div>
+      <p class="lbl">Cada clic al pla afegeix</p>
+      <div class="seg" id="add" role="group" aria-label="Cada clic al pla afegeix"><button data-k="0">Res</button><button data-k="1">Blau</button><button data-k="2">Taronja</button></div>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card mix" id="mix">
+      <h3>Què fan w₁, w₂ i b?</h3>
+      <p>Quant compta cada entrada: w₁ i w₂</p>
+      <div class="rl"><span id="mp"></span><span id="ml"></span></div>
+      <div class="mbar"><i id="mpb" style="background:var(--ink)"></i><i id="mlb" style="background:var(--axis)"></i></div>
+      <p>Respostes: b les empeny cap a un costat</p>
+      <div class="rl"><span id="m0"></span><span id="m1"></span></div>
+      <div class="mbar"><i id="m0b" style="background:var(--blue)"></i><i id="m1b" style="background:var(--orange)"></i></div>
+    </div>
+    <div class="card" id="zc">
+      <h3 id="zh"></h3>
+      <p class="cap">Cada nota: z (horitzontal) i ŷ (vertical)</p>
+      <div class="fig"><canvas id="cz" role="img" aria-label="Gràfic de l’activation: la resposta ŷ de cada nota segons el seu valor z"></canvas></div>
+      <p class="cap" id="zcap"></p>
+    </div>
+    <div class="card">
+      <h3 id="nh"></h3>
+      <svg id="nsvg" role="img" aria-label="Esquema de la neurona: cada entrada es multiplica pel seu weight, els resultats se sumen amb el bias i l’activation converteix la suma en una resposta"></svg>
+      <div class="fwd" id="fwd"></div>
+      <p class="note" id="edge"></p>
+    </div>
+    <div class="card" id="curves">
+      <h3>Corbes d’aprenentatge</h3>
+      <p class="cap">Accuracy: proporció de respostes correctes</p>
+      <div class="fig"><canvas id="ca" role="img" aria-label="Accuracy al llarg del temps"></canvas></div>
+      <p class="cap">Loss (cross-entropy): baixa quan les respostes són correctes i segures</p>
+      <div class="fig"><canvas id="cl" role="img" aria-label="Loss al llarg del temps"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<h2>Què has après</h2>
+<p class="sub">Cada explicació s’obre quan resols el seu nivell.</p>
+<div class="learnt" id="learnt"></div>
+
+<h2>La mateixa neurona en PyTorch</h2>
+<p class="sub">El que fa el joc, escrit com als notebooks. Els números són els del pla de dalt.</p>
+<details id="pt"><summary>Mostra el codi</summary>
+  <div class="btns"><button id="copy">Copia</button></div>
+  <pre><code id="code"></code></pre>
+</details>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const Z90=Math.log(9),GN=96,FONT='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+// S: what the plane shows. N holds one neuron, or two in level 4.
+const S={N:[],k:0,act:'step',lr:.1,speed:'normal',data:'bs',dist:4,spread:.5,tall:1,seed:56,add:0,pts:[],hist:[],epoch:0,run:false,job:null,sel:0,hover:-1,msg:'',drag:null,ghost:null,mark:[]};
+// Q: where the player is. lv 0-3 are levels, LAB is the free lab.
+const LAB=4;
+const Q={lv:0,rd:0,moves:0,slips:0,solved:false,tries:0,best:0,late:false,fb:null,showHint:false,data:{}};
+let V,T={},G={lines:[]},raf=0,last=0,shuf,save={stars:[0,0,0,0],sound:true,lv:0};
+try{save=Object.assign(save,JSON.parse(localStorage.getItem('who-is-singing')||'{}'))}catch(e){}
+if(save.stars.length>4){save.stars.splice(3,1);save.lv=0} // stars saved when the game had five levels
+const store=()=>{try{localStorage.setItem('who-is-singing',JSON.stringify(save))}catch(e){}};
+
+// ---------- notes ----------
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){let u=0;while(!u)u=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*r())}
+function gen(){
+  const r=rng(S.seed*7919+13),h=S.dist/2,s=S.spread,P=[],two=S.data==='xor';
+  const cs=two?[[-h,-h,0],[h,h,0],[-h,h,1],[h,-h,1]]:[[3-h,1,0],[3+h,1,1]];
+  for(const[cx,cy,c] of cs)for(let i=0;i<(two?50:100);i++)P.push({x:cx+gauss(r)*s,y:cy+gauss(r)*s*S.tall,c});
+  V=two?{x0:-6,x1:6,y0:-6,y1:6}:{x0:-3,x1:9,y0:-5,y1:7};
+  S.pts=P;S.sel=0;S.hover=-1;
+}
+const mid=()=>S.data==='xor'?[0,0]:[3,1];
+const NAMES=['Do','Do♯','Re','Mi♭','Mi','Fa','Fa♯','Sol','La♭','La','Si♭','Si'];
+const midi=x=>Math.round(60+(x-3)*6); // x1 = 3 is middle C, one unit is 6 semitones
+const note=x=>{const m=midi(x);return NAMES[(m%12+12)%12]+(Math.floor(m/12)-1)};
+const dyn=y=>['ppp','pp','p','mf','f','ff','fff'][Math.max(0,Math.min(6,Math.round((y-1)/2)+3))];
+const semis=v=>Math.sign(v)*Math.max(1,Math.round(Math.abs(v)));
+const VOICE={bs:['Baix','Soprano'],ta:['Tenor','Contralt'],xor:['Moviment directe','Moviment contrari']};
+const voice=c=>VOICE[S.data][c].toLowerCase();
+
+// ---------- neuron ----------
+const zn=(n,p)=>n.w1*p.x+n.w2*p.y+n.b;
+const pred=p=>S.N.some(n=>zn(n,p)>0)?1:0;
+const sig=z=>1/(1+Math.exp(-z));
+const sp=t=>t>30?t:Math.log1p(Math.exp(t));
+const f=v=>(Math.abs(v)<.005?0:v).toFixed(2).replace('-','−');
+const sg=v=>(v<0?'− ':'+ ')+f(Math.abs(v));
+const par=v=>v<0?'('+f(v)+')':f(v);
+const pct=a=>(Math.round(a*10)/10)+'%';
+const lf=v=>v<.01?v.toFixed(4):v.toFixed(3);
+const setN=(...ws)=>{S.N=ws.map(w=>({w1:w[0],w2:w[1],b:w[2],anc:w[3]||mid()}));S.k=0};
+function lossOf(n,P){let L=0;for(const p of P){const z=zn(n,p);L+=p.c?sp(-z):sp(z)}return L/P.length}
+function stats(){const n=S.pts.length;let ok=0;for(const p of S.pts)if(pred(p)===p.c)ok++;return{ok,n,acc:n?100*ok/n:0,loss:n&&S.N.length===1?lossOf(S.N[0],S.pts):0}}
+const unsure=()=>S.pts.filter(p=>Math.abs(zn(S.N[0],p))<Z90).length;
+function gdStep(n,P,lr){let a=0,c=0,d=0;for(const p of P){const e=sig(zn(n,p))-p.c;a+=e*p.x;c+=e*p.y;d+=e}const k=lr/P.length;n.w1-=k*a;n.w2-=k*c;n.b-=k*d}
+function fit(w,N){const n={w1:w[0],w2:w[1],b:w[2]};for(let i=0;i<N;i++)gdStep(n,S.pts,.1);return[n.w1,n.w2,n.b]}
+
+// ---------- training ----------
+function record(){const s=stats();S.hist.push({a:s.acc,l:S.act==='sigmoid'?s.loss:null})}
+function epoch(){
+  const P=S.pts,n=P.length,N=S.N[0];if(!n)return 0;
+  if(!S.hist.length)record();
+  let ch=0;
+  if(S.act==='sigmoid'){gdStep(N,P,S.lr);ch=1}
+  else{
+    const ix=P.map((_,i)=>i);
+    for(let i=n-1;i>0;i--){const j=Math.floor(shuf()*(i+1));[ix[i],ix[j]]=[ix[j],ix[i]]}
+    for(const i of ix){const p=P[i],d=p.c-pred(p);if(d){N.w1+=S.lr*d*p.x;N.w2+=S.lr*d*p.y;N.b+=S.lr*d;ch++}}
+  }
+  S.epoch++;record();return ch;
+}
+function tick(){
+  const ch=epoch();
+  if(S.job)return true;
+  if(S.act==='step'&&ch===0){stop('No queden errors: la regla del perceptron ha deixat de canviar els weights.');return false}
+  if(S.epoch>=5000){stop('Aturat a les 5000 epochs. Prem «Esborra les corbes» per tornar a comptar.');return false}
+  return true;
+}
+const frame=()=>{if(document.hidden)setTimeout(()=>loop(performance.now()),16);else raf=requestAnimationFrame(loop)};
+function loop(t){
+  if(!S.run)return;
+  let k=S.speed==='fast'?25:1;
+  if(S.job){k=last?Math.max(1,Math.round(S.job.n/S.job.sec*Math.min(1.2,(t-last)/1000))):1;last=t}
+  else if(S.speed==='slow'){if(t-last<250)k=0;else last=t}
+  for(;k>0;k--){
+    if(!tick())return;
+    if(S.job&&--S.job.left<=0){const d=S.job.done;S.job=null;stop();d();return}
+  }
+  render();frame();
+}
+function start(){if(S.run||!S.pts.length)return;S.run=true;S.msg='';last=0;$('train').textContent='Pausa';$('train').setAttribute('aria-pressed','true');frame()}
+function stop(m){S.run=false;S.job=null;cancelAnimationFrame(raf);$('train').textContent='Entrena';$('train').setAttribute('aria-pressed','false');if(m)S.msg=m;render()}
+// A level trains n epochs in about sec seconds, then calls done.
+function job(n,sec,done){S.act='sigmoid';Q.fb=null;clearHist();S.job={left:n,n,sec,done};start();mission()}
+function clearHist(){S.hist=[];S.epoch=0;S.msg=''}
+
+// ---------- sound ----------
+// One "ah" for single notes, so only pitch and loudness differ. When two voices sing together (level 4),
+// each has its own vowel, vibrato speed and side, so the ear can follow them apart.
+// vowel: [centre frequency, sharpness, level] of each resonance; low: how much plain low sound is mixed in.
+const AH={vib:5.4,pan:0,low:.5,vowel:[[700,5,1],[1150,7,.7],[2700,9,.35]]};
+const LEFT={vib:4.5,pan:-.85,low:.8,vowel:[[380,4,1],[700,6,.4]]};                  // bass: a dark "oh"
+const RIGHT={vib:6.2,pan:.85,low:.25,vowel:[[850,4,.9],[1500,6,.8],[3000,5,1]]};    // soprano: a bright "ah"
+let ac=null;
+function tone(m,t,d,g,timbre=AH){
+  const o=ac.createOscillator(),a=ac.createGain(),v=ac.createOscillator(),vg=ac.createGain(),hz=440*2**((m-69)/12);
+  o.type='sawtooth';o.frequency.value=hz;v.frequency.value=timbre.vib;vg.gain.value=hz*.006;v.connect(vg).connect(o.frequency);
+  a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(g,t+.06);a.gain.setValueAtTime(g,t+d-.15);a.gain.linearRampToValueAtTime(0,t+d);
+  const low=ac.createBiquadFilter(),lg=ac.createGain();low.type='lowpass';low.frequency.value=Math.max(500,hz*1.5);lg.gain.value=timbre.low;o.connect(low).connect(lg).connect(a);
+  for(const[fr,q,k]of timbre.vowel){const b=ac.createBiquadFilter(),bg=ac.createGain();b.type='bandpass';b.frequency.value=fr;b.Q.value=q;bg.gain.value=k;o.connect(b).connect(bg).connect(a)}
+  if(timbre.pan&&ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=timbre.pan;a.connect(p).connect(ac.destination)}else a.connect(ac.destination);
+  for(const x of[o,v]){x.start(t);x.stop(t+d+.05)}
+}
+function play(list){ // [midi, start, length, volume, timbre]
+  if(!save.sound)return;
+  try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();const t=ac.currentTime+.03;for(const[m,s,d,g,k]of list)tone(m,t+s,d,g,k)}catch(e){}
+}
+const vol=y=>Math.max(.06,Math.min(.9,.35*2**((y-1)/2)));
+let hush=[];
+function sing(cls,from,to){
+  const F=document.querySelectorAll('#mis .choir figure');if(!F.length)return;
+  hush.push(setTimeout(()=>cls.forEach((c,i)=>{if(c&&F[i])F[i].className='sing '+c}),from),setTimeout(()=>F.forEach(x=>x.className=''),to));
+}
+function playPoint(p){
+  hush.forEach(clearTimeout);hush=[];document.querySelectorAll('#mis .choir figure').forEach(x=>x.className='');
+  if(S.data==='xor'){
+    const s=semis(p.x),b=semis(p.y);
+    // They start on Do3 and La4: two octaves apart (Do3, Do5) the ear would hear one single sound.
+    // The soprano comes in a moment later for the same reason.
+    play([[48,0,.6,.38,LEFT],[69,.07,.53,.4,RIGHT],[48+b,.6,.95,.38,LEFT],[69+s,.67,.88,.4,RIGHT]]);
+    sing(['still','still'],0,600);sing([b>0?'up':'down',s>0?'up':'down'],610,1500);
+  }else{play([[midi(p.x),0,.95,vol(p.y)]]);sing(p.c?['','on']:['on',''],0,950)}
+}
+const chord=(a,t,d)=>a.map(m=>[m,t,d,.13]);
+const jingle=end=>play(end?[...chord([55,62,67,71],.1,.4),...chord([48,64,67,72],.5,.9)]:chord([60,64,67],.1,.5));
+
+// ---------- singers ----------
+const singer=(robe,skin,hair,badge)=>`<svg viewBox="0 0 64 76" aria-hidden="true"><path d="M8 76C8 53 17 45 32 45s24 8 24 31z" fill="${robe}"/><path d="M32 45c15 0 24 8 24 31H40c3-12 1-22-8-31z" fill="rgba(0,0,0,.16)"/><path d="M26 36h12v10c-3 5-9 5-12 0z" fill="${skin}"/><ellipse cx="32" cy="25" rx="14" ry="16" fill="${skin}"/><path d="M17 25C15 8 24 4 33 5c11 0 16 8 14 20-2-6-5-9-9-10-7 3-14 2-18 1-2 3-2 6-3 9z" fill="${hair}"/><path d="M23 25q3-3 6 0M35 25q3-3 6 0" fill="none" stroke="#2b211b" stroke-width="1.8" stroke-linecap="round"/><ellipse class="mouth" cx="32" cy="33.5" rx="4" ry="5" fill="#6b1f24"/>${badge}</svg>`;
+const ROBE={bs:['var(--blue)','var(--orange)'],ta:['var(--blue)','var(--orange)'],xor:['var(--muted)','var(--muted)']};
+function singers(){
+  const r=ROBE[S.data],x=S.data==='xor',b=[x?'':'<circle cx="32" cy="62" r="5" fill="#fff"/>',x?'':'<rect x="27.5" y="57.5" width="9" height="9" fill="#fff"/>'];
+  return[singer(r[0],'#a86f4a','#2e211b',b[0]),singer(r[1],'#eec3a0','#8a4b25',b[1])];
+}
+
+// ---------- levels ----------
+// A round has: story, task, show (control groups), free (what may move), init, and one of
+// auto (solved as soon as it is true), goals (a list, solved when all are done), choices + pick, or act (a button).
+const wonAll=()=>stats().ok===S.pts.length;
+const trust=w=>w>=8?'es refia cegament':w>=4?'es refia molt':w>=2?'es refia bastant':w>=1?'es refia una mica':'gairebé no es refia'; // how much the neuron relies on pitch
+const share=()=>{const a=Math.abs(S.N[0].w1),b=Math.abs(S.N[0].w2);return a+b<.01?NaN:a/(a+b)}; // how much of the weights belongs to pitch
+const oneAnswer=()=>S.pts.every(p=>pred(p)===pred(S.pts[0]));
+const base=(o,...w)=>{Object.assign(S,{act:'step',lr:.1,add:0,tall:1,ghost:null,mark:[]},o);gen();setN(...w)};
+const L1={data:'bs',dist:4,spread:.5,seed:56},L2={data:'bs',dist:4,spread:.7,seed:6,act:'sigmoid'},L3={data:'ta',dist:2,spread:1.2,seed:8,act:'sigmoid'},L4={data:'xor',dist:4,spread:.5,seed:4};
+const W3=[.3,.9,-1.2];
+const good=t=>{Q.fb=['ok',t]},bad=t=>{Q.slips++;Q.tries++;Q.fb=['bad',t]};
+const LV=[
+{name:'Controls bloquejats',
+ teach:'w₁ diu quant compta el pitch (x₁) i w₂ quant compta el loudness (x₂). Junts fixen la direcció de la recta que classifica sopranos o baixos. La fletxa (w₁, w₂) sempre és perpendicular a la recta i apunta cap al costat que la neurona anomena soprano. b és el bias: no depèn de cap entrada i només empeny la neurona cap a una resposta. Al pla, b desplaça la recta sense girar-la. Moltes rectes diferents arriben al 100%, així que les notes soles no determinen una única resposta.',
+ rounds:[
+ {story:'La neurona llegeix dos números de cada nota: x₁ és el pitch i x₂ és el loudness. Ja fa cas del pitch, però la seva nota divisòria és massa aguda i confon moltes sopranos amb baixos.',task:'Només b està desbloquejat. Mou la nota divisòria fins que totes les respostes siguin correctes.',
+  show:'w',free:'b line',target:3,init:()=>base(L1,[1,0,-5.5]),auto:wonAll,
+  hint:'La recta és on w₁·x₁ + b = 0. Amb w₁ = 1 i b = −5.5, això és al pitch x₁ = 5.5. Acosta b a 0.',win:'b ha mogut la recta sense girar-la.'},
+ {story:'Ara la neurona només fa cas del loudness, x₂: a les notes fortes els diu soprano i a les fluixes, baix. S’equivoca més o menys la meitat de les vegades.',task:'b està bloquejat. Fes servir w₁ i w₂ perquè la neurona faci cas del pitch, x₁, i encerti totes les respostes.',
+  show:'w',free:'w1 w2',target:6,init:()=>base(L1,[0,1.5,-3]),auto:wonAll,
+  hint:'Aquí el loudness no diu res de la veu: acosta w₂ a 0. Després apuja w₁ fins a 1, més o menys.',win:'Un weight diu quant compta una entrada. Has donat més importància al pitch i menys al loudness.'},
+ {story:'Ara els tres controls estan desbloquejats. La neurona comença escoltant el pitch i el loudness per igual.',task:'Experimenta i aconsegueix, en l’ordre que vulguis:',
+  show:'w',free:'w1 w2 b line tip',mix:true,init(){base({...L1,tall:3},[1,1,-4]);Q.data={done:[0,0,0,0],w:[1,1]}},
+  goals:[
+   {t:'Classifica sobretot pel loudness (80%).',ok:()=>1-share()>=.8&&!oneAnswer(),
+    win:()=>`<b>Mana w₂: classifica pel loudness.</b> ${S.N[0].w2>0?'Fort = soprano, fluix = baix.':'Fluix = soprano, fort = baix.'}`},
+   {t:'Classifica sobretot pel pitch (80%).',ok:()=>share()>=.8&&!oneAnswer(),
+    win:()=>`<b>Mana w₁: classifica pel pitch.</b> ${S.N[0].w1>0?'Agut = soprano, greu = baix.':'Greu = soprano, agut = baix.'}`},
+   {t:'Movent només b, dona la mateixa resposta a totes les notes.',ok:()=>oneAnswer()&&S.N[0].w1===Q.data.w[0]&&S.N[0].w2===Q.data.w[1],
+    win:()=>`<b>b no escolta cap nota.</b> Només empeny cap a una resposta: ara, sempre ${voice(pred(S.pts[0]))}.`},
+   {t:'Arriba al 100% d’accuracy.',ok:wonAll,
+    win:()=>'<b>100%: w₁ i b junts.</b> w₁ fa escoltar el pitch, i b posa la recta al lloc just.'}],
+  say:()=>oneAnswer()?'Totes les notes són al mateix costat de la recta. Mou b per tornar-la a posar entre les notes.':'',
+  hint:'Per al loudness, apuja w₂ fins a 4 o més. Per al pitch, fes el contrari: w₁ alt i w₂ a prop de 0. Després mou només b cap a un extrem. Per arribar al 100%, deixa el pitch i mou b fins que la recta quedi entre els dos grups.'}]},
+{name:'Quina seguretat tens?',
+ teach:'Quan w₁, w₂ i b es dupliquen, z es duplica per a cada nota i, per tant, ŷ = σ(z) s’acosta més a 0 o a 1. La recta no es mou, però la franja entre les línies discontínues es fa la meitat d’ampla: la neurona està més segura. L’accuracy només mira a quin costat és cada nota, i per això no canvia. La loss també mira la seguretat: encertar amb seguretat no costa gairebé res, i equivocar-se amb seguretat costa molt. En aquest nivell w₂ = 0, i fer créixer w₁ és refiar-se cada vegada més del pitch. Per això, amb una sola nota en falset, el w₁ més gran era una mala opció.',
+ rounds:[
+ {story:'Totes les respostes són correctes, però n’està segura, la neurona? La seva sortida ŷ és un número entre 0 i 1. <b>Volem que ŷ sigui a prop d’1 per a cada soprano i a prop de 0 per a cada baix.</b> Entre les línies discontínues, ŷ és entre 0.1 i 0.9: la neurona encara dubta.',task:'Primer fes una predicció: què passa si w₁, w₂ i b es dupliquen?',
+  init(){base(L2,[1,0,-3]);S.sel=S.pts.reduce((b,p,i)=>p.c&&Math.abs(p.x-4.4)<Math.abs(S.pts[b].x-4.4)?i:b,100)}, // a soprano with ŷ near 0.8
+  choices:['La recta es mou cap a les sopranos','La recta no es mou, i cada ŷ s’acosta més a 0 o a 1','La neurona encerta més respostes'],
+  pick(i){
+    const p=S.pts[S.sel],y=()=>sig(zn(S.N[0],p)).toFixed(2),y0=y(),a=stats().loss;setN([2,0,-6]);const s=stats();
+    const t=`La recta no s’ha mogut i l’accuracy continua al ${pct(s.acc)}. Cada ŷ s’ha acostat al seu objectiu: per a la nota encerclada (${voice(p.c)}) l’objectiu és ${p.c}, i ŷ ha passat de ${y0} a ${y()}. La loss ha baixat de ${lf(a)} a ${lf(s.loss)}.`;
+    if(i!==1)Q.slips++;solve(t,i===1?'Predicció encertada':'Aquesta vegada no');
+  }},
+ {story:()=>`Tornem als weights inicials. Encara hi ha ${unsure()} notes amb ŷ entre 0.1 i 0.9.`,task:'Fes que ŷ superi 0.9 per a cada soprano i quedi per sota de 0.1 per a cada baix, amb tan pocs clics com puguis.',
+  show:'s',k3:'Clics',target:3,init:()=>base(L2,[1,0,-3]),auto:()=>wonAll()&&!unsure(),
+  say:()=>{const n=unsure();return n?`Encara hi ha ${n} ${n>1?'notes':'nota'} entre les línies discontínues, amb ŷ entre 0.1 i 0.9.`:''},
+  hint:'Cada clic a «Tot ×2» fa la franja entre les línies discontínues la meitat d’ampla.',win:()=>`Ara cada ŷ és a prop del seu objectiu: 1 per a les sopranos i 0 per als baixos. La loss és només de ${lf(stats().loss)}.`},
+ {story:()=>`Aquí w₂ = 0: la neurona decideix només pel pitch, i <b>com més gran és w₁, més se’n refia</b>. Però ara un baix canta un Do5 en falset (encerclat) i el pitch l’enganya: l’objectiu és ŷ = 0 i la neurona diu ŷ = ${sig(zn(S.N[0],S.pts[S.sel])).toFixed(2)}. Aquesta sola nota fa pujar la loss de ${lf(Q.data.before)} a ${lf(stats().loss)}.`,task:'Fins a quin punt s’ha de refiar del pitch? Troba la loss més baixa i confirma-la.',
+  show:'s',k3:'Clics',target:4,init(){base(L2,[8,0,-24]);Q.data.before=stats().loss;S.pts.push({x:5,y:1,c:0});S.sel=S.pts.length-1},
+  say:()=>`w₁ = ${f(S.N[0].w1)}: la neurona ${trust(S.N[0].w1)} del pitch. Loss actual: ${lf(stats().loss)}`,
+  act:{t:'Aquesta és la loss més baixa',run(){
+    const n=S.N[0],at=k=>lossOf({w1:n.w1*k,w2:n.w2*k,b:n.b*k},S.pts);
+    if(at(1)<=at(2)&&at(1)<=at(.5))solve();else{bad(at(.5)<at(1)?'Encara es refia massa del pitch: a un clic d’aquí hi ha una loss més baixa.':'Ara es refia massa poc del pitch: a un clic d’aquí hi ha una loss més baixa.');mission()}
+  }},
+  hint:'Prem «Tot ÷2» i mira la loss. Quan torni a pujar, fes un pas enrere.',
+  win:()=>`<b>Un w₁ gran vol dir: «per saber qui canta, el que importa és el pitch».</b> És cert per a gairebé totes les notes, i per això w₁ es queda alt (${f(S.N[0].w1)}). Però el falset demostra que el pitch també pot enganyar, i refiar-se’n cegament surt car.`}]},
+{name:'Supera la màquina',
+ teach:'Quan hi ha notes d’una veu enmig de les notes de l’altra, qualsevol recta en falla algunes. Dues sopranos greus costen un 1%; els tenors i les contralts comparteixen tot un registre i costen més d’un 20%. El límit ve de les notes: cap learning rate ni cap nombre d’epochs no el pot eliminar. Has pogut superar la màquina en accuracy perquè ella no mira mai l’accuracy. Fa baixar la loss, que té en compte cada error i amb quina seguretat s’ha comès. També ha descobert que aquí el loudness no ajuda, i ha deixat w₂ a prop de zero.',
+ rounds:[
+ {story:()=>`Dues sopranos han cantat notes molt greus, i per això hi ha dos punts taronja (encerclats) dins del grup blau. La recta comença en un lloc on les encerta totes dues, però allà confon ${Q.data.lost} baixos amb sopranos.`,task:'Mou la recta per encertar tantes notes com puguis. Quan no la puguis millorar, confirma-la.',
+  show:'w',free:'w1 w2 b line tip',
+  init(){base(L2,[1,0,-.8,[.8,-2.5]]);Object.assign(S.pts[100],{x:1.35,y:2});Object.assign(S.pts[101],{x:.9,y:.4});S.mark=S.pts.slice(100,102);S.sel=100;Q.data={lost:200-stats().ok}},
+  say:()=>`Aquesta recta: ${stats().ok} de 200 correctes. El teu rècord: ${pct(Math.max(Q.best,stats().acc))}`,
+  act:{t:'Aquesta és la millor recta',run(){ // no straight line gets more than 198 of these notes right
+    const n=stats().ok;if(n>=198)solve(val(R().win),'La millor recta no és perfecta');else{bad(`${n} de 200 no és el límit. Una altra recta encerta més notes.`);mission()}
+  }},
+  hint:'No persegueixis les dues sopranos greus. Posa la recta a l’espai buit entre els dos grups grans, a prop del do central (Do4).',
+  win:()=>`198 de 200, o sigui el 99%, és el màxim que pot aconseguir una recta aquí. Per encertar també les dues sopranos greus, la primera recta fallava ${Q.data.lost} baixos. És millor acceptar dos errors.`},
+ {story:()=>`Ara, els tenors i les contralts. Els tenors canten al voltant del Fa♯3 i les contralts al voltant del Fa♯4, i per això moltes notes queden barrejades. Tu poses una recta i després la màquina s’entrena amb les mateixes 200 notes. La màquina arribarà al ${pct(Q.data.m.acc)}.`,task:()=>`Encerta més del ${pct(Q.data.m.acc)} de les notes i després deixa que la màquina s’entreni.`,
+  show:'w',free:'w1 w2 b line tip',target:12,curve:true,
+  init(){base(L3,W3);const w=fit(W3,5000);setN(w);Q.data={m:stats()};setN(W3)},
+  say:()=>{const s=stats();return s.acc>Q.data.m.acc?'Aquesta recta supera la màquina en accuracy. Deixa que s’entreni.':`La teva recta: ${s.ok} de 200 correctes. En necessites almenys ${Q.data.m.ok+1}.`},
+  act:{t:'Entrena la màquina',run(){
+    const y=stats();
+    if(y.ok<=Q.data.m.ok){bad(`${y.ok} respostes correctes no superen les ${Q.data.m.ok} de la màquina.`);mission();return}
+    S.ghost={...S.N[0]};setN(W3);
+    job(5000,3,()=>{const m=stats();solve(`<table><thead><tr><th></th><th>Respostes correctes</th><th>Loss</th></tr></thead><tbody><tr><th>Tu</th><td>${pct(y.acc)}</td><td>${lf(y.loss)}</td></tr><tr><th>Màquina</th><td>${pct(m.acc)}</td><td>${lf(m.loss)}</td></tr></tbody></table>Tu tens més respostes correctes, i la màquina té la loss més baixa. L’entrenament fa baixar la loss, i això no és el mateix que comptar errors.`,'Has superat la màquina')});
+  }},
+  hint:'El que funciona millor és una recta gairebé vertical, perquè el loudness no ajuda. Prova w₂ = 0 i posa la recta una mica per sobre del do central (Do4).'},
+ {story:()=>`Mira els weights que ha trobat la màquina: w₁ = ${f(S.N[0].w1)} per al pitch (x₁) i w₂ = ${f(S.N[0].w2)} per al loudness (x₂).`,task:'Per què w₂ és gairebé zero?',
+  show:'w',init(){base(L3,W3);setN(fit(W3,5000))},
+  choices:['La màquina ha parat massa aviat','Les notes fortes sempre són de contralt','El loudness no ajuda a distingir un tenor d’una contralt'],
+  pick(i,c){if(i===2)solve();else{c.state='wrong';bad(i?'Mira els punts: les notes fortes, a la part alta del pla, són blaves tan sovint com taronja.':'Entrenar més no ho canvia. Els weights ja s’han estabilitzat.')}},
+  win:'Ningú no ha dit a la màquina que ignorés el loudness. Ho ha descobert a partir de les notes.'},
+ {story:()=>`La màquina s’atura al ${pct(stats().acc)}. Voldria arribar al 100%.`,task:'Dos d’aquests canvis fan possible el 100%. Troba’ls tots dos.',
+  k3:'Epoch',init(){base(L3,W3);setN(fit(W3,5000));Q.data={n:0}},
+  choices:['Un learning rate deu vegades més alt','Veus separades tres octaves en lloc d’una','Deu vegades més epochs','Cada cantant es queda a prop de la seva nota central'],
+  pick(i,c){
+    Object.assign(S,L3,{lr:i===0?1:.1,dist:i===1?6:2},i===3?{spread:.4,seed:67}:{});gen();setN(W3);
+    job(i===2?50000:5000,i===2?4:2.5,()=>{
+      const a=stats().acc;
+      if(i===1||i===3){c.state='good';good(`El 100% és possible: ara l’entrenament arriba al ${pct(a)}.`);if(++Q.data.n===2)solve()}
+      else{c.state='wrong';bad(`Continua al ${pct(a)}. La màquina troba la mateixa recta que abans.`)}
+      mission();
+    });
+  },
+  win:'Tots dos canvis són a les notes, no a l’entrenament. Quan dos grups se superposen, un entrenament millor no els pot separar.'}]},
+{name:'El nivell impossible',
+ teach:'Una recta pot deixar com a màxim tres dels quatre grups al costat correcte, i per això el 75% és el sostre d’una sola neurona. Aquest problema es diu XOR. Amb dues neurones, cadascuna fa una feina senzilla: l’una sent quan les veus se separen i l’altra, quan s’acosten. Un últim pas les combina: és moviment contrari si s’activa l’una o l’altra. Això ja és una petita xarxa amb una hidden layer, el tema de la pròxima app.',
+ rounds:[
+ {story:'Entrades noves: aquí x₁ i x₂ no són pitch i loudness. Cada punt és un moviment de dues veus. <b>x₁ és quant es mou la soprano i x₂ quant es mou el baix</b>, amunt o avall. Blau: moviment directe, totes dues en la mateixa direcció. Taronja: moviment contrari.',task:'Arriba al 100% amb una recta. Si creus que és impossible, arriba tan lluny com puguis i digues-ho.',
+  show:'w',free:'w1 w2 b line tip',init:()=>base(L4,[1,0,0]),
+  say:()=>`El teu rècord: ${pct(Q.best)}`,
+  act:{t:'És impossible',run(){
+    if(Q.best<74){Q.tries++;Q.fb=['bad',`Una recta encara pot superar el ${pct(Q.best)}. Primer troba’n el límit.`]}
+    else{Q.late=true;Q.fb=['','El teu rècord és del '+pct(Q.best)+', i aquest és el límit. Per què una recta no pot fer més?']}
+    mission();
+  }},
+  choices:['Hi ha massa poques notes per aprendre','Una sola recta no pot deixar mai els quatre grups al costat correcte','Els weights encara són massa petits'],
+  pick(i,c){if(i===1)solve();else{c.state='wrong';bad(i?'Uns weights més grans només fan que la neurona estigui més segura. La recta no canvia.':'Les notes noves caurien als mateixos quatre grups.')}},
+  hint:'Renuncia a un grup. Separa un grup taronja dels altres tres, amb la fletxa apuntant cap a ell.',
+  win:'Tres dels quatre grups és el màxim per a una recta: el 75%. Cal més d’una neurona.'},
+ {story:'Ara tens una segona neurona. Cadascuna té la seva recta i la seva fletxa. La resposta és moviment contrari si almenys una de les dues s’activa.',task:'Col·loca les dues rectes per encertar almenys el 98% dels moviments.',
+  show:'w',free:'w1 w2 b line tip',target:8,init:()=>base(L4,[1,0,-3.5,[3.5,0]],[-1,0,-3.5,[-3.5,0]]),auto:()=>stats().acc>=98,
+  hint:'Dona un grup taronja a cada neurona. Gira la fletxa fins que apunti cap a aquell grup, i després desplaça la recta entre aquell grup i els blaus.',
+  win:()=>`${pct(stats().acc)}. Dues neurones senzilles resolen juntes el que una sola no podia.`},
+ {story:'Fes clic en uns quants punts taronja i escolta les dues veus: <b>el baix sona a l’esquerra i la soprano, a la dreta</b> (millor amb auriculars). El panell de les dues neurones mostra quina s’activa.',task:'Què sent la teva neurona A?',
+  init(){const w=Q.data.two;base(L4,...(w||[[1,-1,-2],[-1,1,-2]]))},
+  choices:['Les veus se separen','Totes dues veus pugen','Les veus s’acosten'],
+  pick(i,c){
+    const n=S.N[0],apart=n.w1-n.w2>0,k=apart?0:2; // apart: it fires when the soprano goes up and the bass down
+    if(i===k)solve(`La neurona A s’activa quan les veus ${apart?'se separen':'s’acosten'}, i la neurona B quan ${apart?'s’acosten':'se separen'}. El moviment contrari és l’una cosa o l’altra. Cap de les dues neurones no el podia trobar sola.`);
+    else{c.state='wrong';bad(i===1?'Fes clic en un punt blau on pugin totes dues veus: no s’activa cap neurona.':'Fes clic al grup taronja cap on apunta la fletxa d’A i torna-ho a escoltar.')}
+  },
+  hint:'La fletxa d’A apunta cap a un grup taronja. Fes clic en una nota d’aquell grup. La distància entre els cantants es fa més gran o més petita?'}]}
+];
+const R=()=>LV[Q.lv]?.rounds[Q.rd];
+const val=v=>typeof v==='function'?v():v||'';
+const starsNow=()=>Math.max(1,3-Q.slips-(!Q.solved&&R()?.target&&Q.moves>R().target?1:0));
+const star=n=>`<span class="st" role="img" aria-label="${n} de 3 estrelles">${'★'.repeat(n)}${'☆'.repeat(3-n)}</span>`;
+
+function load(lv,rd){
+  S.run=false;S.job=null;cancelAnimationFrame(raf);$('train').textContent='Entrena';$('train').setAttribute('aria-pressed','false');
+  if(rd===0)Object.assign(Q,{slips:0,data:{}});
+  Object.assign(Q,{lv,rd,moves:0,solved:false,tries:0,best:0,late:false,fb:null,showHint:false});
+  S.drag=null;S.hover=-1;shuf=rng(99);clearHist();
+  if(lv<LAB){const r=R();r.st=[];r.init();Q.best=stats().acc;Q.story=val(r.story)}
+  else{S.ghost=null;S.mark=[];S.tall=1;if(S.N.length>1)setN([1,0,0])}
+  save.lv=lv;store();nav();mission();layout();render();
+}
+function solve(t,title){
+  if(Q.solved)return;
+  const r=R(),lastRd=Q.rd===LV[Q.lv].rounds.length-1;
+  if(r.target&&Q.moves>r.target)Q.slips++;
+  Q.solved=true;Q.fb=['ok',t||val(r.win),title||'Resolt'];
+  if(S.N.length>1)Q.data.two=S.N.map(n=>[n.w1,n.w2,n.b,n.anc.slice()]);
+  if(lastRd){save.stars[Q.lv]=Math.max(save.stars[Q.lv],starsNow());store();nav();learnt()}
+  jingle(lastRd);mission();render();
+  const b=$('next');if(b){b.focus({preventScroll:true});const q=b.getBoundingClientRect();if(q.bottom<0||q.bottom>innerHeight)$('mis').scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})}
+}
+const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+// One finished change of a slider, a drag or a scale press.
+function moved(){
+  const r=R();if(!r||Q.solved||S.job)return;
+  Q.moves++;Q.best=Math.max(Q.best,stats().acc);
+  r.goals?.forEach((g,i)=>{if(!Q.data.done[i]&&g.ok())Q.data.done[i]=g.win()});
+  if(r.goals)Q.data.w=[S.N[0].w1,S.N[0].w2];
+  if(r.auto&&r.auto())solve();
+  else if(r.goals&&Q.data.done.every(Boolean))solve(goals(r));
+  else{
+    if(r.target&&Q.moves===r.target||Q.moves===8)Q.tries++;
+    if(Q.fb&&!Q.late)Q.fb=null;
+    mission();render();
+  }
+}
+function mission(){
+  const M=$('mis');
+  if(Q.lv===LAB){
+    M.innerHTML=`<p class="mtop"><span>Sense objectius, tots els controls</span></p><h2>Laboratori lliure</h2><div class="choir">${choir()}</div><p>Tria les notes, mou la recta o prem «Entrena». Fes clic en un punt per sentir-lo.</p><p class="note" style="margin:0">Prova les situacions dels nivells amb els teus ajustos: més dispersió, un altre learning rate o unes quantes notes afegides a mà.</p>`;return;
+  }
+  const l=LV[Q.lv],r=R(),n=l.rounds.length,end=Q.solved&&Q.rd===n-1,busy=!!S.job;
+  const head=`<p class="mtop"><span>Nivell ${Q.lv+1}, ronda ${Q.rd+1} de ${n}</span>${end?'':`<span>${star(starsNow())} possibles</span>`}</p><h2>${l.name}</h2>`;
+  const fb=Q.fb?`<div class="fb ${Q.fb[0]}" aria-live="polite">${Q.fb[0]?`<b class="t">${Q.fb[2]||(Q.fb[0]==='ok'?'Sí':'Encara no')}</b>`:''}${Q.fb[1]}</div>`:'';
+  if(end){
+    M.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${l.teach}</p><div class="btns"><button class="primary" id="next">${Q.lv<LAB-1?'Nivell següent':'Obre el laboratori lliure'}</button><button id="again">Torna a jugar aquest nivell</button></div>`;
+  }else{
+    const ch=r.choices&&(!r.act||Q.late)?`<div class="pick">${r.choices.map((t,i)=>{const s=r.st[i]?.state||'';return`<button data-c="${i}" class="${s}" ${busy||Q.solved||s?'disabled':''}>${t}</button>`}).join('')}</div>`:'';
+    const canHint=r.hint&&!Q.solved&&(Q.tries||r.target&&Q.moves>=r.target);
+    M.innerHTML=`${head}<div class="choir">${choir()}</div><p>${Q.story}</p><p class="task">${val(r.task)}</p>${r.goals?goals(r):''}${ch}${fb}${Q.showHint&&!Q.solved?`<div class="fb"><b class="t">Pista</b>${r.hint}</div>`:''}<div class="btns">${Q.solved?`<button class="primary" id="next">Ronda següent</button>`:`${r.act&&!Q.late?`<button class="primary" id="actb" ${busy?'disabled':''}>${r.act.t}</button>`:''}${canHint&&!Q.showHint?'<button id="hintb">Mostra una pista</button>':''}${r.show&&r.free||r.show==='s'?`<button id="redo" ${busy?'disabled':''}>Torna a començar la ronda</button>`:''}`}</div>${busy?'<p class="note">La màquina s’està entrenant…</p>':''}`;
+  }
+}
+const goals=r=>`<ul class="goals" aria-live="polite">${r.goals.map((g,i)=>`<li class="${Q.data.done[i]?'done':''}"><span>${Q.data.done[i]||g.t}</span></li>`).join('')}</ul>`;
+function choir(){const s=singers(),x=S.data==='xor';return`<figure>${s[0]}${x?'Baix':VOICE[S.data][0]}</figure><figure>${s[1]}${x?'Soprano':VOICE[S.data][1]}</figure>`}
+$('mis').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const r=R();
+  if(b.dataset.c!=null){
+    const i=+b.dataset.c;if(S.job||Q.solved)return;
+    r.pick(i,r.st[i]=r.st[i]||{});if(!Q.solved){mission();render();$('mis').querySelector(`[data-c="${i}"]:enabled`)?.focus({preventScroll:true})}
+  }
+  else if(b.id==='next'){Q.rd<(LV[Q.lv]?.rounds.length||0)-1?load(Q.lv,Q.rd+1):load(Q.lv+1,0);const t=$('lab').getBoundingClientRect().top;if(t<0)$('lab').scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})}
+  else if(b.id==='again')load(Q.lv,0);
+  else if(b.id==='redo')load(Q.lv,Q.rd);
+  else if(b.id==='hintb'){Q.showHint=true;mission()}
+  else if(b.id==='actb'){r.act.run();render()}
+});
+function nav(){
+  const t=save.stars.reduce((a,b)=>a+b,0);
+  $('levels').innerHTML=LV.map((l,i)=>`<button data-l="${i}" aria-current="${i===Q.lv}"><b>${i+1}. ${l.name}</b>${star(save.stars[i])}</button>`).join('')+`<button data-l="${LAB}" aria-current="${Q.lv===LAB}"><b>Laboratori lliure</b>${t} de ${3*LAB} estrelles</button><button id="snd" aria-pressed="${save.sound}">So ${save.sound?'activat':'desactivat'}</button>`;
+}
+$('levels').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='snd'){save.sound=!save.sound;store();nav();$('snd').focus()}else{load(+b.dataset.l,0);$('levels').querySelector(`[data-l="${b.dataset.l}"]`).focus()}
+});
+function learnt(){$('learnt').innerHTML=LV.map((l,i)=>`<div class="card"><h3>${i+1}. ${l.name}</h3>${save.stars[i]?`<p>${l.teach}</p>`:`<p class="no">Resol el nivell ${i+1} per llegir-ho.</p>`}</div>`).join('')}
+
+// ---------- which controls a round shows ----------
+const can=k=>Q.lv===LAB||!S.job&&!Q.solved&&(' '+(R().free||'')+' ').includes(' '+k+' ');
+function layout(){
+  const lab=Q.lv===LAB,r=R(),sh=lab?'wsatd':r.show||'',x=S.data==='xor';
+  for(const[id,k]of[['gw','w'],['gs','s'],['ga','a'],['gt','t'],['gd','d']])$(id).hidden=!sh.includes(k);
+  $('ctl').hidden=!sh;$('lab').classList.toggle('noctl',!sh);$('rand').hidden=!lab;
+  $('gw').classList.toggle('end',!lab);$('gs').classList.toggle('end',!lab);
+  $('which').hidden=S.N.length<2;$('b').max=r?.mix?20:10;$('b').min=-$('b').max;
+  $('lw1').textContent=x?'w₁, moviment de la soprano (x₁)':'w₁, weight del pitch (x₁)';$('lw2').textContent=x?'w₂, moviment del baix (x₂)':'w₂, weight del loudness (x₂)';$('lb').textContent=x||r?.mix?'b, desplaça la recta':'b, mou la nota divisòria';
+  $('xkey').textContent=x?'x₁ = moviment de la soprano, x₂ = moviment del baix.':'x₁ = pitch, x₂ = loudness.';
+  $('ly0').textContent=`ŷ = 0, ${voice(0)}`;$('ly1').textContent=`ŷ = 1, ${voice(1)}`;
+  $('lg0').textContent=VOICE[S.data][0];$('lg1').textContent=VOICE[S.data][1];
+  $('zc').hidden=!lab;
+  $('curves').hidden=!(lab||r.curve||r.k3==='Epoch');
+  const drag=lab||can('tip')?'Arrossega una recta per desplaçar-la i la punta de la fletxa per girar-la. ':can('line')?'Arrossega la recta per desplaçar-la. ':'';
+  $('tip').textContent=drag+(x?'Fes clic en un punt per sentir com es mouen les dues veus.':'Fes clic en un punt per sentir la nota.');
+}
+
+// ---------- drawing ----------
+function readTok(){const cs=getComputedStyle(document.documentElement);for(const k of['bg','card','ink','muted','border','grid','axis','blue','orange','red','green'])T[k]=cs.getPropertyValue('--'+k).trim()}
+const hx=h=>{h=h.replace('#','');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16))};
+const off=document.createElement('canvas');off.width=off.height=GN;
+const octx=off.getContext('2d'),img=octx.createImageData(GN,GN);
+function geom(n){
+  const n2=n.w1*n.w1+n.w2*n.w2;if(n2<1e-9)return null;
+  const nn=Math.sqrt(n2),a=n.anc||mid(),t=(n.w1*a[0]+n.w2*a[1]+n.b)/n2;
+  return{nn,ux:n.w1/nn,uy:n.w2/nn,p0:[a[0]-t*n.w1,a[1]-t*n.w2]};
+}
+function drawPlane(){
+  const cv=$('pc'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const c=cv.getContext('2d'),x2=S.data==='xor';c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  const m={l:34,r:6,t:6,b:x2?26:42},pw=W-m.l-m.r,ph=H-m.t-m.b,kx=pw/(V.x1-V.x0),ky=ph/(V.y1-V.y0);
+  const sx=x=>m.l+(x-V.x0)*kx,sy=y=>m.t+(V.y1-y)*ky;
+  G={sx,sy,ix:px=>V.x0+(px-m.l)/kx,iy:py=>V.y1-(py-m.t)/ky,lines:[]};
+  const ca=hx(T.card),cb=hx(T.blue),co=hx(T.orange),d=img.data,step=S.act==='step';
+  for(let j=0;j<GN;j++){const y=V.y1-(j+.5)/GN*(V.y1-V.y0);for(let i=0;i<GN;i++){
+    const q={x:V.x0+(i+.5)/GN*(V.x1-V.x0),y};
+    const t=step?(pred(q)?.6:-.6):2*sig(zn(S.N[0],q))-1,col=t>0?co:cb,a=Math.abs(t)*.3,k=(j*GN+i)*4;
+    d[k]=ca[0]+(col[0]-ca[0])*a;d[k+1]=ca[1]+(col[1]-ca[1])*a;d[k+2]=ca[2]+(col[2]-ca[2])*a;d[k+3]=255}}
+  octx.putImageData(img,0,0);c.imageSmoothingEnabled=true;c.drawImage(off,m.l,m.t,pw,ph);
+  c.lineWidth=1;
+  for(let x=V.x0;x<=V.x1;x++){const px=Math.round(sx(x))+.5;c.strokeStyle=x===0?T.axis:T.grid;c.beginPath();c.moveTo(px,m.t);c.lineTo(px,m.t+ph);c.stroke()}
+  for(let y=V.y0;y<=V.y1;y++){const py=Math.round(sy(y))+.5;c.strokeStyle=y===0?T.axis:T.grid;c.beginPath();c.moveTo(m.l,py);c.lineTo(m.l+pw,py);c.stroke()}
+  c.strokeStyle=T.border;c.strokeRect(m.l+.5,m.t+.5,pw-1,ph-1);
+  c.font='13px '+FONT;c.textAlign='center';c.textBaseline='top';
+  const num=v=>String(v).replace('-','−'),si=v=>(v>0?'+':'')+num(v);
+  if(x2){
+    c.fillStyle=T.muted;for(let x=-4;x<=4;x+=2)c.fillText(si(x),sx(x),m.t+ph+6);
+    c.textAlign='right';c.textBaseline='middle';for(let y=-4;y<=4;y+=2)c.fillText(si(y),m.l-6,sy(y));
+  }else{
+    for(let x=-1;x<=7;x+=2){c.fillStyle=T.ink;c.fillText(note(x),sx(x),m.t+ph+5);c.fillStyle=T.muted;c.fillText(num(x),sx(x),m.t+ph+21)}
+    c.textAlign='right';c.textBaseline='middle';
+    for(let y=-3;y<=5;y+=2){c.fillStyle=T.ink;c.fillText(dyn(y),m.l-6,sy(y)-7);c.fillStyle=T.muted;c.fillText(num(y),m.l-6,sy(y)+8)}
+  }
+  c.save();c.beginPath();c.rect(m.l,m.t,pw,ph);c.clip();
+  const seg=(L,o)=>{const q=[L.p0[0]+L.ux*o,L.p0[1]+L.uy*o],dx=-L.uy,dy=L.ux;c.beginPath();c.moveTo(sx(q[0]-dx*30),sy(q[1]-dy*30));c.lineTo(sx(q[0]+dx*30),sy(q[1]+dy*30));c.stroke()};
+  const Ls=S.N.map(geom);
+  if(S.ghost){const L=geom(S.ghost);if(L){c.strokeStyle=T.green;c.lineWidth=2.5;c.setLineDash([2,6]);c.lineCap='round';seg(L,0);c.setLineDash([]);c.lineCap='butt'}}
+  for(const L of Ls)if(L){
+    if(!step){c.strokeStyle=T.muted;c.lineWidth=1.25;c.setLineDash([6,5]);seg(L,Z90/L.nn);seg(L,-Z90/L.nn);c.setLineDash([])}
+    c.strokeStyle=T.ink;c.lineWidth=2.5;seg(L,0);
+  }
+  const P=S.pts,u=pw<420?.78:1; // smaller points and rings on a narrow screen
+  const dot=p=>{
+    const X=sx(p.x),Y=sy(p.y);c.fillStyle=p.c?T.orange:T.blue;c.strokeStyle=T.card;c.lineWidth=1.5;c.beginPath();
+    if(p.c)c.rect(X-4.5*u,Y-4.5*u,9*u,9*u);else c.arc(X,Y,5*u,0,7);
+    c.fill();c.stroke();
+  };
+  P.forEach(dot);
+  c.strokeStyle=T.red;c.lineWidth=2*u;for(const p of P)if(pred(p)!==p.c){c.beginPath();c.arc(sx(p.x),sy(p.y),9*u,0,7);c.stroke()}
+  const p0=S.pts[S.hover>=0?S.hover:S.sel];
+  S.mark.forEach(dot); // again, above the red rings of the notes around them
+  c.strokeStyle=T.ink;c.lineWidth=2;for(const p of new Set([...S.mark,p0]))if(p){c.beginPath();c.arc(sx(p.x),sy(p.y),13,0,7);c.stroke()}
+  c.font='13px '+FONT;c.lineWidth=4;c.lineJoin='round';c.strokeStyle=T.card;c.fillStyle=T.ink;
+  const put=(t,x,y,al,bl)=>{c.textAlign=al;c.textBaseline=bl;c.strokeText(t,x,y);c.fillText(t,x,y)};
+  put(x2?'x₁: la soprano puja →':'x₁ = pitch, més agut →',m.l+pw-8,m.t+ph-8,'right','bottom');put(x2?'↑ x₂: el baix puja':'↑ x₂ = loudness, més fort',m.l+8,m.t+8,'left','top');
+  Ls.forEach((L,k)=>{
+    if(!L)return;
+    const len=Math.max(.8,Math.min(4,.9*L.nn)),A=[sx(L.p0[0]),sy(L.p0[1])],B=[sx(L.p0[0]+L.ux*len),sy(L.p0[1]+L.uy*len)];
+    const e=[sx(L.p0[0]-L.uy),sy(L.p0[1]+L.ux)],el=Math.hypot(e[0]-A[0],e[1]-A[1]),bl=Math.hypot(B[0]-A[0],B[1]-A[1]),ax=(B[0]-A[0])/bl,ay=(B[1]-A[1])/bl;
+    c.strokeStyle=T.ink;c.fillStyle=T.ink;c.lineWidth=2;c.beginPath();c.moveTo(A[0],A[1]);c.lineTo(B[0]-ax*8,B[1]-ay*8);c.stroke();
+    c.beginPath();c.moveTo(B[0],B[1]);c.lineTo(B[0]-ax*13-ay*6,B[1]-ay*13+ax*6);c.lineTo(B[0]-ax*13+ay*6,B[1]-ay*13-ax*6);c.closePath();c.fill();
+    c.font='600 15px '+FONT;c.lineWidth=4;c.strokeStyle=T.card;put(Ls.length>1?'AB'[k]:'w',B[0]+ax*14,B[1]+ay*14,'center','middle');
+    c.beginPath();c.arc(A[0],A[1],6,0,7);c.fillStyle=Ls.length>1&&k===S.k?T.ink:T.card;c.fill();c.strokeStyle=T.ink;c.lineWidth=2;c.stroke();
+    G.lines.push({k,p0:L.p0,A,B,u:[(e[0]-A[0])/el,(e[1]-A[1])/el]});
+  });
+  c.restore();
+}
+const col=w=>Math.abs(w)<.005?'var(--axis)':w>0?'var(--orange)':'var(--blue)';
+const thick=w=>(1+Math.min(Math.abs(w),6)*.9).toFixed(1);
+const tag=c=>`<span class="${c?'co':'cb'}">${voice(c)}</span>`;
+function drawNeuron(){
+  const p=S.pts[S.hover>=0?S.hover:S.sel],x=S.data==='xor',two=S.N.length>1;
+  const node=(X,Y,r,t,on)=>`<circle cx="${X}" cy="${Y}" r="${r}" fill="${on?'var(--orange)':'var(--neutral)'}" stroke="var(--axis)"/><text class="in" x="${X}" y="${Y+4.5}" text-anchor="middle">${t}</text>`;
+  let h='';
+  if(two){
+    const Y=[40,120],fire=S.N.map(n=>p&&zn(n,p)>0);
+    S.N.forEach((n,k)=>[n.w1,n.w2].forEach((w,i)=>{h+=`<line x1="37" y1="${Y[i]}" x2="132" y2="${Y[k]}" stroke="${col(w)}" stroke-width="${thick(w)}"/>`}));
+    fire.forEach((o,k)=>{h+=`<line x1="164" y1="${Y[k]}" x2="238" y2="80" stroke="${o?'var(--orange)':'var(--axis)'}" stroke-width="${o?4:1.5}"/>`});
+    h+=node(22,40,15,'x₁')+node(22,120,15,'x₂')+node(148,40,17,'A',fire[0])+node(148,120,17,'B',fire[1])+node(254,80,18,'or',fire[0]||fire[1]);
+    h+=`<text x="22" y="16" text-anchor="middle">soprano</text><text x="22" y="152" text-anchor="middle">baix</text>`;
+    $('nsvg').setAttribute('viewBox','-12 0 312 160');
+  }else{
+    const n=S.N[0],ys=[28,80,132],ws=[n.w1,n.w2,n.b],wl=['w₁','w₂','b'];
+    ys.forEach((y,i)=>{h+=`<path d="M37 ${y} H124 L158 80" fill="none" stroke="${col(ws[i])}" stroke-width="${thick(ws[i])}" stroke-linecap="round" stroke-linejoin="round"/>`});
+    ys.forEach((y,i)=>{h+=`<text x="44" y="${y-8}">${wl[i]} = ${f(ws[i])}</text>`});
+    ys.forEach((y,i)=>{h+=node(22,y,15,['x₁','x₂','1'][i])+`<text x="22" y="${y+28}" text-anchor="middle">${(x?['soprano','baix','']:['pitch','loudness',''])[i]}</text>`});
+    let g='';if(S.act==='sigmoid'){for(let t=-6;t<=6;t+=.5)g+=(g?'L':'M')+(218+(t+6)/12*34).toFixed(1)+' '+(94-sig(t)*28).toFixed(1)}else g='M218 94 H235 V66 H252';
+    h+=node(178,80,20,'Σ')+`<line x1="198" y1="80" x2="214" y2="80" stroke="var(--ink)" stroke-width="1.5"/><text x="206" y="72" text-anchor="middle">z</text><rect x="214" y="60" width="42" height="40" rx="6" fill="var(--neutral)" stroke="var(--axis)"/><path d="${g}" fill="none" stroke="var(--ink)" stroke-width="2"/><text x="235" y="118" text-anchor="middle">${S.act==='step'?'step':'σ'}</text><line x1="256" y1="80" x2="271" y2="80" stroke="var(--ink)" stroke-width="1.5"/>`+node(285,80,13,'ŷ');
+    $('nsvg').setAttribute('viewBox','-12 0 312 152');
+  }
+  $('nsvg').innerHTML=h;$('nh').textContent=two?'Dins de les dues neurones':'Dins de la neurona';
+  $('edge').textContent=two?'Les línies taronja són weights positius i les blaves, negatius. Una neurona es torna taronja quan s’activa amb el punt encerclat.':`Les línies taronja empenyen la resposta cap a «${voice(1)}» i les blaves, en sentit contrari. Com més gruixuda és la línia, més gran és el valor.`;
+  if(!p){$('fwd').textContent='No hi ha notes: afegeix-ne fent clic al pla.';return}
+  const c=pred(p),ok=c===p.c?'<span class="ok">✓ correcte</span>':'<span class="bad">✗ incorrecte</span>';
+  const mv=v=>v>0?'amunt':'avall';
+  const who=x?`Punt encerclat: ${tag(p.c)}<br>x₁ = ${f(p.x)} (soprano ${mv(p.x)})<br>x₂ = ${f(p.y)} (baix ${mv(p.y)})`:`Nota encerclada: ${tag(p.c)}<br>x₁ = ${f(p.x)} (pitch ${note(p.x)})<br>x₂ = ${f(p.y)} (loudness ${dyn(p.y)})`;
+  if(two)$('fwd').innerHTML=who+S.N.map((n,k)=>`<br>${'AB'[k]}: z = ${f(n.w1)}·x₁ ${sg(n.w2)}·x₂ ${sg(n.b)} = ${f(zn(n,p))} → ${zn(n,p)>0?'s’activa':'no s’activa'}`).join('')+`<br>Resposta: ${tag(c)} ${ok}`;
+  else{const n=S.N[0],z=zn(n,p);$('fwd').innerHTML=`${who}<br>z = ${f(n.w1)}·${par(p.x)} + ${par(n.w2)}·${par(p.y)} + ${par(n.b)} = ${f(z)}<br>${S.act==='sigmoid'?`ŷ = σ(z) = ${sig(z).toFixed(2)}, objectiu ${p.c}<br>`:`ŷ = step(z) = ${c}<br>`}→ ${tag(c)} ${ok}`}
+}
+// Free lab: the activation as a curve, with every note on it.
+function drawActivation(){
+  if($('zc').hidden)return;
+  const n=S.N[0],step=S.act==='step',out=z=>step?+(z>0):sig(z),p0=S.pts[S.hover>=0?S.hover:S.sel],name=c=>voice(c).replace('moviment ','');
+  $('zh').textContent='De z a ŷ: '+S.act;
+  $('zcap').textContent=p0?`${S.data==='xor'?'Punt encerclat':'Nota encerclada'}: z = ${f(zn(n,p0))} → ŷ = ${step?pred(p0):sig(zn(n,p0)).toFixed(2)}`:'';
+  const cv=$('cz'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  const Z=8,m={l:32,r:16,t:12,b:38},pw=W-m.l-m.r,ph=H-m.t-m.b;
+  const sx=z=>m.l+(Math.max(-Z,Math.min(Z,z))+Z)/(2*Z)*pw,sy=v=>m.t+(1-v)*ph; // notes past ±8 stay at the edge
+  const zs=S.pts.map(p=>zn(n,p)),lo=Math.min(...zs)<-Z,hi=Math.max(...zs)>Z;
+  c.font='13px '+FONT;c.lineWidth=1;c.fillStyle=T.muted;
+  c.textAlign='right';c.textBaseline='middle';
+  for(const v of[0,.5,1]){const y=Math.round(sy(v))+.5;c.strokeStyle=T.grid;c.beginPath();c.moveTo(m.l,y);c.lineTo(m.l+pw,y);c.stroke();c.fillText(String(v),m.l-8,y)}
+  c.textAlign='center';c.textBaseline='top';
+  for(const z of[-8,-4,0,4,8]){const x=Math.round(sx(z))+.5;c.strokeStyle=z?T.grid:T.axis;c.beginPath();c.moveTo(x,m.t);c.lineTo(x,m.t+ph);c.stroke();c.fillText((z===-8&&lo?'≤ ':z===8&&hi?'≥ ':'')+String(z).replace('-','−'),x,m.t+ph+7)}
+  c.fillText('z',sx(0),m.t+ph+22);
+  c.textAlign='left';c.fillText(name(1),m.l+6,m.t+6);c.textAlign='right';c.textBaseline='bottom';c.fillText(name(0),m.l+pw-6,m.t+ph-6);
+  c.strokeStyle=T.ink;c.lineWidth=2.5;c.lineJoin='round';c.beginPath();
+  if(step){c.moveTo(sx(-Z),sy(0));c.lineTo(sx(0),sy(0));c.lineTo(sx(0),sy(1));c.lineTo(sx(Z),sy(1))}
+  else for(let z=-Z;z<=Z;z+=.2)c.lineTo(sx(z),sy(sig(z)));
+  c.stroke();
+  const dot=p=>{const z=zn(n,p),X=sx(z),Y=sy(out(z));c.fillStyle=p.c?T.orange:T.blue;c.strokeStyle=T.card;c.lineWidth=1;c.beginPath();if(p.c)c.rect(X-3.5,Y-3.5,7,7);else c.arc(X,Y,4,0,7);c.fill();c.stroke();return[X,Y]};
+  S.pts.forEach(dot);
+  S.pts.filter(p=>pred(p)!==p.c).forEach(dot); // wrong answers again, on top
+  if(p0){const q=dot(p0);c.strokeStyle=T.ink;c.lineWidth=2;c.beginPath();c.arc(q[0],q[1],10,0,7);c.stroke()}
+}
+function chart(cv,vals,o){
+  const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  const m={l:46,r:10,t:8,b:22},pw=W-m.l-m.r,ph=H-m.t-m.b,n=Math.max(10,vals.length-1);
+  const sx=i=>m.l+i/n*pw,sy=v=>m.t+(1-v/o.ymax)*ph;
+  c.font='13px '+FONT;c.fillStyle=T.muted;c.lineWidth=1;c.textAlign='right';c.textBaseline='middle';
+  for(const v of o.ticks){const y=Math.round(sy(v))+.5;c.strokeStyle=v===0?T.axis:T.grid;c.beginPath();c.moveTo(m.l,y);c.lineTo(m.l+pw,y);c.stroke();c.fillText(o.fmt(v),m.l-6,y)}
+  c.textBaseline='top';c.textAlign='left';c.fillText('0',m.l,m.t+ph+4);c.textAlign='right';c.fillText(n+' epochs',m.l+pw,m.t+ph+4);
+  if(o.empty){c.textAlign='center';c.textBaseline='middle';c.fillText(o.empty,m.l+pw/2,m.t+ph/2-6);return}
+  const st=Math.max(1,Math.ceil(vals.length/500)),idx=[];
+  for(let i=0;i<vals.length;i+=st)idx.push(i);
+  if(idx[idx.length-1]!==vals.length-1)idx.push(vals.length-1);
+  c.strokeStyle=T.ink;c.lineWidth=2;c.lineJoin='round';c.beginPath();let pen=false;
+  for(const i of idx){const v=vals[i];if(v==null){pen=false;continue}const x=sx(i),y=sy(Math.min(v,o.ymax));pen?c.lineTo(x,y):c.moveTo(x,y);pen=true}
+  c.stroke();
+}
+function niceMax(v){for(const s of[.1,.2,.5,1,2,5,10,20,50,100,200,500])if(v<=s)return s;return Math.ceil(v)}
+function drawCharts(){
+  if($('curves').hidden)return;
+  const H=S.hist,empty=H.length<2?'Encara no hi ha entrenament':'';
+  chart($('ca'),H.map(h=>h.a),{ymax:100,ticks:[0,50,100],fmt:v=>v+'%',empty});
+  const ls=H.map(h=>h.l),lv=ls.filter(v=>v!=null),ym=niceMax(Math.max(.1,...lv.filter((_,i)=>i%10===0)));
+  chart($('cl'),ls,{ymax:ym,ticks:[0,ym/2,ym],fmt:v=>String(+v.toFixed(3)),empty:empty||(lv.length?'':'Amb step no hi ha loss per fer baixar')});
+}
+const eq=n=>f(n.w1)+'·x₁ '+sg(n.w2)+'·x₂ '+sg(n.b)+' = 0';
+function autoMsg(){
+  const n=S.N[0],m=Math.hypot(n.w1,n.w2),c=mid();
+  if(S.N.length>1)return'';
+  if(m<1e-4)return'w₁ = w₂ = 0, o sigui que no hi ha recta: totes les notes tenen la mateixa z = b.';
+  if(Math.abs(n.w1*c[0]+n.w2*c[1]+n.b)/m>8)return'Ara la recta és fora del pla.';
+  return'';
+}
+function code(){
+  const w=v=>(Math.abs(v)<.005?0:v).toFixed(2),lr=String(+S.lr.toFixed(3)),[n,m]=S.N,x=S.data==='xor';
+  const what=x?'# data: tensor N×2 (x1 = moviment de la soprano, x2 = moviment del baix), labels: 1 = moviment contrari':`# data: tensor N×2 (x1 = pitch, x2 = loudness), labels: 1 = ${voice(1)}, 0 = ${voice(0)}`;
+  if(m)return`import torch
+import torch.nn as nn
+${what}
+
+hidden = nn.Linear(2, 2)      # neurones A i B
+either = nn.Linear(2, 1)      # s’activa si s’activa A o B
+with torch.no_grad():         # les teves dues rectes
+    hidden.weight[:] = torch.tensor([[${w(n.w1)}, ${w(n.w2)}],
+                                     [${w(m.w1)}, ${w(m.w2)}]])
+    hidden.bias[:]   = torch.tensor([${w(n.b)}, ${w(m.b)}])
+    either.weight[:] = torch.tensor([[1., 1.]])
+    either.bias[:]   = torch.tensor([-0.5])
+
+ab   = (hidden(data) > 0).float()    # quines neurones s’activen
+yHat = (either(ab) > 0).float()
+
+accuracy = 100 * (yHat == labels).float().mean()`;
+  if(S.act==='sigmoid')return`import torch
+import torch.nn as nn
+${what}
+
+net = nn.Sequential(nn.Linear(2, 1), nn.Sigmoid())   # una neurona
+with torch.no_grad():                                 # comença amb la recta de la pantalla
+    net[0].weight[:] = torch.tensor([[${w(n.w1)}, ${w(n.w2)}]])
+    net[0].bias[:]   = torch.tensor([${w(n.b)}])
+
+lossfun   = nn.BCELoss()                              # cross-entropy
+optimizer = torch.optim.SGD(net.parameters(), lr=${lr})
+
+for epoch in range(100):
+    yHat = net(data)                  # forward pass
+    loss = lossfun(yHat, labels)
+    optimizer.zero_grad()
+    loss.backward()                   # gradients
+    optimizer.step()                  # w ← w − lr·gradient
+
+accuracy = 100 * ((yHat > .5).float() == labels).float().mean()`;
+  return`import torch
+${what}
+# La funció step no té pendent, i autograd no hi pot ajudar:
+# això és la regla del perceptron escrita a mà.
+
+w  = torch.tensor([${w(n.w1)}, ${w(n.w2)}])
+b  = ${w(n.b)}
+lr = ${lr}
+
+for epoch in range(100):
+    for i in torch.randperm(len(data)):      # nota a nota
+        x, y = data[i], labels[i]
+        yHat = 1.0 if w @ x + b > 0 else 0.0
+        w = w + lr * (y - yHat) * x          # només canvia quan hi ha un error
+        b = b + lr * (y - yHat)`;
+}
+function setR(id,v,lo,hi){$(id).value=Math.max(lo,Math.min(hi,v))}
+function render(){
+  const s=stats(),n=S.N[S.k],r=R(),lab=Q.lv===LAB,ls=S.act==='sigmoid'&&S.N.length===1;
+  setR('w1',n.w1,-5,5);setR('w2',n.w2,-5,5);setR('b',n.b,+$('b').min,+$('b').max);
+  for(const[id,row,v]of[['w1','rw1',n.w1],['w2','rw2',n.w2],['b','rb',n.b]]){const o=can(id);$(id).disabled=!o;$(row).classList.toggle('lock',!o);$(id+'v').textContent=f(v)+(o||Q.solved||S.job?'':' fix')}
+  for(const id of['x2','half'])$(id).disabled=!lab&&(Q.solved||!(r.show||'').includes('s'));
+  $('trust').hidden=lab||!(r.show||'').includes('s');
+  $('tv').textContent='w₁ = '+f(S.N[0].w1);$('tb').style.width=Math.max(3,Math.min(100,100*(Math.log2(Math.max(S.N[0].w1,.01))+3)/7))+'%'; // one equal step per press, from w₁ = 1/8 to 16
+  $('mix').hidden=S.N.length>1||S.data==='xor'||!(lab||r.mix);
+  if(!$('mix').hidden){
+    const q=share(),a=isNaN(q)?0:Math.round(100*q),b=isNaN(q)?0:100-a,hi=S.pts.filter(pred).length,lo=s.n-hi;
+    $('mp').textContent=`pitch ${a}%`;$('ml').textContent=`loudness ${b}%`;$('mpb').style.width=a+'%';$('mlb').style.width=b+'%';
+    $('m0').textContent=`${voice(0)}: ${lo} notes`;$('m1').textContent=`${voice(1)}: ${hi} notes`;$('m0b').style.width=100*lo/(s.n||1)+'%';$('m1b').style.width=100*hi/(s.n||1)+'%';
+  }
+  $('lr').value=Math.log10(S.lr);$('lrv').textContent=S.lr<.01?S.lr.toFixed(3):S.lr.toFixed(2);
+  $('dist').value=S.dist;$('distv').textContent=S.data==='xor'?S.dist.toFixed(1):(S.dist/2).toFixed(2)+' octaves';$('spread').value=S.spread;$('spreadv').textContent=S.spread.toFixed(2);
+  for(const[g,v]of[['act',S.act],['speed',S.speed],['data',S.data],['add',String(S.add)],['which',String(S.k)]])for(const b of $(g).querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.k===v));
+  $('rule').textContent=S.act==='sigmoid'?'Aprèn per gradient descent sobre la loss, amb totes les notes a cada epoch: w ← w − η · mean((ŷ − y) · x).':'Aprèn amb la regla del perceptron, nota a nota i només quan falla: w ← w + η · (y − ŷ) · x.';
+  $('lgd').hidden=$('lgy').hidden=S.act!=='sigmoid'||S.N.length>1;$('lgg').hidden=!S.ghost;
+  $('acc').textContent=s.n?pct(s.acc):'–';$('accn').textContent=s.ok+' de '+s.n+' correctes';
+  $('loss').textContent=ls&&s.n?lf(s.loss):'–';$('lossn').textContent=ls?'com més baixa, millor':S.N.length>1?'dues neurones':'amb step no n’hi ha';
+  const ep=lab||r.k3==='Epoch'||S.job||S.epoch;
+  $('k3').textContent=ep?'Epoch':r.k3||(r.target||r.free?'Jugades':'Estrelles');
+  $('v3').innerHTML=ep?S.epoch:r.target||r.free?Q.moves:star(starsNow());
+  $('s3').textContent=ep?'passades per les notes':r.target?'màxim '+r.target+' per a ★★★':r.free?'sense pressa':'encara possibles';
+  $('eqn').textContent=S.N.length>1?S.N.map((q,k)=>'AB'[k]+': '+eq(q)).join('\u2003'):'Recta: '+eq(n);
+  $('msg').textContent=S.msg||autoMsg()||(r&&!Q.solved&&!S.job?val(r.say):'');
+  drawPlane();drawNeuron();drawActivation();drawCharts();
+  if($('pt').open)$('code').textContent=code();
+}
+
+// ---------- pointer and keys ----------
+function pos(e){const r=$('pc').getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+function hit(q){
+  const D=(a,r)=>Math.hypot(q.x-a[0],q.y-a[1])<r;
+  if(can('tip'))for(const L of G.lines)if(D(L.B,18))return{t:'tip',k:L.k};
+  if(can('line'))for(const L of G.lines)if(D(L.A,14))return{t:'line',k:L.k};
+  let bi=-1,bd=12;S.pts.forEach((p,i)=>{const d=Math.hypot(G.sx(p.x)-q.x,G.sy(p.y)-q.y);if(d<bd){bd=d;bi=i}});
+  if(bi>=0)return{t:'pt',i:bi};
+  if(can('line'))for(const L of G.lines)if(Math.abs((q.x-L.A[0])*L.u[1]-(q.y-L.A[1])*L.u[0])<9)return{t:'line',k:L.k};
+  return{t:''};
+}
+function clickPoint(i){
+  S.sel=i;playPoint(S.pts[i]);
+  render();
+}
+const cv=$('pc');
+cv.addEventListener('pointerdown',e=>{
+  if(S.job)return;
+  const q=pos(e),h=hit(q);
+  if(h.t==='tip'||h.t==='line'){
+    if(S.run)stop();
+    const n=S.N[S.k=h.k],L=G.lines.find(l=>l.k===h.k);n.anc=L.p0.slice();
+    S.drag={t:h.t,q0:[G.ix(q.x),G.iy(q.y)],b0:n.b,a0:n.anc.slice(),mag:Math.hypot(n.w1,n.w2),far:false};
+    cv.setPointerCapture(e.pointerId);e.preventDefault();render();return;
+  }
+  if(h.t==='pt'){clickPoint(h.i);return}
+  if(S.add&&Q.lv===LAB){const x=G.ix(q.x),y=G.iy(q.y);if(x>V.x0&&x<V.x1&&y>V.y0&&y<V.y1){S.pts.push({x,y,c:S.add-1});clickPoint(S.pts.length-1)}}
+});
+cv.addEventListener('pointermove',e=>{
+  const q=pos(e),D=S.drag;
+  if(D){
+    const qd=[G.ix(q.x),G.iy(q.y)],n=S.N[S.k];D.far=true;
+    if(D.t==='tip'){const a=Math.atan2(qd[1]-D.a0[1],qd[0]-D.a0[0]);n.w1=D.mag*Math.cos(a);n.w2=D.mag*Math.sin(a);n.b=-(n.w1*D.a0[0]+n.w2*D.a0[1])}
+    else{const dx=qd[0]-D.q0[0],dy=qd[1]-D.q0[1];n.b=D.b0-(n.w1*dx+n.w2*dy);n.anc=[D.a0[0]+dx,D.a0[1]+dy]}
+    S.msg='';render();return;
+  }
+  if(S.job)return;
+  const h=hit(q);
+  cv.style.cursor=h.t==='tip'?'grab':h.t==='line'?'move':h.t==='pt'?'pointer':S.add&&Q.lv===LAB?'copy':'default';
+  const hv=h.t==='pt'?h.i:-1;if(hv!==S.hover){S.hover=hv;render()}
+});
+const endDrag=()=>{
+  if(!S.drag)return;
+  const far=S.drag.far,n=S.N[S.k],L=geom(n);S.drag=null;
+  if(L&&(L.p0[0]<V.x0||L.p0[0]>V.x1||L.p0[1]<V.y0||L.p0[1]>V.y1))n.anc=mid();
+  render();if(far)moved();
+};
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
+cv.addEventListener('pointerleave',()=>{if(!S.drag&&S.hover>=0){S.hover=-1;render()}});
+cv.addEventListener('keydown',e=>{
+  const P=S.pts;if(!P.length||S.job)return;
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const o=[...P].sort((a,b)=>a.x-b.x),i=o.indexOf(S.pts[S.sel]);S.sel=S.pts.indexOf(o[(i+(e.key==='ArrowRight'?1:-1)+o.length)%o.length]);S.hover=-1;render();e.preventDefault()}
+  else if(e.key==='Enter'||e.key===' '){clickPoint(S.sel);e.preventDefault()}
+});
+// A slider counts one move when released; quick key presses on the same slider count as one.
+let lastKey=['',0];
+for(const id of['w1','w2','b']){
+  $(id).addEventListener('input',e=>{S.N[S.k][id]=+e.target.value;S.msg='';render()});
+  $(id).addEventListener('change',()=>{const t=performance.now(),same=lastKey[0]===id&&t-lastKey[1]<900;lastKey=[id,t];if(same){Q.moves--}moved()});
+}
+$('which').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k){S.k=+k;render()}});
+const scale=k=>{const n=S.N[0];n.w1*=k;n.w2*=k;n.b*=k;S.msg='';render();moved()};
+$('x2').addEventListener('click',()=>scale(2));$('half').addEventListener('click',()=>scale(.5));
+// Free lab controls
+const lab=(id,ev,fn)=>$(id).addEventListener(ev,e=>{if(Q.lv===LAB)fn(e)});
+const key=e=>e.target.closest('button')?.dataset.k;
+const regen=()=>{gen();clearHist();render()};
+lab('rand','click',()=>{const r=Math.random,a=r()*2*Math.PI,g=.6+r()*1.2,c=mid(),px=c[0]-2+r()*4,py=c[1]-2+r()*4;setN([g*Math.cos(a),g*Math.sin(a),0]);S.N[0].b=-(S.N[0].w1*px+S.N[0].w2*py);S.msg='';render()});
+lab('lr','input',e=>{S.lr=10**+e.target.value;render()});
+lab('dist','input',e=>{S.dist=+e.target.value;regen()});
+lab('spread','input',e=>{S.spread=+e.target.value;regen()});
+lab('act','click',e=>{const k=key(e);if(k){S.act=k;S.msg='';render()}});
+lab('speed','click',e=>{const k=key(e);if(k){S.speed=k;render()}});
+lab('data','click',e=>{const k=key(e);if(k&&k!==S.data){if(S.run)stop();Object.assign(S,{bs:L1,ta:L3,xor:L4}[k],{act:S.act});gen();setN(k==='xor'?[1,0,0]:[1,0,-3]);clearHist();layout();mission();render()}});
+lab('add','click',e=>{const k=key(e);if(k){S.add=+k;render()}});
+lab('train','click',()=>S.run?stop():start());
+lab('one','click',()=>{if(S.run)stop();S.msg='';tick();render()});
+lab('clear','click',()=>{if(S.run)stop();clearHist();render()});
+lab('resample','click',()=>{S.seed++;regen()});
+$('pt').addEventListener('toggle',()=>{if($('pt').open)$('code').textContent=code()});
+$('copy').addEventListener('click',()=>{const b=$('copy');navigator.clipboard.writeText(code()).then(()=>{b.textContent='Copiat'},()=>{b.textContent='Selecciona el codi per copiar-lo'}).finally(()=>setTimeout(()=>{b.textContent='Copia'},1800))});
+
+const ro=new ResizeObserver(()=>render());
+const mo=new MutationObserver(()=>{readTok();render()});
+const mq=matchMedia('(prefers-color-scheme: dark)');
+readTok();gen();setN([1,0,-3]);learnt();load(save.lv<LAB?save.lv:0,0);
+for(const id of['pbox','ca','cl','cz'])ro.observe($(id));
+mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+mq.addEventListener('change',()=>{readTok();render()});
+}
+</script>
+</body>
+</html>

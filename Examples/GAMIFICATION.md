@@ -10,6 +10,14 @@ Use this guide to turn a course lab (`*_lab.html`, `*_classifier.html`…) into 
 3. The user chooses which situations become levels. The others become **extras**: not gamified, loaded into the free lab with a question and an explanation.
 4. Wait for the user to approve the story and the tasks.
 
+### Sometimes a guided tour, not a game
+For `latent_space_faces.html` the user said (2026-12-21): "maybe to create a game is not necessary. We just need a guided overview of the interesting aspects, like in the original, but guided step to step to facilitate the focus." This fits apps where the lesson comes from exploring, not from solving something. At the plan step, ask whether the app needs a game or a tour. `latent_space_faces_tour.html` («Tot va lligat») is the model to copy:
+- **One step at a time.** Each step shows only the panels and controls it needs.
+- **One action per step, and the page checks it.** The explanation («Què ha passat») opens only when the action is done, with the numbers of the student's own run. Then «Següent» turns on.
+- **No stars, no score and no hints.** The page remembers the last step reached.
+- **A little thinking, with no penalty.** A few steps start with a prediction, and the explanation compares it with what happened. A "why" question stays open until the right answer is picked.
+- The rest of this guide still applies: Catalan, a free lab with every control, «Què has après», the iPad rules and the tests.
+
 ## 2. Game rules (from the user's feedback)
 - **Few, essential rounds:** about 4 levels of 2–3 rounds each, plus a free lab with every control.
 - **A little thinking in every level.** At least one round asks the student to work something out before acting or before seeing the result: compute one gradient descent step, predict what the loss will do, say which link of a chain is 0. A short calculation or a reason, not a long exercise.
@@ -41,6 +49,27 @@ Use this guide to turn a course lab (`*_lab.html`, `*_classifier.html`…) into 
 - **Fixed seeds** for the data and the weights, so every student sees the same game.
 - **A new `localStorage` key** for each game.
 
+### Make it work on iPadOS 18
+The user plays the games on an iPad with iPadOS 18, and students may use Safari too. Chrome hides these problems.
+
+- **Put the whole script in a function, never in a plain block.** With a plain block, the text appears in Safari but the game does not start ("Can't find variable"). This fault was in five games.
+  ```html
+  <script>
+  (()=>{
+  // all the code
+  })();
+  </script>
+  ```
+- **Use only features that Safari 18.0 has.** If you are not sure about one, look up "Safari on iOS" on its MDN page.
+  - Not available in Safari 18.0: WebGPU, `requestIdleCallback`, `scheduler`, `navigator.vibrate`, canvas `filter` and `letterSpacing`, CSS `anchor-name`, `animation-timeline`, `field-sizing`, `interpolate-size` and `if()`.
+  - Available: `roundRect`, `DecompressionStream`, `OffscreenCanvas`.
+- **Design for a finger:**
+  - Use pointer events (`pointerdown`, `pointermove`, `pointerup`), not mouse events.
+  - Set `touch-action` on every canvas that the student drags: `none` if the drag goes in any direction, `pan-y` if it only goes sideways. Without it, the page scrolls instead.
+  - Never put information only under the mouse pointer. A finger cannot hover, so show it on a tap too.
+  - Make buttons at least 44 px high, and text fields at least 16 px, or Safari zooms in.
+- **Start sound from a tap or a click.** Create the `AudioContext`, or call `resume()`, inside that event. Safari blocks sound that starts on its own.
+
 ## 4. Measure, then test (in the browser)
 - **Use the browser preview.** Node doesn't work on the Mac, so test in the browser pane: preview `examples` (port 8811 in `.claude/launch.json`).
 - **Use a test copy.** Make a temporary copy that exposes `window.__t = {S, Q, LV, load, …}`, and drive it from `javascript_tool`.
@@ -53,8 +82,12 @@ Use this guide to turn a course lab (`*_lab.html`, `*_classifier.html`…) into 
   - If the data model changes, measure every level again.
 - **Play every round:**
   - Right and wrong answers, the hint and the win text, and that 3 stars are reachable.
-  - Desktop and phone (375 px wide, no sideways scrolling), light and dark themes.
+  - Desktop, tablet (820 px) and phone (375 px wide, no sideways scrolling), light and dark themes.
   - No console errors.
+- **Test in Safari's engine too**, not only in Chrome.
+  - On the Mac, open the page in Safari. It is version 16.6, older than the iPad's, so a page that starts there should also start on the iPad.
+  - In a cloud session, use Playwright's WebKit if it is available.
+  - If you could not test in Safari, tell the user. The last test is always the user's iPad.
 
 ## 5. Catalan
 - **Translate everything except deep learning terms.** Keep these in English: loss, accuracy, weight(s), bias, epoch(s), learning rate, gradient descent, (binary) cross-entropy, activation, step, sigmoid, ReLU, softmax, hidden layer, hidden units, perceptron, XOR, confusion matrix, overfitting, underfitting, early stopping, memorization, generalization, data augmentation, training/validation loss/accuracy. Also keep pitch and loudness.

@@ -7,7 +7,7 @@ This repository is public. Do not commit personal data or keys.
 ## Web apps
 
 - Each app is one offline HTML file in `Examples/`. Do not add external libraries or split a file.
-- `*_game.html` files are the gamified versions, in Catalan. The other apps are the originals, in English. Do not change an original when you work on its game.
+- `*_game.html` files are the gamified versions, in Catalan. `*_tour.html` files are guided tours, also in Catalan: step by step, with no game. The other apps are the originals, in English. Do not change an original when you work on its game or tour.
 - Before you plan, build or change a game, read `Examples/GAMIFICATION.md` and follow it. When the user gives new general feedback about the games, add it there.
 - Wrap a page's script in a function, `(()=>{ … })();`. Never wrap it in a plain block, `{ … }`. With a plain block, the page loads in Safari but the app does not start ("Can't find variable").
 - Some files hold a network or images in one very long line (`<script id="blob">` or `<script id="model">`). Never print that line: search with `grep -n … | cut -c1-200`, and read the file in parts.
@@ -23,6 +23,10 @@ Do not undo these decisions unless the user asks.
 | `overfitting_game.html` | Admès? | Esmuc entrance audition story. No K-fold and no test set. In round 3.2 the student decides from the loss only, so accuracy stays hidden until the round is solved. |
 | `mnist_game.html` | Quina xifra? | Image recognizer: no musical story, no sound. The network is fully connected, so do not call it a CNN. |
 | `loss_landscape_game.html` | Cap al fons | No story, no sound. Two levels of three rounds. The ReLU neuron stays in the free lab. |
+| `tokens_embeddings_game.html` | A trossos | Three levels: vocabulary size against sequence length, embeddings, then directions of meaning. Round 1.2 goes straight to 8 bits, with no groups of 1, 2 or 4 bits. The student can change the sentence. Word order (situation 5 of the original) belongs to the attention game. Level 3 reads the vectors of DistilBERT, a model that is already trained (no training of our own); its two-meaning word is «bar», not «pitch». |
+| `self_attention_game.html` | On mira? | Five levels of two rounds, approved 2026-12-21 ("Build it", level 5 included). No story, no sound. The stories stay in English, because the network knows only English. Built from the model line and the arrow picture of `self_attention_explorer.html`. Level 4 owns word order and adds a switch that leaves out the position vectors. Level 5 is softmax by hand and the causal mask. In round 1.1, the picture opens on head 1 after the prediction, so its arrow to «dog» confirms the student's choice (user's playtest, 2026-12-21). |
+| `cnn_game.html` | Què hi veu? | The plan of 4 levels and 8 rounds, with no story and no sound, approved 2026-12-20 ("Build it"). Built from the data line of `cnn_layer_explorer.html`. Grey squares count as truck evidence, so covering is a round only in 3.2 (the face). Not yet confirmed by the user: «your own photo» as a free-lab challenge instead of a round. |
+| `latent_space_faces_tour.html` | Tot va lligat | A guided tour, not a game (user, 2026-12-21). Seven steps in four parts, then the free lab, approved 2026-12-21 ("Build it"). No stars, no story, no sound. Built from the network code and the data lines of `latent_space_faces.html`. All faces are invented; never put a photo of a real person in it. |
 
 ## Check a change
 

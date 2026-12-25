@@ -32,15 +32,16 @@ button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visi
 .primary:hover{background:var(--ink);opacity:.88}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 0}
 
-.levels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) auto;gap:8px;margin:0 0 16px}
+.levels{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:0 0 16px}
 .levels button{text-align:left;line-height:1.25;padding:8px 12px}
 .levels button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .levels b{display:block;font-weight:600}
+.levels p{grid-column:1/-1;margin:4px 0 0;font-size:14px;color:var(--muted)}
 .st{color:var(--gold);letter-spacing:.08em;white-space:nowrap}
 [aria-current=true] .st{color:inherit}
 
 .lab{display:grid;gap:16px;grid-template-columns:336px minmax(0,1fr) 320px;grid-template-rows:auto 1fr;grid-template-areas:"mis stage side" "ctl stage side";align-items:start}
-.mis{grid-area:mis}.stage{grid-area:stage}.ctl{grid-area:ctl}.side{grid-area:side;display:grid;gap:16px}
+.mis{grid-area:mis}.stage{grid-area:stage}.ctl{grid-area:ctl}.side{grid-area:side;display:grid;gap:16px;align-items:start}
 .mtop{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;color:var(--muted);margin:0 0 2px}
 .mis h2{margin:0 0 8px}
 .choir{display:flex;justify-content:center;gap:36px;background:var(--neutral);border-radius:8px;padding:10px 8px 8px;margin:0 0 12px}
@@ -52,6 +53,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visi
 .sing.up svg{transform:translateY(-9px)}
 .sing.down svg{transform:translateY(7px)}
 .task{font-weight:600}
+.def{font-size:15px;border-left:3px solid var(--axis);padding:0 0 0 10px}
 .pick{display:grid;gap:8px;margin:0 0 10px}
 .pick button{text-align:left;line-height:1.3}
 .pick .good{border-color:var(--green);opacity:1}
@@ -74,6 +76,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visi
 .stat .k{display:block;font-size:13px;color:var(--muted)}
 .stat .v{display:block;font-size:24px;font-weight:600;line-height:1.2;white-space:nowrap}
 .stat .s{display:block;font-size:13px;color:var(--muted)}
+.strip.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .msg{grid-column:1/-1;font-size:14px;margin:0;min-height:1.5em}
 .pcard{padding:10px 12px 12px}
 .hint{font-size:14px;color:var(--muted);margin:0 0 8px}
@@ -127,6 +130,7 @@ svg{display:block;width:100%;height:auto}
 .learnt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .learnt p{margin:0;font-size:15px}
 .learnt .no{color:var(--muted)}
+#nd summary{font-weight:600;font-size:16px;padding:0;min-height:44px;line-height:44px;margin:-8px 0}
 summary{cursor:pointer;color:var(--bink);font-size:15px;padding:8px 0}
 pre{overflow-x:auto;background:var(--neutral);border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.55;margin:10px 0 0}
 @media (max-width:1199px){
@@ -155,7 +159,7 @@ h1{font-size:32px}
 <body>
 <main>
 <h1>Qui canta?</h1>
-<p class="sub" style="max-width:none">Una neurona artificial rep dos números de cada nota, <b>x₁ = pitch</b> i <b>x₂ = loudness</b>, i ha de dir quina veu l’ha cantada (baix o soprano). La configures tu, en quatre nivells. Les notes són inventades.</p>
+<p class="sub" style="max-width:none">Una neurona artificial rep dos números de cada nota, <b>x₁ = pitch</b> i <b>x₂ = loudness</b>, i ha de dir quina veu l’ha cantada (baix o soprano). La configures tu, en quatre nivells curts. Si en vols més, hi ha tres reptes opcionals per aprofundir. Les notes són inventades.</p>
 
 <nav class="levels" id="levels" aria-label="Nivells"></nav>
 
@@ -163,9 +167,9 @@ h1{font-size:32px}
   <div class="card mis" id="mis"></div>
 
   <div class="stage">
-    <div class="strip">
+    <div class="strip" id="strip">
       <div class="stat"><span class="k">Accuracy</span><span class="v" id="acc">–</span><span class="s" id="accn"></span></div>
-      <div class="stat"><span class="k">Loss</span><span class="v" id="loss">–</span><span class="s" id="lossn"></span></div>
+      <div class="stat" id="lossbox"><span class="k">Loss</span><span class="v" id="loss">–</span><span class="s" id="lossn"></span></div>
       <div class="stat"><span class="k" id="k3">Jugades</span><span class="v" id="v3">0</span><span class="s" id="s3"></span></div>
       <p class="msg" id="msg" aria-live="polite"></p>
     </div>
@@ -176,12 +180,11 @@ h1{font-size:32px}
         <span><i class="dot"></i><span id="lg0"></span></span>
         <span><i class="sq"></i><span id="lg1"></span></span>
         <span><i class="ring"></i>Resposta incorrecta</span>
-        <span><i class="sw"></i>Recta divisòria, z = 0</span>
+        <span><i class="sw"></i><span id="lgz"></span></span>
         <span id="lgd"><i class="sw dash"></i>ŷ = 0.1 i ŷ = 0.9</span>
         <span id="lgy"><span id="ly0"></span><i class="bar"></i><span id="ly1"></span></span>
         <span id="lgg"><i class="sw gh"></i>La teva recta</span>
       </div>
-      <p class="eqn" id="eqn"></p>
     </div>
   </div>
 
@@ -237,12 +240,13 @@ h1{font-size:32px}
       <div class="fig"><canvas id="cz" role="img" aria-label="Gràfic de l’activation: la resposta ŷ de cada nota segons el seu valor z"></canvas></div>
       <p class="cap" id="zcap"></p>
     </div>
-    <div class="card">
-      <h3 id="nh"></h3>
+    <details class="card" id="nd">
+      <summary id="nh"></summary>
       <svg id="nsvg" role="img" aria-label="Esquema de la neurona: cada entrada es multiplica pel seu weight, els resultats se sumen amb el bias i l’activation converteix la suma en una resposta"></svg>
       <div class="fwd" id="fwd"></div>
+      <p class="eqn" id="eqn"></p>
       <p class="note" id="edge"></p>
-    </div>
+    </details>
     <div class="card" id="curves">
       <h3>Corbes d’aprenentatge</h3>
       <p class="cap">Accuracy: proporció de respostes correctes</p>
@@ -254,7 +258,7 @@ h1{font-size:32px}
 </section>
 
 <h2>Què has après</h2>
-<p class="sub">Cada explicació s’obre quan resols el seu nivell.</p>
+<p class="sub">Cada explicació s’obre quan resols el seu nivell o repte.</p>
 <div class="learnt" id="learnt"></div>
 
 <h2>La mateixa neurona en PyTorch</h2>
@@ -271,12 +275,15 @@ const $=id=>document.getElementById(id);
 const Z90=Math.log(9),GN=96,FONT='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
 // S: what the plane shows. N holds one neuron, or two in level 4.
 const S={N:[],k:0,act:'step',lr:.1,speed:'normal',data:'bs',dist:4,spread:.5,tall:1,seed:56,add:0,pts:[],hist:[],epoch:0,run:false,job:null,sel:0,hover:-1,msg:'',drag:null,ghost:null,mark:[]};
-// Q: where the player is. lv 0-3 are levels, LAB is the free lab.
-const LAB=4;
+// Q: where the player is. lv 0-3 are the levels (the main path), 4-6 the optional challenges, LAB is the free lab.
+const MAIN=4,LAB=7;
 const Q={lv:0,rd:0,moves:0,slips:0,solved:false,tries:0,best:0,late:false,fb:null,showHint:false,data:{}};
-let V,T={},G={lines:[]},raf=0,last=0,shuf,save={stars:[0,0,0,0],sound:true,lv:0};
+let V,T={},G={lines:[]},raf=0,last=0,shuf,save={stars:[],sound:true,lv:0};
 try{save=Object.assign(save,JSON.parse(localStorage.getItem('who-is-singing')||'{}'))}catch(e){}
-if(save.stars.length>4){save.stars.splice(3,1);save.lv=0} // stars saved when the game had five levels
+if(!save.v){ // stars saved by the versions with five levels, then four
+  if(save.stars.length>4)save.stars.splice(3,1);
+  const[a=0,b=0,c=0,d=0]=save.stars;Object.assign(save,{v:2,lv:0,stars:[a,b,0,d,b,c,d]});
+}
 const store=()=>{try{localStorage.setItem('who-is-singing',JSON.stringify(save))}catch(e){}};
 
 // ---------- notes ----------
@@ -411,16 +418,18 @@ const share=()=>{const a=Math.abs(S.N[0].w1),b=Math.abs(S.N[0].w2);return a+b<.0
 const oneAnswer=()=>S.pts.every(p=>pred(p)===pred(S.pts[0]));
 const base=(o,...w)=>{Object.assign(S,{act:'step',lr:.1,add:0,tall:1,ghost:null,mark:[]},o);gen();setN(...w)};
 const L1={data:'bs',dist:4,spread:.5,seed:56},L2={data:'bs',dist:4,spread:.7,seed:6,act:'sigmoid'},L3={data:'ta',dist:2,spread:1.2,seed:8,act:'sigmoid'},L4={data:'xor',dist:4,spread:.5,seed:4};
-const W3=[.3,.9,-1.2];
+const W3=[.3,.9,-1.2],W0=[-.4,.9,.3];
 const good=t=>{Q.fb=['ok',t]},bad=t=>{Q.slips++;Q.tries++;Q.fb=['bad',t]};
 const LV=[
 {name:'Controls bloquejats',
  teach:'w₁ diu quant compta el pitch (x₁) i w₂ quant compta el loudness (x₂). Junts fixen la direcció de la recta que classifica sopranos o baixos. La fletxa (w₁, w₂) sempre és perpendicular a la recta i apunta cap al costat que la neurona anomena soprano. b és el bias: no depèn de cap entrada i només empeny la neurona cap a una resposta. Al pla, b desplaça la recta sense girar-la. No hi ha una única recta bona: entre els dos grups hi ha espai per a moltes rectes diferents, i totes arriben al 100%. Per això la teva solució pot ser diferent de la d’un company i ser igual de correcta.',
  rounds:[
- {story:'La neurona llegeix dos números de cada nota: x₁ és el pitch i x₂ és el loudness. Ja fa cas del pitch, però la seva nota divisòria és massa aguda i confon moltes sopranos amb baixos.',task:'Només b està desbloquejat. Mou la nota divisòria fins que totes les respostes siguin correctes.',
+ {def:['b (bias)','un número que empeny la neurona cap a una resposta. Al pla, mou la recta.'],
+  story:'La neurona llegeix dos números de cada nota: x₁ és el pitch i x₂ és el loudness. Ja fa cas del pitch, però la seva nota divisòria és massa aguda i confon moltes sopranos amb baixos.',task:'Només b està desbloquejat. Mou la nota divisòria fins que totes les respostes siguin correctes.',
   show:'w',free:'b line',target:3,init:()=>base(L1,[1,0,-5.5]),auto:wonAll,
   hint:'La recta és on w₁·x₁ + b = 0. Amb w₁ = 1 i b = −5.5, això és al pitch x₁ = 5.5. Acosta b a 0.',win:'b ha mogut la recta sense girar-la.'},
- {story:'Ara la neurona només fa cas del loudness, x₂ (el seu weight, w₂, és alt, i el del pitch, w₁, és 0): a les notes fortes els diu soprano i a les fluixes, baix. S’equivoca més o menys la meitat de les vegades.',task:'b està bloquejat. Fes servir w₁ i w₂ perquè la neurona faci cas del pitch, x₁, i encerti totes les respostes.',
+ {def:['Weight (w)','un número que diu quant compta una entrada. w₁ és el del pitch i w₂, el del loudness.'],
+  story:'Ara la neurona només fa cas del loudness, x₂ (el seu weight, w₂, és alt, i el del pitch, w₁, és 0): a les notes fortes els diu soprano i a les fluixes, baix. S’equivoca més o menys la meitat de les vegades.',task:'b està bloquejat. Fes servir w₁ i w₂ perquè la neurona faci cas del pitch, x₁, i encerti totes les respostes.',
   show:'w',free:'w1 w2',target:6,init:()=>base(L1,[0,1.5,-3]),auto:wonAll,
   hint:'Aquí el loudness no diu res de la veu: acosta w₂ a 0. Després apuja w₁ fins a 1, més o menys.',win:'Un weight diu quant compta una entrada. Has donat més importància al pitch i menys al loudness.'},
  {story:'Ara els tres controls estan desbloquejats. La neurona comença escoltant el pitch i el loudness per igual.',task:'Experimenta i aconsegueix, en l’ordre que vulguis:',
@@ -437,21 +446,61 @@ const LV=[
   say:()=>oneAnswer()?'Totes les notes són al mateix costat de la recta. Mou b per tornar-la a posar entre les notes.':'',
   hint:'Per al loudness, apuja w₂ fins a 4 o més. Per al pitch, fes el contrari: w₁ alt i w₂ a prop de 0. Després mou només b cap a un extrem. Per arribar al 100%, deixa el pitch i mou b fins que la recta quedi entre els dos grups.'}]},
 {name:'Quina seguretat tens?',
- teach:'Quan w₁, w₂ i b es dupliquen, z es duplica per a cada nota i, per tant, ŷ = σ(z) s’acosta més a 0 o a 1. La recta no es mou, però la franja entre les línies discontínues es fa la meitat d’ampla: la neurona està més segura. L’accuracy només mira a quin costat és cada nota, i per això no canvia. La loss també mira la seguretat: encertar amb seguretat no costa gairebé res, i equivocar-se amb seguretat costa molt. En aquest nivell w₂ = 0, i fer créixer w₁ és refiar-se cada vegada més del pitch. Per això, amb una sola nota en falset, el w₁ més gran era una mala opció.',
+ teach:'Quan w₁, w₂ i b es dupliquen, z es duplica per a cada nota i, per tant, ŷ = σ(z) s’acosta més a 0 o a 1. La recta no es mou, però la franja entre les línies discontínues es fa la meitat d’ampla: la neurona està més segura. L’accuracy només mira a quin costat és cada nota, i per això no canvia. La loss també mira la seguretat: encertar amb seguretat no costa gairebé res, i equivocar-se amb seguretat costa molt.',
  rounds:[
- {story:'Totes les respostes són correctes, però n’està segura, la neurona? La seva sortida ŷ és un número entre 0 i 1. <b>Volem que ŷ sigui a prop d’1 per a cada soprano i a prop de 0 per a cada baix.</b> Entre les línies discontínues, ŷ és entre 0.1 i 0.9: la neurona encara dubta.',task:'Primer fes una predicció: què passa si w₁, w₂ i b es dupliquen?',
+ {def:['Sigmoid','converteix z, el resultat de la suma w₁·x₁ + w₂·x₂ + b, en un número ŷ entre 0 i 1.'],noloss:true,
+  story:'Totes les respostes són correctes, però n’està segura, la neurona? Fins ara només deia «baix» o «soprano». Ara la seva sortida ŷ és un número entre 0 i 1. <b>Volem que ŷ sigui a prop d’1 per a cada soprano i a prop de 0 per a cada baix.</b> Entre les línies discontínues, ŷ és entre 0.1 i 0.9: la neurona encara dubta.',task:'Primer fes una predicció: què passa si w₁, w₂ i b es dupliquen?',
   init(){base(L2,[1,0,-3]);S.sel=S.pts.reduce((b,p,i)=>p.c&&Math.abs(p.x-4.4)<Math.abs(S.pts[b].x-4.4)?i:b,100)}, // a soprano with ŷ near 0.8
   choices:['La recta es mou cap a les sopranos','La recta no es mou, i cada ŷ s’acosta més a 0 o a 1','La neurona encerta més respostes'],
   pick(i){
-    const p=S.pts[S.sel],y=()=>sig(zn(S.N[0],p)).toFixed(2),y0=y(),a=stats().loss;setN([2,0,-6]);const s=stats();
-    const t=`Has doblat w₁ i b (w₂ és zero), i cada z també s’ha doblat. Per a les sopranos, z és més positiva, perquè hi pesa més w₁·x₁. Per als baixos, z és més negativa, perquè hi pesa més b, que és negatiu. Per això la sigmoid allunya cada ŷ de 0.5 i l’acosta a 0 o a 1. La recta no s’ha mogut i l’accuracy continua al ${pct(s.acc)}. Per a la nota encerclada (${voice(p.c)}) l’objectiu és ${p.c}, i ŷ ha passat de ${y0} a ${y()}. La loss ha baixat de ${lf(a)} a ${lf(s.loss)}.`;
+    const p=S.pts[S.sel],y=()=>sig(zn(S.N[0],p)).toFixed(2),y0=y();setN([2,0,-6]);const s=stats();
+    const t=`Has doblat w₁ i b (w₂ és zero), i cada z també s’ha doblat. Per a les sopranos, z és més positiva, perquè hi pesa més w₁·x₁. Per als baixos, z és més negativa, perquè hi pesa més b, que és negatiu. Per això la sigmoid allunya cada ŷ de 0.5 i l’acosta a 0 o a 1. La recta no s’ha mogut i l’accuracy continua al ${pct(s.acc)}. Per a la nota encerclada (${voice(p.c)}) l’objectiu és ${p.c}, i ŷ ha passat de ${y0} a ${y()}.`;
     if(i!==1)Q.slips++;solve(t,i===1?'Predicció encertada':'Aquesta vegada no');
   }},
- {story:()=>`Tornem als weights inicials. Encara hi ha ${unsure()} notes amb ŷ entre 0.1 i 0.9.`,task:'Fes que ŷ superi 0.9 per a cada soprano i quedi per sota de 0.1 per a cada baix, amb tan pocs clics com puguis.',
-  show:'s',k3:'Clics',target:3,init:()=>base(L2,[1,0,-3]),auto:()=>wonAll()&&!unsure(),
+ {def:['Loss','un número que diu com de malament ho fa la neurona. Com més baix, millor.'],
+  story:()=>`Tornem als weights inicials. Encara hi ha ${unsure()} notes amb ŷ entre 0.1 i 0.9.`,task:'Fes que ŷ superi 0.9 per a cada soprano i quedi per sota de 0.1 per a cada baix, amb tan pocs clics com puguis.',
+  show:'s',k3:'Clics',target:3,init(){base(L2,[1,0,-3]);Q.data.start=stats().loss},auto:()=>wonAll()&&!unsure(),
   say:()=>{const n=unsure();return n?`Encara hi ha ${n} ${n>1?'notes':'nota'} entre les línies discontínues, amb ŷ entre 0.1 i 0.9.`:''},
-  hint:'Cada clic a «Tot ×2» fa la franja entre les línies discontínues la meitat d’ampla.',win:()=>`Ara cada ŷ és a prop del seu objectiu: 1 per a les sopranos i 0 per als baixos. La loss és només de ${lf(stats().loss)}.`},
- {story:()=>`Ara un baix canta un Do5 en falset (encerclat) i el pitch enganya la neurona: l’objectiu és ŷ = 0 i ella diu ŷ = ${sig(zn(S.N[0],S.pts[S.sel])).toFixed(2)}. És un error comès amb molta seguretat, i aquesta sola nota fa pujar la loss de ${lf(Q.data.before)} a ${lf(stats().loss)}. <b>Si alguns baixos canten en falset, la neurona no hauria d’estar tan segura ni decidir tan dràsticament entre 0 i 1.</b> Aquí w₂ = 0: com més gran és w₁, més es refia del pitch i més segura està.`,task:'Fins a quin punt s’ha de refiar del pitch? Troba la loss més baixa i confirma-la.',
+  hint:'Cada clic a «Tot ×2» fa la franja entre les línies discontínues la meitat d’ampla.',win:()=>`Ara cada ŷ és a prop del seu objectiu: 1 per a les sopranos i 0 per als baixos. L’accuracy ja era del 100% i no ha canviat, però la loss ha baixat de ${lf(Q.data.start)} a ${lf(stats().loss)}: també mira la seguretat.`}]},
+{name:'La màquina aprèn',
+ teach:'Entrenar una neurona és canviar w₁, w₂ i b a poc a poc, epoch rere epoch, perquè la loss baixi. Aquest mètode es diu gradient descent. Ningú no diu a la màquina on ha de posar la recta: només veu les notes i les respostes correctes. És la mateixa feina que has fet tu amb els controls, però feta automàticament.',
+ rounds:[
+ {def:['Epoch','una passada de l’entrenament per totes les notes.'],
+  story:()=>`Fins ara has mogut tu els controls. Ara ho farà la màquina. Comença amb una recta dolenta: encerta el ${pct(stats().acc)} de les notes i la loss és ${lf(stats().loss)}.`,
+  task:()=>Q.late?'Com ha trobat la recta, la màquina?':'Prem «Entrena» i mira com es mouen la recta, els controls i la corba de la loss.',
+  show:'w',curve:true,init(){base(L2,W0);Q.data={a:stats()}},
+  act:{t:'Entrena',run(){see('pbox');job(300,6,()=>{
+    const a=Q.data.a,s=stats();Q.late=true;
+    Q.fb=['',`En ${S.epoch} epochs, l’accuracy ha passat del ${pct(a.acc)} al ${pct(s.acc)} i la loss ha baixat de ${lf(a.loss)} a ${lf(s.loss)}.`];mission();see('mis');
+  })}},
+  choices:['Ha provat rectes a l’atzar fins que n’ha trobat una de bona','A cada epoch ha canviat una mica w₁, w₂ i b per fer baixar la loss','S’ha après de memòria la resposta de cada nota'],
+  pick(i,c){if(i===1)solve();else{c.state='wrong';bad(i?'La màquina només té tres números: w₁, w₂ i b. No hi caben les respostes de 200 notes.':'Mira la corba de la loss: baixa de manera contínua. Amb rectes a l’atzar, pujaria i baixaria.')}},
+  win:'Això és entrenar: molts canvis petits, i cadascun fa baixar una mica la loss.'}]},
+{name:'El nivell impossible',
+ teach:'Una recta pot deixar com a màxim tres dels quatre grups al costat correcte, i per això el 75% és el sostre d’una sola neurona. Aquest problema es diu XOR. Amb dues neurones, cadascuna separa un dels dos grups taronja. Un últim pas les combina: és moviment contrari si s’activa l’una o l’altra. Això ja és una petita xarxa amb una hidden layer, el tema de la pròxima app.',
+ rounds:[
+ {story:'Entrades noves: aquí x₁ i x₂ no són pitch i loudness. Cada punt és un moviment de dues veus. <b>x₁ és quant es mou la soprano i x₂ quant es mou el baix</b>, amunt o avall. Blau: moviment directe, totes dues en la mateixa direcció. Taronja: moviment contrari.',task:'Arriba al 100% amb una recta. Si creus que és impossible, arriba tan lluny com puguis i digues-ho.',
+  show:'w',free:'w1 w2 b line tip',init:()=>base(L4,[1,0,0]),
+  say:()=>`El teu rècord: ${pct(Q.best)}`,
+  act:{t:'És impossible',run(){
+    if(Q.best<74){Q.tries++;Q.fb=['bad',`Una recta encara pot superar el ${pct(Q.best)}. Primer troba’n el límit.`]}
+    else{Q.late=true;Q.fb=['','El teu rècord és del '+pct(Q.best)+', i aquest és el límit. Per què una recta no pot fer més?']}
+    mission();
+  }},
+  choices:['Hi ha massa poques notes per aprendre','Una sola recta no pot deixar mai els quatre grups al costat correcte','Els weights encara són massa petits'],
+  pick(i,c){if(i===1)solve();else{c.state='wrong';bad(i?'Uns weights més grans només fan que la neurona estigui més segura. La recta no canvia.':'Les notes noves caurien als mateixos quatre grups.')}},
+  hint:'Renuncia a un grup. Separa un grup taronja dels altres tres, amb la fletxa apuntant cap a ell.',
+  win:'Tres dels quatre grups és el màxim per a una recta: el 75%. Cal més d’una neurona.'},
+ {story:'Ara tens una segona neurona. Cadascuna té la seva recta i la seva fletxa. La resposta és moviment contrari si almenys una de les dues s’activa.',task:'Col·loca les dues rectes per encertar almenys el 98% dels moviments.',
+  show:'w',free:'w1 w2 b line tip',target:8,init:()=>base(L4,[1,0,-3.5,[3.5,0]],[-1,0,-3.5,[-3.5,0]]),auto:()=>stats().acc>=98,
+  hint:'Dona un grup taronja a cada neurona. Gira la fletxa fins que apunti cap a aquell grup, i després desplaça la recta entre aquell grup i els blaus.',
+  win:()=>`${pct(stats().acc)}. Dues neurones senzilles resolen juntes el que una sola no podia.`}]},
+// Optional challenges
+{name:'Una nota enganyosa',
+ teach:'L’accuracy compta igual un error dubtós que un error segur. La loss, no: equivocar-se amb seguretat costa molt. En aquest repte w₂ = 0, i fer créixer w₁ és refiar-se cada vegada més del pitch. Per això, amb una sola nota en falset, el w₁ més gran era una mala opció.',
+ rounds:[
+ {def:['Loss','un número que diu com de malament ho fa la neurona. Un error segur la fa pujar molt més que un error dubtós.'],
+  story:()=>`Un baix canta un Do5 en falset (encerclat) i el pitch enganya la neurona: l’objectiu és ŷ = 0 i ella diu ŷ = ${sig(zn(S.N[0],S.pts[S.sel])).toFixed(2)}. És un error comès amb molta seguretat, i aquesta sola nota fa pujar la loss de ${lf(Q.data.before)} a ${lf(stats().loss)}. <b>Si alguns baixos canten en falset, la neurona no hauria d’estar tan segura ni decidir tan dràsticament entre 0 i 1.</b> Aquí w₂ = 0: com més gran és w₁, més es refia del pitch i més segura està.`,task:'Fins a quin punt s’ha de refiar del pitch? Troba la loss més baixa i confirma-la.',
   show:'s',k3:'Clics',target:4,init(){base(L2,[8,0,-24]);Q.data.before=stats().loss;S.pts.push({x:5,y:1,c:0});S.sel=S.pts.length-1;Q.data.start=stats().loss},
   say:()=>`w₁ = ${f(S.N[0].w1)}: la neurona ${trust(S.N[0].w1)} del pitch. Loss actual: ${lf(stats().loss)}`,
   act:{t:'Aquesta és la loss més baixa',run(){
@@ -472,7 +521,8 @@ const LV=[
   }},
   hint:'No persegueixis les dues sopranos greus. Posa la recta a l’espai buit entre els dos grups grans, a prop del do central (Do4).',
   win:()=>`198 de 200, o sigui el 99%, és el màxim que pot aconseguir una recta aquí. Per encertar també les dues sopranos greus, la primera recta fallava ${Q.data.lost} baixos. És millor acceptar dos errors.`},
- {story:()=>`Ara, els tenors i les contralts. Els tenors canten al voltant del Fa♯3 i les contralts al voltant del Fa♯4, i per això moltes notes queden barrejades. Tu poses una recta i després la màquina s’entrena amb les mateixes 200 notes. La màquina arribarà al ${pct(Q.data.m.acc)}.`,task:()=>`Encerta més del ${pct(Q.data.m.acc)} de les notes i després deixa que la màquina s’entreni.`,
+ {def:['Accuracy i loss','l’accuracy compta les respostes correctes. La loss mira, a més, com de segura està la neurona.'],
+  story:()=>`Ara, els tenors i les contralts. Els tenors canten al voltant del Fa♯3 i les contralts al voltant del Fa♯4, i per això moltes notes queden barrejades. Tu poses una recta i després la màquina s’entrena amb les mateixes 200 notes. La màquina arribarà al ${pct(Q.data.m.acc)}.`,task:()=>`Encerta més del ${pct(Q.data.m.acc)} de les notes i després deixa que la màquina s’entreni.`,
   show:'w',free:'w1 w2 b line tip',target:12,curve:true,
   init(){base(L3,W3);const w=fit(W3,5000);setN(w);Q.data={m:stats()};setN(W3)},
   say:()=>{const s=stats();return s.acc>Q.data.m.acc?'Aquesta recta supera la màquina en accuracy. Deixa que s’entreni.':`La teva recta: ${s.ok} de 200 correctes. En necessites almenys ${Q.data.m.ok+1}.`},
@@ -488,7 +538,8 @@ const LV=[
   choices:['La màquina ha parat massa aviat','Les notes fortes sempre són de contralt','El loudness no ajuda a distingir un tenor d’una contralt'],
   pick(i,c){if(i===2)solve();else{c.state='wrong';bad(i?'Mira els punts: les notes fortes, a la part alta del pla, són blaves tan sovint com taronja.':'Entrenar més no ho canvia. Els weights ja s’han estabilitzat.')}},
   win:'Ningú no ha dit a la màquina que ignorés el loudness. Ho ha descobert a partir de les notes.'},
- {story:()=>`La màquina s’atura al ${pct(stats().acc)}. Voldria arribar al 100%.`,task:'Dos d’aquests canvis fan possible el 100%. Troba’ls tots dos.',
+ {def:['Learning rate','com de gran és el canvi dels weights a cada epoch.'],
+  story:()=>`La màquina s’atura al ${pct(stats().acc)}. Voldria arribar al 100%.`,task:'Dos d’aquests canvis fan possible el 100%. Troba’ls tots dos.',
   k3:'Epoch',init(){base(L3,W3);setN(fit(W3,5000));Q.data={n:0}},
   choices:['Un learning rate deu vegades més alt','Veus separades tres octaves en lloc d’una','Deu vegades més epochs','Cada cantant es queda a prop de la seva nota central'],
   pick(i,c){
@@ -501,27 +552,11 @@ const LV=[
     });
   },
   win:'Tots dos canvis són a les notes, no a l’entrenament. Quan dos grups se superposen, un entrenament millor no els pot separar.'}]},
-{name:'El nivell impossible',
- teach:'Una recta pot deixar com a màxim tres dels quatre grups al costat correcte, i per això el 75% és el sostre d’una sola neurona. Aquest problema es diu XOR. Amb dues neurones, cadascuna fa una feina senzilla: l’una sent quan les veus se separen i l’altra, quan s’acosten. Un últim pas les combina: és moviment contrari si s’activa l’una o l’altra. Això ja és una petita xarxa amb una hidden layer, el tema de la pròxima app.',
+{name:'Què sent cada neurona?',
+ teach:'Cada neurona d’una hidden layer pot fer una feina senzilla. Aquí, l’una sent quan les veus se separen i l’altra, quan s’acosten. Un últim pas les combina: és moviment contrari si s’activa l’una o l’altra.',
  rounds:[
- {story:'Entrades noves: aquí x₁ i x₂ no són pitch i loudness. Cada punt és un moviment de dues veus. <b>x₁ és quant es mou la soprano i x₂ quant es mou el baix</b>, amunt o avall. Blau: moviment directe, totes dues en la mateixa direcció. Taronja: moviment contrari.',task:'Arriba al 100% amb una recta. Si creus que és impossible, arriba tan lluny com puguis i digues-ho.',
-  show:'w',free:'w1 w2 b line tip',init:()=>base(L4,[1,0,0]),
-  say:()=>`El teu rècord: ${pct(Q.best)}`,
-  act:{t:'És impossible',run(){
-    if(Q.best<74){Q.tries++;Q.fb=['bad',`Una recta encara pot superar el ${pct(Q.best)}. Primer troba’n el límit.`]}
-    else{Q.late=true;Q.fb=['','El teu rècord és del '+pct(Q.best)+', i aquest és el límit. Per què una recta no pot fer més?']}
-    mission();
-  }},
-  choices:['Hi ha massa poques notes per aprendre','Una sola recta no pot deixar mai els quatre grups al costat correcte','Els weights encara són massa petits'],
-  pick(i,c){if(i===1)solve();else{c.state='wrong';bad(i?'Uns weights més grans només fan que la neurona estigui més segura. La recta no canvia.':'Les notes noves caurien als mateixos quatre grups.')}},
-  hint:'Renuncia a un grup. Separa un grup taronja dels altres tres, amb la fletxa apuntant cap a ell.',
-  win:'Tres dels quatre grups és el màxim per a una recta: el 75%. Cal més d’una neurona.'},
- {story:'Ara tens una segona neurona. Cadascuna té la seva recta i la seva fletxa. La resposta és moviment contrari si almenys una de les dues s’activa.',task:'Col·loca les dues rectes per encertar almenys el 98% dels moviments.',
-  show:'w',free:'w1 w2 b line tip',target:8,init:()=>base(L4,[1,0,-3.5,[3.5,0]],[-1,0,-3.5,[-3.5,0]]),auto:()=>stats().acc>=98,
-  hint:'Dona un grup taronja a cada neurona. Gira la fletxa fins que apunti cap a aquell grup, i després desplaça la recta entre aquell grup i els blaus.',
-  win:()=>`${pct(stats().acc)}. Dues neurones senzilles resolen juntes el que una sola no podia.`},
- {story:'Fes clic en uns quants punts taronja i escolta les dues veus: <b>el baix sona a l’esquerra i la soprano, a la dreta</b> (millor amb auriculars). El panell de les dues neurones mostra quina s’activa.',task:'Què sent la teva neurona A?',
-  init(){const w=Q.data.two;base(L4,...(w||[[1,-1,-2],[-1,1,-2]]))},
+ {story:'Dues neurones separen el moviment contrari (taronja) del moviment directe (blau). Fes clic en uns quants punts taronja i escolta les dues veus: <b>el baix sona a l’esquerra i la soprano, a la dreta</b> (millor amb auriculars). El panell de les dues neurones mostra quina s’activa.',task:'Què sent la neurona A?',
+  open:true,init:()=>base(L4,[1,-1,-2],[-1,1,-2]),
   choices:['Les veus se separen','Totes dues veus pugen','Les veus s’acosten'],
   pick(i,c){
     const n=S.N[0],apart=n.w1-n.w2>0,k=apart?0:2; // apart: it fires when the soprano goes up and the bass down
@@ -539,7 +574,7 @@ function load(lv,rd){
   S.run=false;S.job=null;cancelAnimationFrame(raf);$('train').textContent='Entrena';$('train').setAttribute('aria-pressed','false');
   if(rd===0)Object.assign(Q,{slips:0,data:{}});
   Object.assign(Q,{lv,rd,moves:0,solved:false,tries:0,best:0,late:false,fb:null,showHint:false});
-  S.drag=null;S.hover=-1;shuf=rng(99);clearHist();
+  $('nd').open=lv===LAB||!!LV[lv].rounds[rd].open;S.drag=null;S.hover=-1;shuf=rng(99);clearHist();
   if(lv<LAB){const r=R();r.st=[];r.init();Q.best=stats().acc;Q.story=val(r.story)}
   else{S.ghost=null;S.mark=[];S.tall=1;if(S.N.length>1)setN([1,0,0])}
   save.lv=lv;store();nav();mission();layout();render();
@@ -549,11 +584,12 @@ function solve(t,title){
   const r=R(),lastRd=Q.rd===LV[Q.lv].rounds.length-1;
   if(r.target&&Q.moves>r.target)Q.slips++;
   Q.solved=true;Q.fb=['ok',t||val(r.win),title||'Resolt'];
-  if(S.N.length>1)Q.data.two=S.N.map(n=>[n.w1,n.w2,n.b,n.anc.slice()]);
   if(lastRd){save.stars[Q.lv]=Math.max(save.stars[Q.lv],starsNow());store();nav();learnt()}
   jingle(lastRd);mission();render();
   const b=$('next');if(b){b.focus({preventScroll:true});const q=b.getBoundingClientRect();if(q.bottom<0||q.bottom>innerHeight)$('mis').scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})}
 }
+// Scroll to an element if part of it is off the screen (on a phone, the plane is below the task).
+const see=id=>{const q=$(id).getBoundingClientRect();if(q.top<0||q.bottom>innerHeight)$(id).scrollIntoView({behavior:calm()?'auto':'smooth',block:id==='mis'?'start':'center'})};
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 // One finished change of a slider, a drag or a scale press.
 function moved(){
@@ -575,14 +611,14 @@ function mission(){
     M.innerHTML=`<p class="mtop"><span>Sense objectius, tots els controls</span></p><h2>Laboratori lliure</h2><div class="choir">${choir()}</div><p>Tria les notes, mou la recta o prem «Entrena». Fes clic en un punt per sentir-lo.</p><p class="note" style="margin:0">Prova les situacions dels nivells amb els teus ajustos: més dispersió, un altre learning rate o unes quantes notes afegides a mà.</p>`;return;
   }
   const l=LV[Q.lv],r=R(),n=l.rounds.length,end=Q.solved&&Q.rd===n-1,busy=!!S.job;
-  const head=`<p class="mtop"><span>Nivell ${Q.lv+1}, ronda ${Q.rd+1} de ${n}</span>${end?'':`<span>${star(starsNow())} possibles</span>`}</p><h2>${l.name}</h2>`;
+  const head=`<p class="mtop"><span>${Q.lv<MAIN?`Nivell ${Q.lv+1}`:'Per aprofundir'}${n>1?`, ronda ${Q.rd+1} de ${n}`:''}</span>${end?'':`<span>${star(starsNow())} possibles</span>`}</p><h2>${l.name}</h2>`;
   const fb=Q.fb?`<div class="fb ${Q.fb[0]}" aria-live="polite">${Q.fb[0]?`<b class="t">${Q.fb[2]||(Q.fb[0]==='ok'?'Sí':'Encara no')}</b>`:''}${Q.fb[1]}</div>`:'';
   if(end){
-    M.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${l.teach}</p><div class="btns"><button class="primary" id="next">${Q.lv<LAB-1?'Nivell següent':'Obre el laboratori lliure'}</button><button id="again">Torna a jugar aquest nivell</button></div>`;
+    M.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${l.teach}</p><div class="btns"><button class="primary" id="next">${Q.lv===MAIN-1||Q.lv===LAB-1?'Obre el laboratori lliure':Q.lv<MAIN?'Nivell següent':'Repte següent'}</button>${Q.lv===MAIN-1?'<button id="deep">Per aprofundir</button>':''}<button id="again">${Q.lv<MAIN?'Torna a jugar aquest nivell':'Torna a jugar aquest repte'}</button></div>`;
   }else{
     const ch=r.choices&&(!r.act||Q.late)?`<div class="pick">${r.choices.map((t,i)=>{const s=r.st[i]?.state||'';return`<button data-c="${i}" class="${s}" ${busy||Q.solved||s?'disabled':''}>${t}</button>`}).join('')}</div>`:'';
     const canHint=r.hint&&!Q.solved&&(Q.tries||r.target&&Q.moves>=r.target);
-    M.innerHTML=`${head}<div class="choir">${choir()}</div><p>${Q.story}</p><p class="task">${val(r.task)}</p>${r.goals?goals(r):''}${ch}${fb}${Q.showHint&&!Q.solved?`<div class="fb"><b class="t">Pista</b>${r.hint}</div>`:''}<div class="btns">${Q.solved?`<button class="primary" id="next">Ronda següent</button>`:`${r.act&&!Q.late?`<button class="primary" id="actb" ${busy?'disabled':''}>${r.act.t}</button>`:''}${canHint&&!Q.showHint?'<button id="hintb">Mostra una pista</button>':''}${r.show&&r.free||r.show==='s'?`<button id="redo" ${busy?'disabled':''}>Torna a començar la ronda</button>`:''}`}</div>${busy?'<p class="note">La màquina s’està entrenant…</p>':''}`;
+    M.innerHTML=`${head}<div class="choir">${choir()}</div>${r.def?`<p class="def"><b>${r.def[0]}:</b> ${r.def[1]}</p>`:''}<p>${Q.story}</p><p class="task">${val(r.task)}</p>${r.goals?goals(r):''}${ch}${fb}${Q.showHint&&!Q.solved?`<div class="fb"><b class="t">Pista</b>${r.hint}</div>`:''}<div class="btns">${Q.solved?`<button class="primary" id="next">Ronda següent</button>`:`${r.act&&!Q.late?`<button class="primary" id="actb" ${busy?'disabled':''}>${r.act.t}</button>`:''}${canHint&&!Q.showHint?'<button id="hintb">Mostra una pista</button>':''}${r.show&&r.free||r.show==='s'?`<button id="redo" ${busy?'disabled':''}>Torna a començar la ronda</button>`:''}`}</div>${busy?'<p class="note">La màquina s’està entrenant…</p>':''}`;
   }
 }
 const goals=r=>`<ul class="goals" aria-live="polite">${r.goals.map((g,i)=>`<li class="${Q.data.done[i]?'done':''}"><span>${Q.data.done[i]||g.t}</span></li>`).join('')}</ul>`;
@@ -593,21 +629,23 @@ $('mis').addEventListener('click',e=>{
     const i=+b.dataset.c;if(S.job||Q.solved)return;
     r.pick(i,r.st[i]=r.st[i]||{});if(!Q.solved){mission();render();$('mis').querySelector(`[data-c="${i}"]:enabled`)?.focus({preventScroll:true})}
   }
-  else if(b.id==='next'){Q.rd<(LV[Q.lv]?.rounds.length||0)-1?load(Q.lv,Q.rd+1):load(Q.lv+1,0);const t=$('lab').getBoundingClientRect().top;if(t<0)$('lab').scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})}
+  else if(b.id==='next'){Q.rd<(LV[Q.lv]?.rounds.length||0)-1?load(Q.lv,Q.rd+1):load(Q.lv===MAIN-1?LAB:Q.lv+1,0);const t=$('lab').getBoundingClientRect().top;if(t<0)$('lab').scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})}
+  else if(b.id==='deep')load(MAIN,0);
   else if(b.id==='again')load(Q.lv,0);
   else if(b.id==='redo')load(Q.lv,Q.rd);
   else if(b.id==='hintb'){Q.showHint=true;mission()}
   else if(b.id==='actb'){r.act.run();render()}
 });
 function nav(){
-  const t=save.stars.reduce((a,b)=>a+b,0);
-  $('levels').innerHTML=LV.map((l,i)=>`<button data-l="${i}" aria-current="${i===Q.lv}"><b>${i+1}. ${l.name}</b>${star(save.stars[i])}</button>`).join('')+`<button data-l="${LAB}" aria-current="${Q.lv===LAB}"><b>Laboratori lliure</b>${t} de ${3*LAB} estrelles</button><button id="snd" aria-pressed="${save.sound}">So ${save.sound?'activat':'desactivat'}</button>`;
+  const t=save.stars.slice(0,MAIN).reduce((a,b)=>a+b,0);
+  const level=(l,i)=>`<button data-l="${i}" aria-current="${i===Q.lv}"><b>${i<MAIN?i+1+'. ':''}${l.name}</b>${star(save.stars[i])}</button>`,all=LV.map(level);
+  $('levels').innerHTML=all.slice(0,MAIN).join('')+`<button data-l="${LAB}" aria-current="${Q.lv===LAB}"><b>Laboratori lliure</b>${t} de ${3*MAIN} estrelles</button><button id="snd" aria-pressed="${save.sound}">So ${save.sound?'activat':'desactivat'}</button><p>Per aprofundir (opcional, més difícil)</p>`+all.slice(MAIN).join('');
 }
 $('levels').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.id==='snd'){save.sound=!save.sound;store();nav();$('snd').focus()}else{load(+b.dataset.l,0);$('levels').querySelector(`[data-l="${b.dataset.l}"]`).focus()}
 });
-function learnt(){$('learnt').innerHTML=LV.map((l,i)=>`<div class="card"><h3>${i+1}. ${l.name}</h3>${save.stars[i]?`<p>${l.teach}</p>`:`<p class="no">Resol el nivell ${i+1} per llegir-ho.</p>`}</div>`).join('')}
+function learnt(){$('learnt').innerHTML=LV.map((l,i)=>`<div class="card"><h3>${i<MAIN?i+1+'. ':''}${l.name}</h3>${save.stars[i]?`<p>${l.teach}</p>`:`<p class="no">${i<MAIN?`Resol el nivell ${i+1} per llegir-ho.`:'Repte opcional. Resol-lo per llegir-ho.'}</p>`}</div>`).join('')}
 
 // ---------- which controls a round shows ----------
 const can=k=>Q.lv===LAB||!S.job&&(' '+(R().free||'')+' ').includes(' '+k+' ');
@@ -868,6 +906,8 @@ function render(){
   $('lgd').hidden=$('lgy').hidden=S.act!=='sigmoid'||S.N.length>1;$('lgg').hidden=!S.ghost;
   $('acc').textContent=s.n?pct(s.acc):'–';$('accn').textContent=s.ok+' de '+s.n+' correctes';
   $('loss').textContent=ls&&s.n?lf(s.loss):'–';$('lossn').textContent=ls?'com més baixa, millor':S.N.length>1?'dues neurones':'amb step no n’hi ha';
+  $('lossbox').hidden=!lab&&(!ls||!!r.noloss);$('strip').classList.toggle('two',$('lossbox').hidden);
+  $('lgz').textContent=lab?'Recta divisòria, z = 0':'Recta divisòria';
   const ep=lab||r.k3==='Epoch'||S.job||S.epoch;
   $('k3').textContent=ep?'Epoch':r.k3||(r.target||r.free?'Jugades':'Estrelles');
   $('v3').innerHTML=ep?S.epoch:r.target||r.free?Q.moves:star(starsNow());

@@ -21,6 +21,8 @@ For `latent_space_faces.html` the user said (2026-12-21): "maybe to create a gam
 ## 2. Game rules (from the user's feedback)
 - **Few, essential rounds:** about 4 levels of 2–3 rounds each, plus a free lab with every control.
 - **A little thinking in every level.** At least one round asks the student to work something out before acting or before seeing the result: compute one gradient descent step, predict what the loss will do, say which link of a chain is 0. A short calculation or a reason, not a long exercise.
+- **Let the student live the key idea** (user, 2026-12-25, about `loss_landscape_game.html`). Finding given values mechanically teaches nothing. The student must feel why the idea is useful: for example, lowering the loss solves the problem, and the slope guides the descent. Avoid calculations in the main path; put them in an optional challenge.
+- **Never ask for a failure.** Give a real goal, and let oscillation, a trapped run or a bad fit appear as a natural consequence of the student's choices (user, 2026-12-25).
 - **Solved with controls.** Each round is solved by moving sliders, drawing, training or trying sizes. Use multiple choice only for predictions and "why" questions:
   - The right answer states the concept in plain words, for example "tenir més dades d'entrenament evita l'overfitting".
   - Each wrong answer can be disproved with something on screen.

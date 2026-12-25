@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cap al fons</title>
-<meta name="claude:search" content="Un joc de dos nivells sobre la loss i el gradient descent. Els alumnes mouen una weight i miren com canvien la loss, la tangent i els tres càlculs (forward pass, backward pass i update), calculen el pendent amb el backpropagation, trien el learning rate per arribar al fons en un sol pas, busquen la millor recta en un paisatge de la loss en 3D i proven learning rates massa petits i massa grans. Inclou un laboratori lliure. In Catalan: loss landscape game, gradient descent, backpropagation, chain rule, learning rate, 3D surface.">
+<meta name="claude:search" content="Un joc de dos nivells sobre la loss i el gradient descent. Els alumnes fan baixar la loss d’un problema tapat, baixen amb boira sense el pendent i amb el pendent, busquen la millor recta en un paisatge de la loss en 3D, i proven un learning rate constant i un que baixa en una loss amb un mínim local i un mínim global. El càlcul del pendent amb el backpropagation és un repte opcional.">
 <style>
 /* Same family as loss_landscape.html and the other games: same colour tokens, mission card, scoreboard.
-   New here: a 3D view of the loss surface next to the top-view map, and the three calculations of one step (from backpropagation_example.html).
+   New here: round 1.1 with covered points, the fog of round 1.2, the runs chart of round 2.2, a 3D view of the loss surface next to the top-view map, and the three calculations of one step (from backpropagation_example.html).
    LAYOUT laptop: mission and controls | scoreboard, 3D view and loss chart | map, data and chain; 720px: mission, then stage | controls, then side (one weight: side goes under the controls); phone: one column */
 :root{color-scheme:light;--bg:#faf9f5;--card:#ffffff;--ink:#1a1a1a;--muted:#666666;--border:rgba(11,11,11,.12);--neutral:#f0eee6;--grid:#e6e3da;--axis:#b5b5b5;--blue:#257de0;--orange:#f47230;--bink:#1d64b8;--oink:#b9481a;--red:#c93a3b;--green:#008a17;--gold:#966300}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1f1e1d;--card:#262624;--ink:#efefef;--muted:#a3a3a3;--border:rgba(255,255,255,.12);--neutral:#30302e;--grid:#353533;--axis:#5a5a58;--blue:#4b9cf0;--orange:#ef7a3c;--bink:#7ab6f5;--oink:#f39a66;--red:#eb6263;--green:#2fbf47;--gold:#f0b93a}}
@@ -38,6 +38,10 @@ button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visi
 .levels b{display:block;font-weight:600}
 .st{color:var(--gold);letter-spacing:.08em;white-space:nowrap}
 [aria-current=true] .st{color:inherit}
+
+.levels p{grid-column:1/-1;margin:4px 0 0;font-size:14px;color:var(--muted)}
+.jump{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.jump button{padding:6px 4px;line-height:1.2}
 
 .lab{display:grid;gap:16px;grid-template-columns:320px minmax(0,1fr) 340px;grid-template-rows:auto 1fr;grid-template-areas:"mis stage side" "ctl stage side";align-items:start}
 .mis{grid-area:mis}.stage{grid-area:stage;display:grid;gap:16px}.ctl{grid-area:ctl}.side{grid-area:side;display:grid;gap:16px}
@@ -87,6 +91,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visi
 .sw.tan{border-top:2px dashed var(--muted)}
 .sw.blue{border-top:2.5px solid var(--blue)}
 .sw.red{border-top:1.5px solid var(--red)}
+.sw.min{border-top:1.5px dashed var(--muted)}
 .eqn{font-size:14px;margin:8px 2px 0;overflow-wrap:anywhere}
 .cap{font-size:14px;color:var(--muted);margin:4px 0 2px}
 .fig{position:relative;height:220px}
@@ -155,12 +160,17 @@ h1{font-size:32px}
 .learnt{grid-template-columns:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* round 1.1: only the covered points, in the middle */
+@media (min-width:1200px){.lab.noside{grid-template-columns:320px minmax(0,1fr);grid-template-areas:"mis stage" "ctl stage"}}
+.lab.noside .side{display:none}
+.lab.noside #datacard .fig{height:380px}
+@media (max-width:719px){.lab.noside #datacard .fig{height:300px}}
 </style>
 </head>
 <body>
 <main>
 <h1>Cap al fons</h1>
-<p class="sub">Entrenar un model és baixar per un paisatge. Cada combinació de weights té una <b>loss</b>, un número que diu com d’equivocat va el model, i el <b>gradient descent</b> la fa baixar a passos, sentint només el pendent del lloc on és. Dos nivells amb models petits de veritat. Els punts són inventats.</p>
+<p class="sub">Entrenar un model és baixar per un paisatge. Cada combinació de weights té una <b>loss</b>, un número que diu com d’equivocat va el model, i el <b>gradient descent</b> la fa baixar a passos, sentint només el pendent del lloc on és. Dos nivells amb models petits de veritat, i un repte opcional per aprofundir. Els punts són inventats.</p>
 
 <nav class="levels" id="levels" aria-label="Nivells"></nav>
 
@@ -186,16 +196,20 @@ h1{font-size:32px}
       </div>
     </div>
     <div class="card pcard" id="curvecard">
-      <h3>Loss L(w) = (2w − 4)²</h3>
+      <h3 id="cch">Loss L(w) = (2w − 4)²</h3>
       <p class="hint" id="chint">El pendent de la tangent és la derivada, dL/dw.</p>
-      <div class="legend" style="margin:0 2px 6px">
-        <span><i class="sw blue"></i>Corba de la loss</span>
-        <span id="lgtan"><i class="sw tan"></i>Tangent</span>
+      <div class="legend" id="clg" style="margin:0 2px 6px">
+        <span id="lgcurve"><i class="sw blue"></i>Corba de la loss</span>
+        <span id="lgtan"><i class="sw tan"></i>Pendent (tangent)</span>
         <span><i class="dot"></i>w ara</span>
         <span id="lgprev"><i class="gdot"></i>Passos anteriors</span>
       </div>
       <div class="fig tall"><canvas id="cc" role="img" aria-label="Paràbola de la loss L segons la weight w, amb el fons a w = 2, el punt on és el model ara i la seva tangent"></canvas></div>
       <p class="cap" id="chov"></p>
+    </div>
+    <div class="card pcard" id="c2card">
+      <h3 id="c2h"></h3>
+      <div class="fig"><canvas id="c2" role="img" aria-label="La corba de la loss del primer descens, amb els salts que has fet sense veure el pendent"></canvas></div>
     </div>
     <div class="card" id="dercard">
       <h3>El pendent, dL/dw</h3>
@@ -212,7 +226,7 @@ h1{font-size:32px}
   <div class="card ctl" id="ctl">
     <div class="grp" id="gm">
       <h3>Model</h3>
-      <div class="seg" id="model" role="group" aria-label="Model"><button data-k="one">Una weight</button><button data-k="line">Recta</button><button data-k="relu">Neurona ReLU</button></div>
+      <div class="seg" id="model" role="group" aria-label="Model"><button data-k="one">Una weight</button><button data-k="line">Recta</button><button data-k="relu">Neurona ReLU</button><button data-k="wave">Ona</button></div>
     </div>
     <div class="grp" id="gw">
       <h3 id="gwh">Weights</h3>
@@ -220,10 +234,15 @@ h1{font-size:32px}
       <div class="row" id="rb"><div class="rl"><label for="b">b, el bias</label><output id="bv" for="b"></output></div><input type="range" id="b" step="0.05"></div>
       <p class="note" id="wnote"></p>
     </div>
+    <div class="grp" id="gj">
+      <h3>Mou la bola</h3>
+      <div class="jump" id="jump"><button data-d="-1">← Salt llarg</button><button data-d="-0.25">← Salt curt</button><button data-d="0.25">Salt curt →</button><button data-d="1">Salt llarg →</button></div>
+    </div>
     <div class="grp" id="gt">
       <h3>Entrenament</h3>
       <div class="row" id="rlr"><div class="rl"><label for="lr">Learning rate η</label><output id="lrv" for="lr"></output></div>
         <div class="lrrow"><button id="lrm" aria-label="Learning rate més petit">−</button><input type="range" id="lr"><button id="lrp" aria-label="Learning rate més gran">+</button></div></div>
+      <div class="row" id="rde"><div class="rl"><label for="de">Baixada de η a cada epoch</label><output id="dev" for="de"></output></div><input type="range" id="de" min="0" max="40" step="1"></div>
       <div class="seg" id="speed" role="group" aria-label="Velocitat de l’entrenament"><button data-k="slow">Lenta</button><button data-k="normal">Normal</button><button data-k="fast">Ràpida</button></div>
       <div class="btns"><button class="primary" id="train" aria-pressed="false">Entrena</button><button id="one">1 pas</button><button id="back">Torna a l’inici</button></div>
       <p class="note" id="tnote"></p>
@@ -246,12 +265,21 @@ h1{font-size:32px}
     <div class="card" id="datacard">
       <h3>Els punts i el model</h3>
       <div class="fig"><canvas id="dc" role="img" aria-label="Els punts de les dades, la predicció del model i els errors"></canvas></div>
-      <div class="legend">
+      <div class="legend" id="dlg">
         <span><i class="bdot"></i>Punts (x, y)</span>
         <span><i class="sw"></i>Predicció ŷ</span>
         <span><i class="sw red"></i>Errors e = ŷ − y</span>
       </div>
       <p class="eqn" id="deq"></p>
+    </div>
+    <div class="card" id="runscard">
+      <h3>Les teves runs</h3>
+      <div class="fig"><canvas id="rc" role="img" aria-label="Cada run segons el seu learning rate i la loss dels últims 6 passos"></canvas></div>
+      <p class="cap">Cada marca és una run: la loss dels últims 6 passos. Una barra llarga vol dir que la loss encara puja i baixa.</p>
+    </div>
+    <div class="card" id="etacard">
+      <h3>El learning rate a cada epoch</h3>
+      <div class="fig short"><canvas id="ec" role="img" aria-label="El learning rate a cada epoch: baixa segons el control «Baixada de η»"></canvas></div>
     </div>
     <div class="card" id="excard">
       <h3>L’exemple: x = 2, y = 4</h3>
@@ -279,15 +307,14 @@ h1{font-size:32px}
 <script>
 (()=>{
 const $=id=>document.getElementById(id);
-const FONT='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',GN=110,NG=44,LAB=2;
-const VIEW={one:{W:[-1,5],B:[-1,1]},line:{W:[-2,4],B:[-3,3]},relu:{W:[-3,3],B:[-3,3]}};
+const FONT='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',GN=110,NG=44,MAIN=2,LAB=3; // levels 0 and 1, the optional challenge 2, the free lab 3
+const VIEW={one:{W:[-1,5],B:[-1,1]},fitA:{W:[-3,3],B:[-1,1]},fitB:{W:[-3,3],B:[-1,1]},fitC:{W:[-3,3],B:[-1,1]},wave:{W:[-1,4.5],B:[-1,1]},line:{W:[-2,4],B:[-3,3]},relu:{W:[-3,3],B:[-3,3]}};
 const SOFT={line:6,relu:1.5};                 // 3D height: K·(1 − e^(−L/K)), true loss near the bottom, high peaks flattened
-const S={model:'one',lr:.1,speed:'normal',w:0,b:0,start:[0,0],tr:[],epoch:0,run:false,job:null,msg:'',over:false,sel:-1,az:-.35,el:.62,drag:null};
+const S={model:'one',lr:.1,dec:1,speed:'normal',w:0,b:0,start:[0,0],tr:[],epoch:0,run:false,job:null,msg:'',over:false,sel:-1,az:-.35,el:.62,drag:null};
 const Q={lv:0,rd:0,moves:0,slips:0,solved:false,tries:0,fb:null,showHint:false,late:false,data:{}};
-let T={},raf=0,last=0,save={stars:[0,0],lv:0};
-try{save=Object.assign(save,JSON.parse(localStorage.getItem('cap-al-fons')||'{}'))}catch(e){}
-if(save.stars.length>LAB){save.stars=save.stars.slice(0,LAB);save.lv=0} // saved by the first version, with 4 levels
-const store=()=>{try{localStorage.setItem('cap-al-fons',JSON.stringify(save))}catch(e){}};
+let T={},raf=0,last=0,save={stars:[0,0,0],lv:0};
+try{save=Object.assign(save,JSON.parse(localStorage.getItem('cap-al-fons-2')||'{}'))}catch(e){}
+const store=()=>{try{localStorage.setItem('cap-al-fons-2',JSON.stringify(save))}catch(e){}};
 
 // ---------- numbers ----------
 function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -301,23 +328,36 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
 const fLog=v=>{const e=Math.round(Math.log10(v));return e>=-3&&e<=3?String(+(10**e).toPrecision(1)):'10'+String(e).split('').map(ch=>SUP[ch]).join('')};
 
-// ---------- the three models ----------
+// ---------- the models ----------
 // one:  ŷ = w·x with one example x = 2, y = 4 (the back-propagation page)
 // line: ŷ = w·x + b on 30 points around y = x (the loss landscape lab)
 // relu: ŷ = relu(w·x + b) on 24 points shaped like a V
+// fit:  ŷ = w·x on 14 points around a line through 0; fitA, fitB and fitC only differ in the best w
+// wave: ŷ = sin(w·x) on 24 points around sin(2x): a loss with a local minimum and a deeper, global one
 let P=[],ST={},C=null;
+const FIT={fitA:[1.4,21],fitB:[-1,22],fitC:[.75,23]}; // best w, seed
+const is1=()=>S.model!=='line'&&S.model!=='relu',isFit=()=>S.model in FIT; // is1: a model with one weight
 const CACHE={};
 function genLine(){const r=rng(7932),p=[];for(let i=0;i<30;i++){const x=gauss(r),g=gauss(r);p.push({x,y:x+.5*g})}return p}
 function genRelu(){const r=rng(11),p=[];for(let i=0;i<24;i++){const x=-2+4*i/23;p.push({x,y:1.5*Math.max(0,x-.5)+Math.max(0,-x-.5)+.15*gauss(r)})}return p}
+function genFit(ws,seed){ // the noise has no slope of its own, so the best w is exactly ws
+  const r=rng(seed),x=[],e=[];for(let i=0;i<14;i++){x.push(-2+4*i/13);e.push(.5*gauss(r))}
+  const k=x.reduce((s,v,i)=>s+v*e[i],0)/x.reduce((s,v)=>s+v*v,0);
+  return x.map((v,i)=>({x:v,y:ws*v+e[i]-k*v}));
+}
+function genWave(){const r=rng(1),p=[];for(let i=0;i<24;i++){const x=2*i/23;p.push({x,y:Math.sin(2*x)+.08*gauss(r)})}return p}
 function lossAt(w,b){
   if(S.model==='one'){const e=2*w-4;return e*e}
   let L=0;
+  if(isFit()){for(const p of P){const e=w*p.x-p.y;L+=e*e}return L/P.length}
+  if(S.model==='wave'){for(const p of P){const e=Math.sin(w*p.x)-p.y;L+=e*e}return L/P.length}
   if(S.model==='line')for(const p of P){const e=w*p.x+b-p.y;L+=e*e}
   else for(const p of P){const z=w*p.x+b,e=(z>0?z:0)-p.y;L+=e*e}
   return L/P.length;
 }
 function grad(w,b){
   if(S.model==='one')return[2*(2*w-4)*2,0];
+  if(is1()){let g=0;for(const p of P)g+=isFit()?2*(w*p.x-p.y)*p.x:2*(Math.sin(w*p.x)-p.y)*Math.cos(w*p.x)*p.x;return[g/P.length,0]}
   let gw=0,gb=0;const lin=S.model==='line';
   for(const p of P){const z=w*p.x+b;if(lin||z>0){const e=z-p.y;gw+=2*e*p.x;gb+=2*e}}
   return[gw/P.length,gb/P.length];
@@ -336,6 +376,12 @@ function statsRelu(){
   }
   ms.sort((p,q)=>p.L-q.L);
   return{mins:ms,w:ms[0].w,b:ms[0].b,Lmin:ms[0].L,plateau:P.reduce((s,p)=>s+p.y*p.y,0)/P.length};
+}
+function statsWave(){ // scan w for the two minima and the top between them
+  const ms=[];let top=0;
+  for(let w=-.5;w<3.5;w+=.001){const a=lossAt(w-.001),b=lossAt(w),c=lossAt(w+.001);if(b<a&&b<c)ms.push({w,b:0,L:b});if(b>a&&b>c)top=w}
+  ms.sort((p,q)=>p.L-q.L);
+  return{mins:ms,w:ms[0].w,b:0,Lmin:ms[0].L,top};
 }
 function gridL(n,corner){
   const V=VIEW[S.model],L=new Float64Array(n*n),fr=k=>corner?k/(n-1):(k+.5)/n;
@@ -356,9 +402,9 @@ function useModel(m){
   S.model=m;
   if(!CACHE[m]){
     const c=CACHE[m]={};
-    P=c.P=m==='line'?genLine():m==='relu'?genRelu():[];
-    ST=c.ST=m==='line'?statsLine():m==='relu'?statsRelu():{w:2,b:0,Lmin:0,mins:[]};
-    if(m!=='one'){
+    P=c.P=m==='line'?genLine():m==='relu'?genRelu():m==='wave'?genWave():m in FIT?genFit(...FIT[m]):[];
+    ST=c.ST=m==='line'?statsLine():m==='relu'?statsRelu():m==='wave'?statsWave():m in FIT?{w:FIT[m][0],b:0,Lmin:lossAt(FIT[m][0]),mins:[]}:{w:2,b:0,Lmin:0,mins:[]};
+    if(!is1()){
       c.map=gridL(GN,false);c.g3=gridL(NG+1,true);
       const q=m==='line'?1.6:1.22,hi=Math.min(80,Math.max(...c.map.L)),lev=[];
       for(let v=ST.Lmin*q;v<hi;v*=q)lev.push(v);
@@ -376,22 +422,30 @@ function classify(w,b){ // which valley the run ended in
 const VALLEY={right:'la vall del braç dret',flat:'la vall de la recta plana',left:'la vall del braç esquerre',dead:'la plana'};
 
 // ---------- training ----------
-function resetTrail(){S.w=S.start[0];S.b=S.model==='one'?0:S.start[1];S.tr=[{w:S.w,b:S.b,L:lossNow()}];S.epoch=0;S.over=false;S.msg=''}
+function resetTrail(){S.w=S.start[0];S.b=is1()?0:S.start[1];S.tr=[{w:S.w,b:S.b,L:lossNow()}];S.epoch=0;S.over=false;S.msg=''}
+const lrAt=k=>S.lr*S.dec**k; // the learning rate at epoch k: constant when S.dec is 1
 function stepGD(){
-  const[gw,gb]=grad(S.w,S.b),dw=-S.lr*gw,db=S.model==='one'?0:-S.lr*gb;
+  const[gw,gb]=grad(S.w,S.b),lr=lrAt(S.epoch),dw=-lr*gw,db=is1()?0:-lr*gb;
   S.w+=dw;S.b+=db;S.epoch++;const L=lossNow();S.tr.push({w:S.w,b:S.b,L});return{L,mv:Math.hypot(dw,db)};
 }
 function why(r){
   if(!isFinite(r.L)||r.L>1e6||Math.abs(S.w)>1e3||Math.abs(S.b)>1e3)return'div';
-  if(r.mv<1e-7)return isDead(S.w,S.b)?'dead':'conv';
+  if(r.mv<1e-7)return isDead(S.w,S.b)?'dead':Math.hypot(...grad(S.w,S.b))>1e-3?'tiny':'conv';
   return'';
 }
-function reversals(){let n=0;const t=S.tr;for(let k=2;k<t.length;k++){const a=[t[k].w-t[k-1].w,t[k].b-t[k-1].b],b=[t[k-1].w-t[k-2].w,t[k-1].b-t[k-2].b];if(a[0]*b[0]+a[1]*b[1]<0)n++}return n}
-function outcome(w){
-  const t=S.tr,L=t[t.length-1].L,div=w==='div'||L>t[0].L;
-  return{why:w,div,L,L0:t[0].L,lr:S.lr,rev:reversals(),arr:!div&&L-ST.Lmin<ARRIVE};
+// How a run on the wave ended, from its last 6 steps.
+function outcome(){
+  const e=S.tr.slice(-6),l=e.map(p=>p.L),lo=Math.min(...l),hi=Math.max(...l);
+  let rev=0;for(let k=2;k<e.length;k++)if((e[k].w-e[k-1].w)*(e[k-1].w-e[k-2].w)<0)rev++;
+  const k=hi<.05?'global':Math.max(...e.map(p=>p.w))<ST.top&&hi-ST.mins[1].L<.01?'local':rev<2?'far':e.some(p=>p.w>ST.top)?'osc':'bounce';
+  return{k,lo,hi,lr:S.lr,w:S.w};
 }
-const ARRIVE=.05; // a run has reached the bottom when its loss is within 0.05 of the lowest
+const END={
+  far:o=>`Els passos són massa curts: després de ${R().E} epochs, encara no ha arribat a cap mínim. Loss ${fL(o.hi)}.`,
+  local:o=>`S’ha quedat al mínim local, amb loss ${fL(o.hi)}. Allà el pendent és 0 i ja no es mou.`,
+  bounce:()=>'Rebota dins de la vall del mínim local: ni s’hi atura ni en surt.',
+  osc:o=>`Ha sortit de la vall del mínim local, però no s’atura: en els últims 6 passos, la loss va de ${fL(o.lo)} a ${fL(o.hi)}.`,
+  global:o=>`Ha arribat al mínim global i s’hi ha aturat. Loss ${fL(o.hi)}.`};
 const frame=()=>{if(document.hidden)setTimeout(()=>loop(performance.now()),16);else raf=requestAnimationFrame(loop)};
 function loop(t){
   if(!S.run)return;
@@ -400,52 +454,111 @@ function loop(t){
   else{k=S.speed==='fast'?10:1;if(S.speed==='slow'){if(t-last<250)k=0;else last=t}}
   for(;k>0;k--){
     const w=why(stepGD());
-    if(S.job){S.job.k++;if(w||S.job.k>=S.job.n){finish(w);return}}
+    if(S.job){S.job.k++;if(w==='div'||S.job.k>=S.job.n){finish(w);return}}
     else if(w||S.epoch>=5000){finish(w||'max');return}
   }
   render();frame();
 }
 function start(){if(S.run)return;S.run=true;last=0;frame();layoutBtns()}
 function stopRun(){S.run=false;S.job=null;cancelAnimationFrame(raf);layoutBtns()}
-const MSG={div:'S’ha disparat: cada pas aterra més amunt que l’anterior. Baixa η i torna a l’inici.',dead:'La bola no es mou: z és negatiu per a tots els punts, la ReLU dona 0 i el pendent és 0.',max:'Aturat a les 5000 epochs.'};
+const MSG={div:'S’ha disparat: cada pas aterra més amunt que l’anterior. Baixa η i torna a l’inici.',dead:'La bola no es mou: z és negatiu per a tots els punts, la ReLU dona 0 i el pendent és 0.',tiny:'El learning rate ha baixat tant que la bola ja no es mou, i encara no és en cap fons.',max:'Aturat a les 5000 epochs.'};
 function finish(w){
   const J=S.job;S.run=false;S.job=null;cancelAnimationFrame(raf);
-  if(J){J.done(outcome(w));layoutBtns();mission();render();return}
+  if(J){J.done(outcome());layoutBtns();mission();render();return}
   S.over=true;
-  if(w==='conv'){const k=S.model==='relu'?classify(S.w,S.b):'';S.msg=k&&k!==ST.mins[0].k?`Ha arribat a un fons, ${VALLEY[k]}, però no és el més profund.`:'Ha arribat al fons: el pendent és gairebé 0 i els passos s’aturen.'}
+  if(w==='conv'){const k=S.model==='relu'?classify(S.w,S.b):'';S.msg=S.model==='wave'?(S.w<ST.top?'Ha arribat al mínim local, però no és el més profund.':'Ha arribat al mínim global.'):k&&k!==ST.mins[0].k?`Ha arribat a un fons, ${VALLEY[k]}, però no és el més profund.`:'Ha arribat al fons: el pendent és gairebé 0 i els passos s’aturen.'}
   else S.msg=MSG[w]||'';
   layoutBtns();render();
 }
 // A level run: E epochs from the start, in about sec seconds, then done(outcome).
-function runJob(sec,done){const r=R();stopRun();resetTrail();Q.fb=null;S.job={n:r.E,k:0,sec,done};S.run=true;last=0;mission();layoutBtns();frame()}
+function runJob(sec,done){const r=R();stopRun();resetTrail();if(!Q.solved)Q.fb=null;S.job={n:r.E,k:0,sec,done};S.run=true;last=0;mission();layoutBtns();frame()}
 
 // ---------- levels ----------
 const R=()=>LV[Q.lv]?.rounds[Q.rd];
+const salts=n=>n===1?'1 salt':n+' salts';
 const val=(v,...a)=>typeof v==='function'?v(...a):v||'';
 const starsNow=()=>Math.max(1,3-Q.slips-(!Q.solved&&R()?.target&&Q.moves>R().target?1:0));
 const star=n=>`<span class="st" role="img" aria-label="${n} de 3 estrelles">${'★'.repeat(n)}${'☆'.repeat(3-n)}</span>`;
 const bad=t=>{Q.slips++;Q.tries++;Q.fb=['bad',t]},miss=t=>{Q.tries++;Q.fb=['bad',t]};
-const hid=k=>Q.lv<LAB&&!Q.solved&&(' '+(R()?.hide||'')+' ').includes(' '+k+' ');
+const hid=k=>Q.lv<LAB&&!Q.solved&&(' '+val(R()?.hide)+' ').includes(' '+k+' ');
 const see=k=>!hid(k);
 function base(o){
   stopRun();
-  Object.assign(S,{lr:.1,sel:-1,msg:''},o);
+  Object.assign(S,{lr:.1,dec:1,sel:-1,msg:''},o);
   useModel(o.model);resetTrail();
 }
 const LV=[
 {name:'La loss i el pendent',
+ teach:'La loss converteix «com d’equivocat va el model» en un sol número. Fer-la baixar és resoldre el problema: on la loss és més baixa, la recta encaixa millor amb els punts. Però la loss sola no diu cap a on has d’anar. Això ho diu el pendent: la bola va cap on baixa. I quan el pendent és gairebé pla, el fons és a prop i els passos han de ser curts. Entrenar un model amb gradient descent és repetir això moltes vegades: mirar el pendent i fer un pas cap avall.',
+ rounds:[
+ {story:'Hi ha un problema per resoldre, però és tapat. Només tens un control, la <b>weight w</b>, i un número, la <b>loss</b>: diu com d’equivocat va el model. Com més petita, millor.',
+  task:'Mou w i fes la loss tan petita com puguis.',show:'w',free:'w',hide:'pts curve',
+  init(){base({model:'fitA',start:[-1.5,0]});Q.data={best:lossNow(),L0:lossNow()}},
+  auto:()=>Math.abs(S.w-ST.w)<.051,
+  stat2:()=>['La més baixa',fL(Q.data.best),'fins ara'],
+  hint:'Mou w una mica i mira la loss. Si baixa, continua cap allà. Si puja, torna enrere.',
+  win:()=>`<p><b>Has resolt un problema sense veure’l.</b> El problema era trobar la recta que passa pel mig d’aquests punts. Només has fet baixar la loss, de ${fL(Q.data.L0)} a ${fL(lossNow())}, i la recta hi ha encaixat.</p><p>Ara mou w i mira la recta: quan se separa dels punts, la loss puja.</p>`},
+ {story:()=>Q.data.ph?'Segon descens, amb punts nous. Ara també veus el <b>pendent</b>: el segment que toca la bola mostra cap a on baixa la loss just allà. Si és molt inclinat, el fons és lluny. Si és gairebé pla, és a prop.':'Cada w té la seva loss: totes juntes fan una corba, i el millor model és al fons. Però hi ha <b>boira</b>, i només veus la loss del lloc on ets. Faràs dos descensos. Aquest és el primer.',
+  task:()=>Q.data.ph?'Mira el pendent abans de cada salt i porta la bola al fons amb 5 salts o menys.':'Porta la bola al fons de la corba.',show:'j',target:5,
+  free:()=>Q.data.wait?'':'j',after:'j',hide:()=>Q.data.ph?'curve pts':'curve pts tan',
+  init(){base({model:'fitB',start:[1.25,0]});Q.data={ph:0,n:0,up:[0,0]}},
+  stat2:()=>['Descens',Q.data.ph+1,'de 2'],
+  stat:()=>Q.data.ph?['Salts',Q.moves,'màxim 5 per a ★★★']:['Salts',Q.data.n,'sense límit'],
+  act:{t:'Comença el segon descens',when:()=>Q.data.wait,run(){
+    const d=Q.data;d.wait=false;d.ph=1;d.tr=S.tr;Q.fb=null;
+    base({model:'fitC',start:[-1.5,0]});Q.story=val(R().story);mission();layout();
+  }},
+  hint:'El segment baixa cap a un costat: salta cap allà. Molt inclinat, salt llarg. Gairebé pla, salt curt.',
+  win(){
+    const d=Q.data,n=d.n,m=Q.moves,up=k=>k?`${k} cap amunt`:'cap d’ells cap amunt';
+    return`<p><b>Sense el pendent: ${salts(n)}, ${up(d.up[0])}. Amb el pendent: ${salts(m)}, ${up(d.up[1])}.</b></p><p>${n>m?'Sense el pendent havies de provar un costat i mirar si la loss pujava o baixava.':'En el primer descens has tingut sort: sense el pendent, no podies saber cap a on calia anar.'} El pendent et diu cap a on has d’anar abans de saltar. Això és el <b>gradient descent</b>: mirar el pendent i fer un pas cap avall, llarg on el pendent és fort i curt on és suau.</p>`;
+  }}]},
+{name:'El paisatge i el learning rate',
+ teach:()=>`Amb dues weights, la loss és un paisatge. El gradient descent hi baixa a passos, i el learning rate η decideix com són de llargs. Moltes loss tenen més d’una vall. Amb un η constant petit, la bola no arriba enlloc o es queda en un mínim local. Amb un de gran, surt de la vall local, però tampoc no es pot aturar al mínim global: allà també salta d’una paret a l’altra. La solució és un η que comença gran i va baixant. D’això se’n diu <b>learning rate schedule</b>, i es fa servir molt per entrenar xarxes grans. <b>Adam</b> fa una altra cosa: adapta el pas de cada weight segons els seus gradients recents. Sovint es combinen. En una xarxa de veritat no pots dibuixar la loss, i cap mètode no garanteix el mínim global.`,
+ rounds:[
+ {story:'Ara el model és una recta, <b>ŷ = w·x + b</b>, amb dues weights: w, la inclinació, i b, el bias, l’alçada. Ha d’aprendre de 30 punts. Cada parella (w, b) és una recta diferent, i la seva loss és la mitjana dels errors al quadrat dels 30 punts. Per això la loss és un paisatge: cada lloc del mapa és una recta, i l’alçada diu com d’equivocada va. La bola taronja és la teva recta.',
+  task:()=>`Mou w i b fins que la loss baixi de ${f2(Q.data.thr)}.`,show:'w',free:'w b',target:6,hide:'min step Closs Cchain',
+  init(){base({model:'line',start:[-1.5,2.5]});Q.data={thr:Math.ceil((ST.Lmin+.06)*100)/100}},
+  auto:()=>lossNow()<Q.data.thr,
+  hint:'Mira els punts: la millor recta puja d’esquerra a dreta i passa pel mig del núvol. O mira el 3D i porta la bola al fons de la vall.',
+  win:()=>`Loss ${fL(lossNow())}: la recta passa entre els punts i els errors, les línies vermelles, són petits. El fons del paisatge (+) és a ${fL(ST.Lmin)}, no a 0: els punts tenen soroll, i cap recta no el pot predir.`},
+ {story:'Ara el model és una ona, <b>ŷ = sin(w·x)</b>: com més gran és w, més ràpid puja i baixa. La seva loss té dues valls: el <b>mínim global</b>, el punt més baix de tots, i un <b>mínim local</b>, el fons d’una vall menys profunda. La bola comença a prop del mínim local. S’entrena amb gradient descent: a cada epoch fa un pas de mida η × el pendent. El <b>learning rate η</b> el tries tu, i no canvia durant les 30 epochs.',
+  task:()=>Q.data.ask?'Per què cap η constant no porta la bola al mínim global i l’hi atura?':missing()?'Encara no has vist tot el que pot passar. Fes aquesta prova i mira la bola.':'Busca un η que porti la bola al mínim global i l’hi aturi. Tens 6 runs. Potser n’hi ha un, potser no.',
+  show:'t',free:'lr train',E:30,runs:true,
+  init(){base({model:'wave',start:[.7,0],lr:.03});Q.data={runs:[]}},
+  stat:()=>['Runs',Q.moves,Q.moves>6?'fetes':'de 6'],
+  end(o){
+    Q.data.runs.push(o);S.msg=`η = ${fLr(o.lr)}. ${END[o.k](o)}`;
+    if(!Q.solved&&KINDS.every(k=>Q.data.runs.some(q=>q.k===k)))Q.data.ask=true;
+  },
+  act:{t:()=>`Entrena amb η = ${TRY[missing()]}`,when:()=>!!missing(),run(){S.lr=TRY[missing()];train()}},
+  ready:()=>Q.data.ask,
+  choices:['Falten epochs: amb més temps, un η petit hi acabaria arribant','Un η prou gran per sortir de la vall local també és massa gran per aturar-se al mínim global','No hi ha cap w que encaixi bé amb els punts'],
+  pick(i,c){
+    if(i===1){solve();return}
+    c.state='wrong';
+    bad(i===0?`Al mínim local el pendent és 0, i un pas de η × 0 no es mou. La run amb η = ${fLr(Q.data.runs.find(o=>o.k==='local').lr)} s’hi va aturar: amb més epochs, continuaria allà.`:`Mira la corba: a w = ${f2(ST.w)} la loss és ${fL(ST.Lmin)}. Aquest w existeix. El problema és arribar-hi i aturar-s’hi.`);
+  },
+  hint:'Compara dues runs: una que surt de la vall local i una que s’atura. Què hi ha de diferent en els seus passos?',
+  win(){const f=k=>Q.data.runs.find(o=>o.k===k),a=f('far'),b=f('local'),c=f('osc');
+    return`<ul class="goals"><li class="done"><span><b>η = ${fLr(a.lr)}:</b> gairebé no avança. Loss ${fL(a.hi)}.</span></li><li class="done"><span><b>η = ${fLr(b.lr)}:</b> es queda al mínim local. Loss ${fL(b.hi)}.</span></li><li class="done"><span><b>η = ${fLr(c.lr)}:</b> surt de la vall local, però no s’atura: la loss va de ${fL(c.lo)} a ${fL(c.hi)}.</span></li></ul><p>El mínim global és a loss ${fL(ST.Lmin)}. Els passos llargs serveixen per sortir de la vall local, i els curts per aturar-se. <b>Un η constant no pot fer totes dues coses.</b></p>`}},
+ {story:'La mateixa ona i el mateix inici, però ara η pot <b>baixar durant l’entrenament</b>. Tens dos controls: amb quin η comences, i quant baixa a cada epoch. Per exemple, amb −10%, cada pas fa servir un η un 10% més petit que l’anterior.',
+  task:'Porta la bola al mínim global i fes que s’hi aturi.',show:'t',free:'lr de train',E:30,eta:true,target:5,
+  init(){base({model:'wave',start:[.7,0],lr:.4})},
+  stat:()=>['Runs',Q.moves,'màxim 5 per a ★★★'],
+  end(o){
+    S.msg=`η de ${fLr(S.lr)} a ${fEnd()}. ${END[o.k](o)}`;
+    if(Q.solved)return;
+    if(o.k==='global'){Q.data.o=o;solve();return}
+    Q.tries++;
+    Q.fb=['bad',END[o.k](o)+' '+(o.k==='osc'?(S.dec===1?'η no ha baixat.':'Al final, η encara era massa gran.'):o.k==='far'?'Els passos s’han fet curts massa aviat.':S.dec<1&&S.lr>=1.6?'η ha baixat massa de pressa per sortir-ne.':'Aquest η inicial és massa petit per sortir-ne.')];
+  },
+  hint:'Comença amb un η gran, com els que sortien de la vall local a la ronda anterior. Després fes-lo baixar a poc a poc.',
+  win:()=>`Loss ${fL(Q.data.o.hi)}, el mínim global. η ha començat a ${fLr(S.lr)}: els passos llargs han tret la bola de la vall local. Després ha baixat fins a ${fEnd()}: els passos curts l’han deixat aturar-se. <b>Primer explores, després afines.</b>`}]},
+{name:'El pendent, calculat',
  teach:'La loss converteix «com d’equivocat va el model» en un sol número: aquí, l’error al quadrat, L = (ŷ − y)². Diu quant t’equivoques, però no cap a on. Cap a on ho diu el pendent, dL/dw: si és positiu, la loss puja cap a la dreta i el pas va cap a l’esquerra; si és negatiu, al revés. El backpropagation calcula el pendent amb la cadena w → ŷ → e → L: comença per la loss i multiplica les derivades locals cap enrere, dL/dw = 2e · 1 · x. Després el gradient descent fa el pas w ← w − η · dL/dw. El learning rate η decideix la mida del pas, i com que el pendent s’aplana a prop del fons, els passos s’hi escurcen.',
  rounds:[
- {story:'El model més petit possible: una neurona amb una sola weight, <b>ŷ = w·x</b>. Té un sol exemple per aprendre: quan l’entrada és <b>x = 2</b>, la resposta correcta és <b>y = 4</b>. La loss diu com d’equivocat va, <b>L = (ŷ − y)²</b>, i el seu pendent, <b>dL/dw</b>, diu cap a on puja.',
-  task:'Mou w, mira com canvien la loss i el pendent, i aconsegueix, en l’ordre que vulguis:',show:'w',free:'w',hide:'der',
-  init(){base({model:'one',start:[4.5,0]});Q.data={done:[0,0,0]}},
-  goals:[
-   {t:'Loss 4 amb el pendent positiu.',ok:()=>Math.abs(lossNow()-4)<.2&&S.w>2,win:()=>`<b>Loss 4 a w = ${f2(S.w)}, pendent ${sg2(8*(S.w-2))}:</b> ŷ = ${f2(2*S.w)}, 2 per sobre de 4. La loss puja cap a la dreta: w ha de baixar.`},
-   {t:'Loss 4 amb el pendent negatiu.',ok:()=>Math.abs(lossNow()-4)<.2&&S.w<2,win:()=>`<b>Loss 4 a w = ${f2(S.w)}, pendent ${sg2(8*(S.w-2))}:</b> ŷ = ${f2(2*S.w)}, 2 per sota de 4. La loss puja cap a l’esquerra: w ha de pujar.`},
-   {t:'Pendent 0.',ok:()=>Math.abs(S.w-2)<.01,win:()=>`<b>Pendent 0 a w = ${f2(S.w)}:</b> és el fons de la corba. Loss 0, i ŷ = ${f2(2*S.w)}, just la resposta correcta.`}],
-  hint:'ŷ = 2·w. Per tenir loss 4, l’error e = ŷ − y ha de ser 2 o −2, perquè 2² = 4 i (−2)² = 4. El pendent és 0 on la tangent queda plana.',
-  win:'<p><b>La loss diu quant t’equivoques; el signe del pendent, cap a on anar.</b> A w = 1 i a w = 3 la loss és la mateixa, 4, però els pendents són −8 i +8, i els passos van en sentits contraris.</p>'},
- {story:'Ara el pendent el calcules tu, com ho fa el backpropagation: recorre la cadena <b>w → ŷ → e → L</b> cap enrere, des de la loss fins a w. Cada baula té la seva derivada local, que diu quant canvia un valor quan l’anterior canvia una mica. Ara w = 0.5.',
+ {story:'Al nivell 1, el pendent te’l donava la pàgina. Aquí el calcules tu, com ho fa el backpropagation. El model és <b>ŷ = w·x</b>, amb un sol exemple: quan l’entrada és <b>x = 2</b>, la resposta correcta és <b>y = 4</b>. La loss és <b>L = (ŷ − y)²</b>. El pendent s’escriu <b>dL/dw</b>. Per trobar-lo, recorre la cadena <b>w → ŷ → e → L</b> cap enrere, des de la loss fins a w. Cada baula té la seva derivada local, que diu quant canvia un valor quan l’anterior canvia una mica.',
   task:'Quant val dL/dw a w = 0.5?',hide:'tan der prod',after:'w',
   init(){base({model:'one',start:[.5,0]})},
   choices:['12','−6','−12','−3'],
@@ -457,7 +570,7 @@ const LV=[
   hint:'Agafa e del forward pass i calcula dL/de = 2e. Després, les altres dues derivades locals. Per comprovar-ho amb la corba: a w = 0.5 la loss és 9, i a w = 0.6 és 7.84.',
   win:'dL/de = 2 × (−3) = −6, i dL/dw = −6 × 1 × 2 = <b>−12</b>. És el pendent de la tangent: a w = 0.5 la loss baixa a un ritme de 12 per cada unitat que puja w. <b>Negatiu: la loss baixa cap a la dreta, i el pas va cap a la dreta.</b> Al gràfic del pendent és el punt (0.5, −12). Ara pots moure w i mirar com canvia: com més lluny del fons, més pendent.'},
  {story:'Ara w = 5: la loss és 36 i el pendent, dL/dw = 24. Un pas de gradient descent fa <b>w ← w − η · dL/dw</b>. El learning rate η decideix la mida del pas.',
-  task:'Tria η perquè un sol pas des de w = 5 aterri al fons, a w = 2.',show:'t',free:'lr',target:2,k3:'Intents',
+  task:'Tria η perquè un sol pas des de w = 5 aterri al fons, a w = 2.',show:'t',free:'lr',after:'lr one',target:2,k3:'Intents',
   init(){base({model:'one',start:[5,0],lr:.05})},
   act:{t:'Fes 1 pas des de w = 5',run(){
     resetTrail();stepGD();Q.moves++;
@@ -465,41 +578,13 @@ const LV=[
     miss(`El pas ha mesurat η × 24 = ${fLr(S.lr)} × 24 = ${f2(S.lr*24)}: w ha anat de 5 a ${f2(S.w)}. ${S.w>2?'Es queda curt.':'Passa de llarg.'}`);mission();
   }},
   hint:'El pas ha de portar w de 5 a 2: ha de mesurar 3. I el pas és η × 24.',
-  win:()=>`η = ${fLr(S.lr)}: el pas η × dL/dw = ${fLr(S.lr)} × 24 = ${f2(S.lr*24)}, just la distància fins a w = 2. Amb un η més petit, el pas es queda curt i en calen més. Amb un de més gran, passa de llarg. Amb dades de veritat no saps on és el fons, i per això el η no es pot calcular així: es tria provant, com al nivell 2.`}]},
-{name:'El paisatge i el learning rate',
- teach:'Amb dues weights, la loss és un paisatge: cada lloc és una recta, i l’alçada diu com d’equivocada va amb els 30 punts. El fons no és a 0, perquè el soroll dels punts no es pot predir. El gradient descent hi baixa a passos: a cada epoch calcula un pendent per a cada weight i mou cada una en sentit contrari. El learning rate η decideix la mida dels passos. Massa petit: en les epochs que tens, no arribes al fons. Massa gran: cada pas passa el fons i aterra a l’altra paret de la vall, i el camí fa zig-zag. Encara més gran: cada salt aterra més amunt que l’anterior i l’entrenament es dispara. Per això el η es tria provant: prou gran per avançar de pressa, prou petit per no passar-se. Una xarxa de veritat té milers o milions de weights: el seu paisatge no es pot dibuixar, però cada pas es fa igual.',
- rounds:[
- {story:'Ara el model és una recta, <b>ŷ = w·x + b</b>, amb dues weights: w, la inclinació, i b, el bias, l’alçada. Ha d’aprendre de 30 punts. Cada parella (w, b) és una recta diferent, i la seva loss és la mitjana dels errors al quadrat dels 30 punts. Per això la loss és un paisatge: cada lloc del mapa és una recta, i l’alçada diu com d’equivocada va. La bola taronja és la teva recta.',
-  task:()=>`Mou w i b fins que la loss baixi de ${f2(Q.data.thr)}.`,show:'w',free:'w b',target:6,hide:'min step Closs Cchain',
-  init(){base({model:'line',start:[-1.5,2.5]});Q.data={thr:Math.ceil((ST.Lmin+.06)*100)/100}},
-  auto:()=>lossNow()<Q.data.thr,
-  hint:'Mira els punts: la millor recta puja d’esquerra a dreta i passa pel mig del núvol. O mira el 3D i porta la bola al fons de la vall.',
-  win:()=>`Loss ${fL(lossNow())}: la recta passa entre els punts i els errors, les línies vermelles, són petits. El fons del paisatge (+) és a ${fL(ST.Lmin)}, no a 0: els punts tenen soroll, i cap recta no el pot predir.`},
- {story:'A la ronda anterior has buscat el fons a mà. Ara el busca el <b>gradient descent</b>: a cada epoch calcula un pendent per a cada weight, dL/dw i dL/db, i mou cada una en sentit contrari. El <b>learning rate η</b> decideix la mida dels passos: cada pas és η × el pendent. Cada entrenament comença al mateix lloc, el cercle de l’inici, i fa 20 epochs.',
-  task:'Tria η, prem «Entrena» i aconsegueix, en l’ordre que vulguis:',show:'t',free:'lr train',E:20,hide:'Cchain',
-  init(){base({model:'line',start:[-1.5,2.5],lr:.01});Q.data={done:[0,0,0,0]}},
-  goals:[
-   {t:'Una run que no arriba al fons en 20 epochs.',ok:o=>!o.div&&!o.arr&&o.rev===0,win:o=>`<b>η = ${fLr(o.lr)}: massa petit.</b> Amb passos curts, en 20 epochs es queda a loss ${fL(o.L)}, lluny del fons (${fL(ST.Lmin)}).`},
-   {t:'Una run que arriba al fons sense zig-zag.',ok:o=>o.arr&&o.rev===0,win:o=>`<b>η = ${fLr(o.lr)}: baixa per una paret i s’atura al fons.</b>`},
-   {t:'Una run que fa zig-zag però arriba al fons.',ok:o=>o.arr&&o.rev>=3,win:o=>`<b>η = ${fLr(o.lr)}: zig-zag.</b> Cada pas passa el fons i aterra a l’altra paret, una mica més avall.`},
-   {t:'Una run que es dispara.',ok:o=>o.div,win:o=>`<b>η = ${fLr(o.lr)}: es dispara.</b> Cada salt aterra més amunt, on el pendent és més fort, i el pas següent és encara més llarg.`}],
-  end(o){const s=o.div?'S’ha disparat.':o.arr?(o.rev>=3?'Ha arribat al fons fent zig-zag.':o.rev?'Ha arribat al fons amb algun rebot.':'Ha arribat al fons sense zig-zag.'):'No ha arribat al fons.';S.msg=`η = ${fLr(o.lr)}: ${s} Loss final ${fL(o.L)}.`},
-  hint:'Prova η = 0.01, 0.3, 0.8 i 1.2, més o menys.'},
- {story:()=>`Amb η = ${fLr(Q.data.lr)}, el camí fa zig-zag d’una paret a l’altra de la vall.`,
-  task:'Abans d’entrenar: què farà la loss, pas a pas?',E:20,hide:'Cchain',
-  init(){base({model:'line',start:[-1.5,2.5],lr:LRZ()});Q.data={lr:S.lr}},
-  choices:['Puja i baixa a cada pas: el camí va d’una paret a l’altra','Baixa a cada pas: cada salt aterra a l’altra paret, una mica més avall','Puja: cada salt passa de llarg el fons'],
-  pick(i,c){
-    runJob(2.4,o=>{
-      Q.data.o=o;
-      if(i===1){solve();return}
-      c.state='wrong';bad(`Mira el gràfic de la loss: ha baixat a cada un dels 20 passos, de ${fL(o.L0)} a ${fL(o.L)}. El camí va d’una paret a l’altra, però cada vegada aterra més avall.`);
-    });
-  },
-  hint:'Mira el 3D mentre s’entrena: cada vegada que la bola toca una paret, és més amunt o més avall que l’última vegada?',
-  win:()=>{const o=Q.data.o;return`La loss ha baixat a cada pas, de ${fL(o.L0)} a ${fL(o.L)}. <b>El zig-zag és a les weights, no a la loss:</b> cada salt passa el fons, però aterra més avall que l’anterior. Si aterrés més amunt, amb un η més gran, la loss pujaria i l’entrenament es dispararia.`}}]}
+  win:()=>`η = ${fLr(S.lr)}: el pas η × dL/dw = ${fLr(S.lr)} × 24 = ${f2(S.lr*24)}, just la distància fins a w = 2. Amb un η més petit, el pas es queda curt i en calen més. Amb un de més gran, passa de llarg. Amb dades de veritat no saps on és el fons, i per això el η no es pot calcular així: es tria provant, com al nivell 2.`}]}
 ];
-function LRZ(){const c=CACHE.line.ST;return Math.round(1.6/c.lmax*100)/100} // past the first overshoot (1/λmax), well below divergence (2/λmax)
+// Round 2.2: the three behaviours of a constant learning rate, and a value that shows each one.
+const KINDS=['far','local','osc'],TRY={far:.02,local:.4,osc:2.5};
+const fEnd=()=>{const v=lrAt(R().E-1);return v<.001?'gairebé 0':fLr(v)}; // η at the last epoch
+const missing=()=>Q.moves>=6&&!Q.data.ask?KINDS.find(k=>!Q.data.runs.some(o=>o.k===k)):undefined;
+const train=()=>runJob(4,ended);
 
 function load(lv,rd){
   stopRun();
@@ -530,30 +615,21 @@ function moved(){
   else{if(r.target&&Q.moves===r.target||!r.target&&Q.moves===10)Q.tries++;if(Q.fb)Q.fb=null;mission();render()}
 }
 // One finished training run of a level.
-function ended(o){
-  const r=R();
-  if(r.goals){
-    Q.moves++;const before=Q.data.done.filter(Boolean).length;
-    r.goals.forEach((g,i)=>{if(!Q.data.done[i]&&g.ok(o))Q.data.done[i]=g.win(o)});
-    r.end?.(o);
-    if(Q.data.done.every(Boolean)){solve(goals(r)+val(r.win));return}
-    if(Q.data.done.filter(Boolean).length===before&&Q.moves>=3)Q.tries++;
-  }else r.end?.(o);
-}
+function ended(o){if(!Q.solved)Q.moves++;R().end(o)}
 function mission(){
   const M=$('mis');
   if(Q.lv===LAB){
-    M.innerHTML=`<p class="mtop"><span>Sense objectius, tots els controls</span></p><h2>Laboratori lliure</h2><p>Tria el model. Amb una weight, mou w per triar on comença; amb dues, fes clic al mapa. Després prem «Entrena» o «1 pas».</p><p class="note" style="margin:0">Prova-hi els learning rates dels nivells, o tria la neurona ReLU: el seu paisatge té més d’una vall, i on comences decideix on acabes.</p>`;return;
+    M.innerHTML=`<p class="mtop"><span>Sense objectius, tots els controls</span></p><h2>Laboratori lliure</h2><p>Tria el model. Amb una weight (també l’ona), mou w per triar on comença; amb dues, fes clic al mapa. Després prem «Entrena» o «1 pas».</p><p class="note" style="margin:0">Prova-hi els learning rates dels nivells, o tria la neurona ReLU o l’ona: la seva loss té més d’una vall, i on comences decideix on acabes.</p>`;return;
   }
   const l=LV[Q.lv],r=R(),n=l.rounds.length,end=Q.solved&&Q.rd===n-1,busy=!!S.job;
-  const head=`<p class="mtop"><span>Nivell ${Q.lv+1}${n>1?`, ronda ${Q.rd+1} de ${n}`:''}</span>${end?'':`<span>${star(starsNow())} possibles</span>`}</p><h2>${l.name}</h2>`;
+  const head=`<p class="mtop"><span>${Q.lv<MAIN?`Nivell ${Q.lv+1}`:'Per aprofundir'}${n>1?`, ronda ${Q.rd+1} de ${n}`:''}</span>${end?'':`<span>${star(starsNow())} possibles</span>`}</p><h2>${l.name}</h2>`;
   const fb=Q.fb?`<div class="fb ${Q.fb[0]}" aria-live="polite">${Q.fb[0]?`<b class="t">${Q.fb[2]||(Q.fb[0]==='ok'?'Sí':'Encara no')}</b>`:''}${Q.fb[1]}</div>`:'';
   if(end){
-    M.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${l.teach}</p><div class="btns"><button class="primary" id="next">${Q.lv<LAB-1?'Nivell següent':'Obre el laboratori lliure'}</button><button id="again">Torna a jugar aquest nivell</button></div>`;
+    M.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${val(l.teach)}</p><div class="btns"><button class="primary" id="next">${Q.lv<MAIN-1?'Nivell següent':'Obre el laboratori lliure'}</button>${Q.lv===MAIN-1?'<button id="deep">Per aprofundir</button>':''}<button id="again">Torna a jugar aquest ${Q.lv<MAIN?'nivell':'repte'}</button></div>`;
   }else{
-    const ch=r.choices?`<div class="pick${r.choices.every(t=>t.length<5)?' num':''}">${r.choices.map((t,i)=>{const s=r.st[i]?.state||'';return`<button data-c="${i}" class="${s}" ${busy||Q.solved||s?'disabled':''}>${t}</button>`}).join('')}</div>`:'';
+    const act=r.act&&(!r.act.when||r.act.when()),ch=r.choices&&(!r.ready||r.ready())?`<div class="pick${r.choices.every(t=>t.length<5)?' num':''}">${r.choices.map((t,i)=>{const s=r.st[i]?.state||'';return`<button data-c="${i}" class="${s}" ${busy||Q.solved||s?'disabled':''}>${t}</button>`}).join('')}</div>`:'';
     const canHint=r.hint&&!Q.solved&&(Q.tries||r.target&&Q.moves>=r.target);
-    M.innerHTML=`${head}<p>${Q.story}</p><p class="task">${val(r.task)}</p>${r.goals&&!Q.solved?goals(r):''}${Q.solved?'':ch}${fb}${Q.showHint&&!Q.solved?`<div class="fb"><b class="t">Pista</b>${r.hint}</div>`:''}<div class="btns">${Q.solved?`<button class="primary" id="next">Ronda següent</button>`:`${r.act?`<button class="primary" id="actb" ${busy?'disabled':''}>${r.act.t}</button>`:''}${canHint&&!Q.showHint?'<button id="hintb">Mostra una pista</button>':''}`}</div>${busy?'<p class="note">S’està entrenant…</p>':''}`;
+    M.innerHTML=`${head}<p>${Q.story}</p><p class="task">${val(r.task)}</p>${r.goals&&!Q.solved?goals(r):''}${Q.solved?'':ch}${fb}${Q.showHint&&!Q.solved?`<div class="fb"><b class="t">Pista</b>${r.hint}</div>`:''}<div class="btns">${Q.solved?`<button class="primary" id="next">Ronda següent</button>`:`${act?`<button class="primary" id="actb" ${busy?'disabled':''}>${val(r.act.t)}</button>`:''}${canHint&&!Q.showHint?'<button id="hintb">Mostra una pista</button>':''}`}</div>${busy?'<p class="note">S’està entrenant…</p>':''}`;
   }
 }
 const goals=r=>`<ul class="goals" aria-live="polite">${r.goals.map((g,i)=>`<li class="${Q.data.done[i]?'done':''}"><span>${Q.data.done[i]||g.t}</span></li>`).join('')}</ul>`;
@@ -563,43 +639,49 @@ $('mis').addEventListener('click',e=>{
     const i=+b.dataset.c;if(S.job||Q.solved)return;
     r.pick(i,r.st[i]=r.st[i]||{});if(!Q.solved){mission();layout();render();$('mis').querySelector(`[data-c="${i}"]:enabled`)?.focus({preventScroll:true})}
   }
-  else if(b.id==='next'){Q.rd<(LV[Q.lv]?.rounds.length||0)-1?load(Q.lv,Q.rd+1):load(Q.lv+1,0);const t=$('lab').getBoundingClientRect().top;if(t<0)$('lab').scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})}
+  else if(b.id==='next'){Q.rd<(LV[Q.lv]?.rounds.length||0)-1?load(Q.lv,Q.rd+1):load(Q.lv===MAIN-1?LAB:Q.lv+1,0);const t=$('lab').getBoundingClientRect().top;if(t<0)$('lab').scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})}
+  else if(b.id==='deep')load(MAIN,0);
   else if(b.id==='again')load(Q.lv,0);
   else if(b.id==='hintb'){Q.showHint=true;mission()}
   else if(b.id==='actb'){r.act.run();render()}
 });
 function nav(){
-  const t=save.stars.reduce((a,b)=>a+b,0);
-  $('levels').innerHTML=LV.map((l,i)=>`<button data-l="${i}" aria-current="${i===Q.lv}"><b>${i+1}. ${l.name}</b>${star(save.stars[i])}</button>`).join('')+`<button data-l="${LAB}" aria-current="${Q.lv===LAB}"><b>Laboratori lliure</b>${t} de ${3*LAB} estrelles</button>`;
+  const t=save.stars.slice(0,MAIN).reduce((a,b)=>a+b,0),all=LV.map((l,i)=>`<button data-l="${i}" aria-current="${i===Q.lv}"><b>${i<MAIN?i+1+'. ':''}${l.name}</b>${star(save.stars[i])}</button>`);
+  $('levels').innerHTML=all.slice(0,MAIN).join('')+`<button data-l="${LAB}" aria-current="${Q.lv===LAB}"><b>Laboratori lliure</b>${t} de ${3*MAIN} estrelles</button><p>Per aprofundir (opcional, amb càlculs)</p>`+all.slice(MAIN).join('');
 }
 $('levels').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;load(+b.dataset.l,0);$('levels').querySelector(`[data-l="${b.dataset.l}"]`).focus()});
-function learnt(){$('learnt').innerHTML=LV.map((l,i)=>`<div class="card"><h3>${i+1}. ${l.name}</h3>${save.stars[i]?`<p>${l.teach}</p>`:`<p class="no">Resol el nivell ${i+1} per llegir-ho.</p>`}</div>`).join('')}
+function learnt(){$('learnt').innerHTML=LV.map((l,i)=>`<div class="card"><h3>${i<MAIN?i+1+'. ':''}${l.name}</h3>${save.stars[i]?`<p>${val(l.teach)}</p>`:`<p class="no">${i<MAIN?`Resol el nivell ${i+1} per llegir-ho.`:'Repte opcional. Resol-lo per llegir-ho.'}</p>`}</div>`).join('')}
 
 // ---------- which controls and cards a round shows ----------
-const can=k=>Q.lv===LAB?!S.job:!S.job&&(' '+((Q.solved?R().after:R().free)||'')+' ').includes(' '+k+' ');
+const free=()=>{const r=R();return' '+val(Q.solved&&r.after||r.free)+' '}; // a solved round keeps its controls
+const can=k=>Q.lv===LAB?!S.job:!S.job&&free().includes(' '+k+' ');
 function layout(){
-  const lab=Q.lv===LAB,r=R(),af=!lab&&Q.solved&&r.after||'',sh=lab?'mwt':(r.show||'')+(af.includes('w')?'w':''),one=S.model==='one';
-  $('gm').hidden=!lab;$('gw').hidden=!sh.includes('w');$('gt').hidden=!sh.includes('t');
-  $('ctl').hidden=!lab&&!sh;$('lab').classList.toggle('noctl',$('ctl').hidden);$('lab').classList.toggle('one',one);
-  const vis=['gm','gw','gt'].filter(id=>!$(id).hidden);for(const id of['gm','gw','gt'])$(id).classList.toggle('end',id===vis[vis.length-1]);
-  $('rb').hidden=one;$('speed').hidden=!lab;
+  const lab=Q.lv===LAB,r=R(),af=!lab&&Q.solved&&r.after||'',sh=lab?'mwt':(r.show||'')+(af.includes('w')?'w':''),one=S.model==='one',one1=is1(),fit=isFit(),wave=S.model==='wave';
+  $('gm').hidden=!lab;$('gj').hidden=!sh.includes('j');$('gw').hidden=!sh.includes('w');$('gt').hidden=!sh.includes('t');
+  $('ctl').hidden=!lab&&!sh;$('lab').classList.toggle('noctl',$('ctl').hidden);$('lab').classList.toggle('one',one1);
+  const mid=S.model==='fitA',dc=$('datacard'),host=mid?document.querySelector('.stage'):document.querySelector('.side');if(dc.parentElement!==host)host.insertBefore(dc,mid?null:$('runscard'));$('lab').classList.toggle('noside',mid);
+  const vis=['gm','gw','gj','gt'].filter(id=>!$(id).hidden);for(const id of['gm','gw','gj','gt'])$(id).classList.toggle('end',id===vis[vis.length-1]);
+  $('rb').hidden=one1;$('rde').hidden=lab?one:!(r.free+'').includes('de');$('speed').hidden=!lab;
   const V=VIEW[S.model];$('w').min=V.W[0];$('w').max=V.W[1];$('b').min=V.B[0];$('b').max=V.B[1];
-  const lr=$('lr');if(one){lr.min=.005;lr.max=.3;lr.step=.005}else{lr.min=-3;lr.max=.3;lr.step=.01}
+  const lr=$('lr');if(one){lr.min=.005;lr.max=.3;lr.step=.005}else if(wave){lr.min=-2;lr.max=.47;lr.step=.01}else{lr.min=-3;lr.max=.3;lr.step=.01}
   $('lw').textContent=one?'w, la weight':S.model==='line'?'w, la inclinació':'w, la weight';
   $('gwh').textContent=lab?'On comença':'Weights';
   $('wnote').textContent=lab?(one?'Moure w hi posa el model i hi fa començar l’entrenament.':'Moure w o b hi posa el model i hi fa començar l’entrenament. També pots fer clic al mapa.'):'';
-  for(const[id,k]of[['v3card','C3d'],['mapcard','Cmap'],['datacard','Cdata'],['losscard','Closs']])$(id).hidden=one||hid(k);
-  $('curvecard').hidden=$('excard').hidden=!one;$('dercard').hidden=!one||hid('der');
-  $('chaincard').hidden=hid('Cchain');$('chh').textContent=one?'Els tres càlculs':'La cadena del backpropagation';
+  for(const[id,k]of[['v3card','C3d'],['mapcard','Cmap']])$(id).hidden=one1||hid(k);
+  $('datacard').hidden=one;$('losscard').hidden=one||fit||hid('Closs');
+  $('runscard').hidden=lab||!r.runs;$('etacard').hidden=lab?one:!r.eta;
+  $('dlg').hidden=hid('pts');$('c2card').hidden=!(Q.solved&&Q.data.tr);
+  $('excard').hidden=!one;$('curvecard').hidden=!one1||S.model==='fitA';$('dercard').hidden=!one||hid('der');
+  $('chaincard').hidden=fit||wave||hid('Cchain');$('chh').textContent=one?'Els tres càlculs':'La cadena del backpropagation';
   $('maptip').textContent=lab||can('click')?'Cada lloc és un model. Fes clic per triar on comença l’entrenament.':'Cada lloc és un model: w en horitzontal, b en vertical.';
   layoutBtns();
 }
 function layoutBtns(){
   const lab=Q.lv===LAB,r=R(),busy=!!S.job;
-  for(const[id,k]of[['train','train'],['one','one'],['back','back']]){const sh=lab||(' '+((Q.solved?r?.after:r?.free)||'')+' ').includes(' '+k+' ');$(id).hidden=!sh;$(id).disabled=busy}
+  for(const[id,k]of[['train','train'],['one','one'],['back','back']]){const sh=lab||free().includes(' '+k+' ');$(id).hidden=!sh;$(id).disabled=busy}
   const tr=$('train'),run=S.run&&!busy;tr.textContent=run?'Pausa':busy?'S’està entrenant…':'Entrena';tr.setAttribute('aria-pressed',String(run));
-  const o=can('lr');for(const id of['lr','lrm','lrp'])$(id).disabled=!o;$('rlr').classList.toggle('lock',!o);
-  $('tnote').textContent=lab?'':r&&r.E&&!Q.solved?`Cada entrenament fa ${r.E} epochs des de l’inici.`:'';
+  const o=can('lr');for(const id of['lr','lrm','lrp'])$(id).disabled=!o;$('rlr').classList.toggle('lock',!o);$('de').disabled=!can('de');for(const b of $('jump').children){const w=S.w+ +b.dataset.d;b.disabled=!can('j')||w<-3||w>3}
+  $('tnote').textContent=lab?'':r&&r.E?`Cada entrenament fa ${r.E} epochs des de l’inici.`:'';
 }
 
 // ---------- drawing ----------
@@ -666,7 +748,7 @@ function drawMap(){
   }
   c.strokeStyle=T.ink;c.lineWidth=2;c.beginPath();c.arc(sx(S.start[0]),sy(S.start[1]),6,0,7);c.stroke();
   const cur=[sx(S.w),sy(S.b)];
-  if(see('step')){const[gw,gb]=grad(S.w,S.b);if(isFinite(gw))arrow(c,cur,[sx(S.w-S.lr*gw),sy(S.b-S.lr*gb)],T.ink,[4,3])}
+  if(see('step')){const[gw,gb]=grad(S.w,S.b);if(isFinite(gw))arrow(c,cur,[sx(S.w-lrAt(S.epoch)*gw),sy(S.b-lrAt(S.epoch)*gb)],T.ink,[4,3])}
   ballAt(c,cur[0],cur[1]);
   c.restore();
 }
@@ -719,18 +801,33 @@ function draw3D(){
 }
 // ---------- one weight: loss curve, slope, example ----------
 let CF=null;
+// The loss of every w for the model in use, and a path on it. In the fog, only the ball and maybe its slope.
+function curveOn(cv,tr,w,fog,tan){
+  const V=VIEW[S.model].W,wave=S.model==='wave',y1=S.model==='one'?40:wave?1.25:Math.max(lossAt(V[0]),lossAt(V[1]))*1.04;
+  const F=frame2(cv,{x0:V[0],x1:V[1],y0:wave?-.2:0,y1,xt:ticks(Math.ceil(V[0]),V[1],6),yt:ticks(0,y1,5),xl:'weight w',yl:'loss L',m:{l:46,r:12,t:10,b:40},bg:fog?F=>{F.c.fillStyle=T.neutral;F.c.fillRect(F.m.l,F.m.t,F.pw,F.ph)}:null});if(!F)return null;
+  const c=F.c,{sx,sy}=F;clip(F);
+  if(fog){c.fillStyle=T.muted;c.font='15px '+FONT;c.textAlign='center';c.textBaseline='top';c.fillText('Boira: només veus on és la bola',F.m.l+F.pw/2,F.m.t+12)}
+  else{
+    if(!wave&&see('min')){c.strokeStyle=T.muted;c.setLineDash([2,4]);c.beginPath();c.moveTo(sx(ST.w),F.m.t);c.lineTo(sx(ST.w),F.m.t+F.ph);c.stroke();c.setLineDash([])}
+    c.strokeStyle=T.blue;c.lineWidth=2.5;c.beginPath();for(let k=0;k<=160;k++){const v=V[0]+(V[1]-V[0])*k/160;k?c.lineTo(sx(v),sy(lossAt(v))):c.moveTo(sx(v),sy(lossAt(v)))}c.stroke();
+    if(wave){c.fillStyle=T.ink;c.font='13px '+FONT;c.textAlign='center';c.textBaseline='top';ST.mins.forEach((m,i)=>c.fillText(i?'mínim local':'mínim global',sx(m.w),sy(m.L)+11));
+      c.strokeStyle=T.ink;c.lineWidth=2;c.beginPath();c.arc(sx(S.start[0]),sy(lossAt(S.start[0])),6,0,7);c.stroke()}
+    if(tr.length>1){
+      if(wave){c.strokeStyle=T.muted;c.globalAlpha=.55;c.lineWidth=1.25;c.beginPath();tr.forEach((p,i)=>i?c.lineTo(sx(p.w),sy(p.L)):c.moveTo(sx(p.w),sy(p.L)));c.stroke();c.globalAlpha=1}
+      else for(let i=1;i<tr.length;i++)arrow(c,[sx(tr[i-1].w),sy(tr[i-1].L)],[sx(tr[i].w),sy(tr[i].L)],T.muted,null,1.25);
+      c.fillStyle=T.muted;for(let i=0;i<tr.length-1;i++){c.beginPath();c.arc(sx(tr[i].w),sy(tr[i].L),wave?3:4,0,7);c.fill()}}
+  }
+  if(tan){ // the same length on the screen for every slope
+    const g=grad(w,0)[0],dx=sx(1)-sx(0),dy=(sy(1)-sy(0))*g,k=(wave?45:70)/Math.hypot(dx,dy),X=sx(w),Y=sy(lossAt(w));
+    c.strokeStyle=fog?T.ink:T.muted;c.lineWidth=fog?3:2;c.setLineDash(fog?[]:[6,4]);c.beginPath();c.moveTo(X-k*dx,Y-k*dy);c.lineTo(X+k*dx,Y+k*dy);c.stroke();c.setLineDash([])}
+  c.restore();
+  ballAt(c,sx(w),sy(lossAt(w)));
+  return F;
+}
 function drawCurve(){
   if($('curvecard').hidden)return;
-  CF=frame2($('cc'),{x0:-1,x1:5,y0:0,y1:40,xt:[-1,0,1,2,3,4,5],yt:[0,10,20,30,40],xl:'weight w',yl:'loss L',m:{l:46,r:12,t:10,b:40}});if(!CF)return;
-  const F=CF,c=F.c,{sx,sy}=F,Lw=w=>(2*w-4)**2;clip(F);
-  if(see('min')){c.strokeStyle=T.muted;c.setLineDash([2,4]);c.beginPath();c.moveTo(sx(2),F.m.t);c.lineTo(sx(2),F.m.t+F.ph);c.stroke();c.setLineDash([])}
-  c.strokeStyle=T.blue;c.lineWidth=2.5;c.beginPath();for(let k=0;k<=120;k++){const w=-1+6*k/120;k?c.lineTo(sx(w),sy(Lw(w))):c.moveTo(sx(w),sy(Lw(w)))}c.stroke();
-  const tr=S.tr;
-  if(tr.length>1){for(let i=1;i<tr.length;i++)arrow(c,[sx(tr[i-1].w),sy(tr[i-1].L)],[sx(tr[i].w),sy(tr[i].L)],T.muted,null,1.25);
-    c.fillStyle=T.muted;for(let i=0;i<tr.length-1;i++){c.beginPath();c.arc(sx(tr[i].w),sy(tr[i].L),4,0,7);c.fill()}}
-  if(see('tan')){const g=8*(S.w-2),L=Lw(S.w);c.strokeStyle=T.muted;c.lineWidth=2;c.setLineDash([6,4]);c.beginPath();c.moveTo(sx(S.w-1.3),sy(L-1.3*g));c.lineTo(sx(S.w+1.3),sy(L+1.3*g));c.stroke();c.setLineDash([])}
-  c.restore();
-  ballAt(c,sx(S.w),sy(Lw(S.w)));
+  CF=curveOn($('cc'),S.tr,S.w,hid('curve'),see('tan'));
+  if(!$('c2card').hidden){const m=S.model,t=Q.data.tr;useModel('fitB');curveOn($('c2'),t,t[t.length-1].w,false,false);useModel(m)}
 }
 function drawDer(){
   if($('dercard').hidden)return;
@@ -764,15 +861,16 @@ function drawEx(){
 let DF=null;
 function drawData(){
   if($('datacard').hidden)return;
-  const lin=S.model==='line',R0=lin?{x0:-3,x1:3,y0:-4.5,y1:4.5}:{x0:-2.3,x1:2.3,y0:-.8,y1:3};
+  const lin=S.model==='line',fit=isFit(),wave=S.model==='wave',R0=fit?{x0:-2.3,x1:2.3,y0:-6.5,y1:6.5}:wave?{x0:0,x1:2.05,y0:-1.4,y1:1.4}:lin?{x0:-3,x1:3,y0:-4.5,y1:4.5}:{x0:-2.3,x1:2.3,y0:-.8,y1:3};
   DF=frame2($('dc'),{...R0,xt:ticks(R0.x0,R0.x1,6),yt:ticks(R0.y0,R0.y1,4),xl:'entrada x',yl:'y',m:{l:40,r:10,t:10,b:38}});if(!DF)return;
-  const F=DF,c=F.c,{sx,sy}=F,f=x=>{const z=S.w*x+S.b;return lin||z>0?z:0};clip(F);
+  if(hid('pts')){const{c,m,pw,ph}=DF;c.fillStyle=T.neutral;c.fillRect(m.l,m.t,pw,ph);c.fillStyle=T.muted;c.textAlign='center';c.textBaseline='middle';c.font='600 40px '+FONT;c.fillText('?',m.l+pw/2,m.t+ph/2-14);c.font='15px '+FONT;c.fillText('Tapat fins que trobis el fons',m.l+pw/2,m.t+ph/2+24);$('deq').textContent='';return}
+  const F=DF,c=F.c,{sx,sy}=F,f=x=>{if(wave)return Math.sin(S.w*x);const z=S.w*x+S.b;return lin||fit||z>0?z:0};clip(F);
   c.strokeStyle=T.red;c.globalAlpha=.6;c.lineWidth=1.25;c.beginPath();for(const p of P){c.moveTo(sx(p.x),sy(p.y));c.lineTo(sx(p.x),sy(f(p.x)))}c.stroke();c.globalAlpha=1;
   c.strokeStyle=T.orange;c.lineWidth=2.5;c.beginPath();for(let k=0;k<=160;k++){const x=R0.x0+(R0.x1-R0.x0)*k/160;k?c.lineTo(sx(x),sy(f(x))):c.moveTo(sx(x),sy(f(x)))}c.stroke();
   for(const p of P){c.beginPath();c.arc(sx(p.x),sy(p.y),4.5,0,7);c.fillStyle=T.blue;c.fill();c.strokeStyle=T.card;c.lineWidth=1.5;c.stroke()}
   if(S.sel>=0&&P[S.sel]){const p=P[S.sel];c.strokeStyle=T.ink;c.lineWidth=2;c.beginPath();c.arc(sx(p.x),sy(p.y),9,0,7);c.stroke()}
   c.restore();
-  $('deq').textContent=lin?`ŷ = ${f2(S.w)}·x ${S.b<0?'−':'+'} ${f2(Math.abs(S.b))}`:`ŷ = relu(${f2(S.w)}·x ${S.b<0?'−':'+'} ${f2(Math.abs(S.b))})`+(isDead(S.w,S.b)?': 0 per a tots els punts':'');
+  $('deq').textContent=wave?`ŷ = sin(${f2(S.w)}·x)`:fit?`ŷ = ${f2(S.w)}·x`:lin?`ŷ = ${f2(S.w)}·x ${S.b<0?'−':'+'} ${f2(Math.abs(S.b))}`:`ŷ = relu(${f2(S.w)}·x ${S.b<0?'−':'+'} ${f2(Math.abs(S.b))})`+(isDead(S.w,S.b)?': 0 per a tots els punts':'');
 }
 function drawLoss(){
   if($('losscard').hidden)return;
@@ -787,7 +885,24 @@ function drawLoss(){
   c.lineTo(sx(v.length-1),cl(v[v.length-1]));c.stroke();
   if(v.length<=61){c.fillStyle=T.orange;for(let i=0;i<v.length;i++){c.beginPath();c.arc(sx(i),cl(v[i]),3,0,7);c.fill()}}
   c.restore();
-  if(see('min')){c.fillStyle=T.muted;c.font='13px '+FONT;c.textAlign='left';c.textBaseline='bottom';c.fillText(S.model==='relu'?'el fons més profund':'el fons',F.m.l+6,cl(ST.Lmin)-3)}
+  if(see('min')){c.fillStyle=T.muted;c.font='13px '+FONT;c.textAlign='left';c.textBaseline='bottom';c.fillText(S.model==='relu'?'el fons més profund':S.model==='wave'?'mínim global':'el fons',F.m.l+6,cl(ST.Lmin)-3)}
+}
+// ---------- round 2.2: one mark per run ----------
+function drawRuns(){
+  if($('runscard').hidden)return;
+  const F=frame2($('rc'),{x0:-2.05,x1:.55,y0:0,y1:1.25,xt:[.01,.03,.1,.3,1,3].map(Math.log10),xf:v=>fLr(10**v),yt:ticks(0,1.25,5),xl:'learning rate η',yl:'loss final',m:{l:46,r:10,t:10,b:38}});if(!F)return;
+  const c=F.c,{sx,sy}=F;
+  c.font='13px '+FONT;c.textAlign='left';c.textBaseline='bottom';
+  ST.mins.forEach((m,i)=>{const y=sy(m.L);c.strokeStyle=T.muted;c.setLineDash([5,4]);c.lineWidth=1.25;c.beginPath();c.moveTo(F.m.l,y);c.lineTo(F.m.l+F.pw,y);c.stroke();c.setLineDash([]);c.fillStyle=T.muted;c.textBaseline=i?'top':'bottom';c.fillText(i?'mínim local':'mínim global',F.m.l+5,y+(i?4:-4))});
+  Q.data.runs.forEach((o,i,a)=>{const x=sx(Math.log10(o.lr)),last=i===a.length-1;c.strokeStyle=c.fillStyle=last?T.orange:T.blue;c.lineWidth=7;c.lineCap='round';c.beginPath();c.moveTo(x,sy(o.lo));c.lineTo(x,sy(o.hi)-.01);c.stroke();c.lineCap='butt'});
+}
+function drawEta(){
+  if($('etacard').hidden)return;
+  const n=R()?.E&&Q.lv<LAB?R().E:Math.max(30,S.epoch),y1=S.lr*1.1;
+  const F=frame2($('ec'),{x0:0,x1:n,y0:0,y1,xt:ticks(0,n,4),yt:ticks(0,y1,4),xl:'epoch',yl:'η',m:{l:50,r:12,t:10,b:38}});if(!F)return;
+  const c=F.c,{sx,sy}=F;
+  c.strokeStyle=T.blue;c.lineWidth=2.5;c.beginPath();for(let k=0;k<=n;k++)k?c.lineTo(sx(k),sy(lrAt(k))):c.moveTo(sx(k),sy(lrAt(k)));c.stroke();
+  ballAt(c,sx(S.epoch),sy(lrAt(S.epoch)));
 }
 // ---------- the back-propagation chain ----------
 const node=(n,v,cls)=>`<div class="node ${cls||''}"><i>${n}</i><b>${v}</b></div>`;
@@ -835,6 +950,20 @@ for epoch in range(10):
     with torch.no_grad():
         w -= lr * w.grad          # w ← w − η · dL/dw
         w.grad.zero_()`;
+  if(is1())return`import torch
+import torch.nn as nn
+# x, y: tensors amb els ${P.length} punts
+
+w = torch.tensor([${w}], requires_grad=True)   # la weight, on comença
+
+lossfun   = nn.MSELoss()                      # mitjana dels errors al quadrat
+optimizer = torch.optim.SGD([w], lr=${lr})
+${S.dec<1?`scheduler = torch.optim.lr_scheduler.ExponentialLR(optimizer, gamma=${fT(S.dec)})\n`:''}
+for epoch in range(${Q.lv<LAB&&R()?.E||30}):
+    loss = lossfun(${S.model==='wave'?'torch.sin(w * x)':'w * x'}, y)
+    optimizer.zero_grad()
+    loss.backward()                           # el pendent, dL/dw
+    optimizer.step()                          # w ← w − lr·dL/dw${S.dec<1?`\n    scheduler.step()                          # lr ← lr × ${fT(S.dec)}`:''}`;
   return`import torch
 import torch.nn as nn
 # x, y: tensors N×1 amb els ${P.length} punts
@@ -847,12 +976,12 @@ with torch.no_grad():                         # on comença
 
 lossfun   = nn.MSELoss()                      # mitjana dels errors al quadrat
 optimizer = torch.optim.SGD(model.parameters(), lr=${lr})
-
+${S.dec<1?`scheduler = torch.optim.lr_scheduler.ExponentialLR(optimizer, gamma=${fT(S.dec)})\n`:''}
 for epoch in range(${Q.lv<LAB&&R()?.E||100}):                 # totes les dades: un pas per epoch
     loss = lossfun(model(x), y)
     optimizer.zero_grad()
     loss.backward()                           # backpropagation: dL/dw i dL/db
-    optimizer.step()                          # w ← w − lr·dL/dw, i el mateix per a b`;
+    optimizer.step()                          # w ← w − lr·dL/dw, i el mateix per a b${S.dec<1?`\n    scheduler.step()                          # lr ← lr × ${fT(S.dec)}`:''}`;
 }
 
 // ---------- render ----------
@@ -861,36 +990,60 @@ function render(){
   const r=R(),lab=Q.lv===LAB,one=S.model==='one',L=lossNow();
   setSlider('w',S.w);setSlider('b',S.b);
   for(const[id,row,v]of[['w','rw',S.w],['b','rb',S.b]]){const o=can(id);$(id).disabled=!o;$(row).classList.toggle('lock',!o);$(id+'v').textContent=f2(v)+(o||Q.solved||S.job||lab?'':' fix')}
+  const pct=Math.round(100*(1-S.dec));$('de').value=pct;$('dev').textContent=pct?`−${pct}%`:'0%, constant';
   $('lr').value=one?S.lr:Math.log10(S.lr);$('lrv').textContent=fLr(S.lr)+(can('lr')||lab||Q.solved||S.job?'':' fix');
   for(const[g,v]of[['speed',S.speed],['model',S.model]])for(const b of $(g).querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.k===v));
   $('lnow').textContent=isFinite(L)?fL(L):'∞';$('lsub').textContent=one?'error al quadrat':'mitjana dels errors al quadrat';
   if(one&&!lab){const g=8*(S.w-2);$('k2').textContent='Pendent';$('ep').textContent=hid('prod')?'?':Math.abs(g)<.005?'0.00':sg2(g);$('s2').textContent='dL/dw'}
+  else if(r?.stat2)[$('k2').textContent,$('ep').textContent,$('s2').textContent]=r.stat2();
   else{$('k2').textContent='Epoch';$('ep').textContent=S.epoch;$('s2').textContent='passos fets'}
-  if(lab){$('k3').textContent='El fons';$('v3').textContent=fL(ST.Lmin);$('s3').textContent=S.model==='relu'?'la vall més profunda':'la loss més baixa possible'}
+  if(lab){$('k3').textContent='El fons';$('v3').textContent=fL(ST.Lmin);$('s3').textContent=S.model==='relu'||S.model==='wave'?'la vall més profunda':'la loss més baixa possible'}
+  else if(r.stat)[$('k3').textContent,$('v3').textContent,$('s3').textContent]=r.stat();
   else{$('k3').textContent=r.k3||(r.target?'Jugades':'Estrelles');$('v3').innerHTML=r.target?Q.moves:star(starsNow());$('s3').textContent=r.target?'màxim '+r.target+' per a ★★★':'encara possibles'}
   const out=!one&&(S.w<VIEW[S.model].W[0]||S.w>VIEW[S.model].W[1]||S.b<VIEW[S.model].B[0]||S.b>VIEW[S.model].B[1]);
-  $('msg').hidden=one&&!lab;$('msg').textContent=S.msg||(out?'La bola ha sortit del mapa.':'');
-  $('lgtan').hidden=$('chint').hidden=hid('tan');$('lgprev').hidden=S.tr.length<2;
+  $('msg').hidden=(one||isFit())&&!lab;$('msg').textContent=S.msg||(out?'La bola ha sortit del mapa.':'');
+  const fog=hid('curve');
+  $('lgtan').hidden=hid('tan');$('chint').hidden=!one||hid('tan');$('lgprev').hidden=fog||S.tr.length<2;$('lgcurve').hidden=$('chov').hidden=fog;
+  $('cch').textContent=one?'Loss L(w) = (2w − 4)²':fog?'La loss, amb boira':Q.data.tr&&!lab?`Segon descens, amb el pendent: ${salts(Q.moves)}`:'La loss de cada w';
+  $('cc').setAttribute('aria-label',fog?'La loss amb boira: només es veu la bola'+(hid('tan')?'':' i el pendent en aquell punt'):'La corba de la loss segons la weight w, amb la bola on és el model ara');
+  if(!$('c2card').hidden)$('c2h').textContent=`Primer descens, sense el pendent: ${salts(Q.data.n)}`;
   $('lgstep').hidden=hid('step');$('lgmin').hidden=hid('min');
-  if(!$('chov').dataset.on)$('chov').textContent='Passa el punter per sobre del gràfic per llegir la loss de qualsevol w.';
-  drawCurve();drawDer();drawEx();draw3D();drawMap();drawData();drawLoss();chain();
+  if(!$('chov').dataset.on)$('chov').textContent='Passa el punter o toca el gràfic per llegir la loss de qualsevol w.';
+  drawCurve();drawDer();drawEx();draw3D();drawMap();drawData();drawLoss();drawRuns();drawEta();chain();
   if($('pt').open)$('code').textContent=code();
 }
 
 // ---------- events ----------
 function setWeights(){S.start=[S.w,S.b];resetTrail()}
 for(const id of['w','b']){
-  $(id).addEventListener('input',e=>{if(!can(id))return;stopRun();if(id==='w')S.w=+e.target.value;else S.b=+e.target.value;setWeights();if(Q.fb&&Q.lv<LAB&&!Q.solved){Q.fb=null;mission()}render()});
+  $(id).addEventListener('input',e=>{if(!can(id))return;stopRun();if(id==='w')S.w=+e.target.value;else S.b=+e.target.value;setWeights();if(Q.data.best!=null&&!Q.solved)Q.data.best=Math.min(Q.data.best,lossNow());if(Q.fb&&Q.lv<LAB&&!Q.solved){Q.fb=null;mission()}render()});
   $(id).addEventListener('change',()=>{if(can(id))moved()});
 }
-function setLr(v){S.lr=S.model==='one'?+(+v).toFixed(3):+(10**+v).toPrecision(3);if(Q.lv<LAB&&R().act)resetTrail();render()} // a new η: the ball goes back to the start of the step
+function setLr(v){S.lr=S.model==='one'?+(+v).toFixed(3):+(10**+v).toPrecision(3);if(Q.lv<LAB&&(R().act||R().E))resetTrail();render()} // a new η: the ball goes back to the start of the step
 $('lr').addEventListener('input',e=>{if(can('lr'))setLr(e.target.value)});
 for(const[id,d]of[['lrm',-1],['lrp',1]])$(id).addEventListener('click',()=>{if(!can('lr'))return;const e=$('lr');d<0?e.stepDown():e.stepUp();setLr(e.value)});
+$('de').addEventListener('input',e=>{if(!can('de'))return;S.dec=1-e.target.value/100;if(Q.lv<LAB)resetTrail();render()});
+// Round 1.2: one jump of the ball.
+$('jump').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.disabled)return;
+  const d=Q.data,L=lossNow();
+  S.w=+(S.w+ +b.dataset.d).toFixed(2);S.tr.push({w:S.w,b:0,L:lossNow()});
+  if(!Q.solved){
+    if(lossNow()>L)d.up[d.ph]++;
+    if(d.ph)Q.moves++;else d.n++;
+    if(Math.abs(S.w-ST.w)<.01){
+      if(d.ph){solve();return}
+      d.wait=true;Q.fb=['ok',`Has arribat al fons amb ${salts(d.n)}${d.up[0]?`, i ${d.up[0]===1?'1 ha anat':d.up[0]+' han anat'} cap amunt`:''}. Per saber cap a on calia anar, només podies provar.`,'És el fons'];
+    }
+    mission();
+  }
+  layoutBtns();render();
+});
 $('speed').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k){S.speed=k;render()}});
 $('model').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(!k||k===S.model)return;stopRun();useModel(k);
-  S.start=k==='one'?[5,0]:k==='line'?[-1.5,2.5]:[-1,2.6];S.lr=k==='one'?.1:k==='line'?.05:.1;S.sel=k==='relu'?P.length-1:-1;resetTrail();layout();render()});
+  S.dec=1;S.start=k==='one'?[5,0]:k==='wave'?[.7,0]:k==='line'?[-1.5,2.5]:[-1,2.6];S.lr=k==='one'?.1:k==='wave'?.4:k==='line'?.05:.1;S.sel=k==='relu'?P.length-1:-1;resetTrail();layout();render()});
 $('train').addEventListener('click',()=>{
-  if(Q.lv<LAB&&!Q.solved){if(!can('train'))return;runJob(2.4,o=>{ended(o)});return}
+  if(Q.lv<LAB){if(can('train'))train();return}
   if(S.run){stopRun();render();return}
   if(S.over)resetTrail();S.msg='';start();
 });
@@ -902,7 +1055,7 @@ mc.addEventListener('pointermove',e=>{const q=mapPt(e);$('hov').textContent=q?`P
 mc.addEventListener('pointerleave',()=>{$('hov').textContent=''});
 mc.addEventListener('click',e=>{const q=mapPt(e);if(!q||!can('click'))return;stopRun();S.start=[+q[0].toFixed(2),+q[1].toFixed(2)];resetTrail();if(Q.fb&&Q.lv<LAB){Q.fb=null;mission()}render()});
 const cc=$('cc');
-cc.addEventListener('pointermove',e=>{if(!CF)return;const r=cc.getBoundingClientRect(),w=CF.ix(e.clientX-r.left);const o=$('chov');if(w<-1||w>5){o.dataset.on='';return}o.dataset.on='1';o.textContent=`Punter: w = ${f2(w)}, loss = ${f2((2*w-4)**2)}`});
+cc.addEventListener('pointermove',e=>{if(!CF)return;const r=cc.getBoundingClientRect(),w=CF.ix(e.clientX-r.left);const o=$('chov'),V=VIEW[S.model].W;if(hid('curve')||w<V[0]||w>V[1]){o.dataset.on='';return}o.dataset.on='1';o.textContent=`Punter: w = ${f2(w)}, loss = ${fL(lossAt(w))}`});
 cc.addEventListener('pointerleave',()=>{$('chov').dataset.on='';render()});
 $('dc').addEventListener('click',e=>{if(S.model!=='relu'||Q.lv<LAB||!DF)return;const r=$('dc').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let bi=-1,bd=16;P.forEach((p,i)=>{const d=Math.hypot(DF.sx(p.x)-x,DF.sy(p.y)-y);if(d<bd){bd=d;bi=i}});if(bi>=0){S.sel=bi;render()}});
 const c3=$('c3');
@@ -913,7 +1066,7 @@ $('pt').addEventListener('toggle',()=>{if($('pt').open)$('code').textContent=cod
 $('copy').addEventListener('click',()=>{const b=$('copy');navigator.clipboard.writeText(code()).then(()=>{b.textContent='Copiat'},()=>{b.textContent='Selecciona el codi per copiar-lo'}).finally(()=>setTimeout(()=>{b.textContent='Copia'},1800))});
 const ro=new ResizeObserver(()=>render());
 for(const id of['v3box','mbox'])ro.observe($(id));
-for(const id of['cc','cd','xc','dc','lc'])ro.observe($(id).parentElement);
+for(const id of['cc','c2','cd','xc','dc','lc','rc','ec'])ro.observe($(id).parentElement);
 new MutationObserver(()=>{readTok();render()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readTok();render()});
 readTok();useModel('line');useModel('relu');useModel('one');learnt();

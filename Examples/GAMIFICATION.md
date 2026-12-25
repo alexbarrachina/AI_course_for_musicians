@@ -25,6 +25,8 @@ For `latent_space_faces.html` the user said (2026-12-21): "maybe to create a gam
   - The right answer states the concept in plain words, for example "tenir més dades d'entrenament evita l'overfitting".
   - Each wrong answer can be disproved with something on screen.
   - The question must not be answerable by just reading the chart.
+- **Keep the controls unlocked after a round is solved.** The student can go on experimenting with the controls of that round. These extra moves change neither the stars nor the result (user, 2026-12-25).
+- **Write for a beginner.** The student may have met accuracy, loss, weights and sigmoid only an hour ago (user, 2026-12-25, about `perceptron_game.html`).
 - **Don't give the answer away.** Hide any number, column or ✓ that answers the task on its own. The student decides from the evidence the lesson is about, for example only the loss and the loss chart.
 - **Name every input and output** in plain words: in the intro, on the axes, in the legend and on the controls. The intro says what the network is trying to learn (for example "el criteri del tribunal").
 - **Never mention the notebooks.** Students don't see them, so never write "the network from notebook N". Explain the network itself in the intro, in plain words: what goes in, what each layer does, what comes out.

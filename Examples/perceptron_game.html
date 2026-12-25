@@ -155,7 +155,7 @@ h1{font-size:32px}
 <body>
 <main>
 <h1>Qui canta?</h1>
-<p class="sub" style="max-width:none">Una neurona artificial rep dos números de cada nota, <b>x₁ = pitch</b> i <b>x₂ = loudness</b>, i ha de dir quina veu l’ha cantada. La configures tu, en quatre nivells. Les notes són inventades.</p>
+<p class="sub" style="max-width:none">Una neurona artificial rep dos números de cada nota, <b>x₁ = pitch</b> i <b>x₂ = loudness</b>, i ha de dir quina veu l’ha cantada (baix o soprano). La configures tu, en quatre nivells. Les notes són inventades.</p>
 
 <nav class="levels" id="levels" aria-label="Nivells"></nav>
 
@@ -415,12 +415,12 @@ const W3=[.3,.9,-1.2];
 const good=t=>{Q.fb=['ok',t]},bad=t=>{Q.slips++;Q.tries++;Q.fb=['bad',t]};
 const LV=[
 {name:'Controls bloquejats',
- teach:'w₁ diu quant compta el pitch (x₁) i w₂ quant compta el loudness (x₂). Junts fixen la direcció de la recta que classifica sopranos o baixos. La fletxa (w₁, w₂) sempre és perpendicular a la recta i apunta cap al costat que la neurona anomena soprano. b és el bias: no depèn de cap entrada i només empeny la neurona cap a una resposta. Al pla, b desplaça la recta sense girar-la. Moltes rectes diferents arriben al 100%, així que les notes soles no determinen una única resposta.',
+ teach:'w₁ diu quant compta el pitch (x₁) i w₂ quant compta el loudness (x₂). Junts fixen la direcció de la recta que classifica sopranos o baixos. La fletxa (w₁, w₂) sempre és perpendicular a la recta i apunta cap al costat que la neurona anomena soprano. b és el bias: no depèn de cap entrada i només empeny la neurona cap a una resposta. Al pla, b desplaça la recta sense girar-la. No hi ha una única recta bona: entre els dos grups hi ha espai per a moltes rectes diferents, i totes arriben al 100%. Per això la teva solució pot ser diferent de la d’un company i ser igual de correcta.',
  rounds:[
  {story:'La neurona llegeix dos números de cada nota: x₁ és el pitch i x₂ és el loudness. Ja fa cas del pitch, però la seva nota divisòria és massa aguda i confon moltes sopranos amb baixos.',task:'Només b està desbloquejat. Mou la nota divisòria fins que totes les respostes siguin correctes.',
   show:'w',free:'b line',target:3,init:()=>base(L1,[1,0,-5.5]),auto:wonAll,
   hint:'La recta és on w₁·x₁ + b = 0. Amb w₁ = 1 i b = −5.5, això és al pitch x₁ = 5.5. Acosta b a 0.',win:'b ha mogut la recta sense girar-la.'},
- {story:'Ara la neurona només fa cas del loudness, x₂: a les notes fortes els diu soprano i a les fluixes, baix. S’equivoca més o menys la meitat de les vegades.',task:'b està bloquejat. Fes servir w₁ i w₂ perquè la neurona faci cas del pitch, x₁, i encerti totes les respostes.',
+ {story:'Ara la neurona només fa cas del loudness, x₂ (el seu weight, w₂, és alt, i el del pitch, w₁, és 0): a les notes fortes els diu soprano i a les fluixes, baix. S’equivoca més o menys la meitat de les vegades.',task:'b està bloquejat. Fes servir w₁ i w₂ perquè la neurona faci cas del pitch, x₁, i encerti totes les respostes.',
   show:'w',free:'w1 w2',target:6,init:()=>base(L1,[0,1.5,-3]),auto:wonAll,
   hint:'Aquí el loudness no diu res de la veu: acosta w₂ a 0. Després apuja w₁ fins a 1, més o menys.',win:'Un weight diu quant compta una entrada. Has donat més importància al pitch i menys al loudness.'},
  {story:'Ara els tres controls estan desbloquejats. La neurona comença escoltant el pitch i el loudness per igual.',task:'Experimenta i aconsegueix, en l’ordre que vulguis:',
@@ -444,22 +444,22 @@ const LV=[
   choices:['La recta es mou cap a les sopranos','La recta no es mou, i cada ŷ s’acosta més a 0 o a 1','La neurona encerta més respostes'],
   pick(i){
     const p=S.pts[S.sel],y=()=>sig(zn(S.N[0],p)).toFixed(2),y0=y(),a=stats().loss;setN([2,0,-6]);const s=stats();
-    const t=`La recta no s’ha mogut i l’accuracy continua al ${pct(s.acc)}. Cada ŷ s’ha acostat al seu objectiu: per a la nota encerclada (${voice(p.c)}) l’objectiu és ${p.c}, i ŷ ha passat de ${y0} a ${y()}. La loss ha baixat de ${lf(a)} a ${lf(s.loss)}.`;
+    const t=`Has doblat w₁ i b (w₂ és zero), i cada z també s’ha doblat. Per a les sopranos, z és més positiva, perquè hi pesa més w₁·x₁. Per als baixos, z és més negativa, perquè hi pesa més b, que és negatiu. Per això la sigmoid allunya cada ŷ de 0.5 i l’acosta a 0 o a 1. La recta no s’ha mogut i l’accuracy continua al ${pct(s.acc)}. Per a la nota encerclada (${voice(p.c)}) l’objectiu és ${p.c}, i ŷ ha passat de ${y0} a ${y()}. La loss ha baixat de ${lf(a)} a ${lf(s.loss)}.`;
     if(i!==1)Q.slips++;solve(t,i===1?'Predicció encertada':'Aquesta vegada no');
   }},
  {story:()=>`Tornem als weights inicials. Encara hi ha ${unsure()} notes amb ŷ entre 0.1 i 0.9.`,task:'Fes que ŷ superi 0.9 per a cada soprano i quedi per sota de 0.1 per a cada baix, amb tan pocs clics com puguis.',
   show:'s',k3:'Clics',target:3,init:()=>base(L2,[1,0,-3]),auto:()=>wonAll()&&!unsure(),
   say:()=>{const n=unsure();return n?`Encara hi ha ${n} ${n>1?'notes':'nota'} entre les línies discontínues, amb ŷ entre 0.1 i 0.9.`:''},
   hint:'Cada clic a «Tot ×2» fa la franja entre les línies discontínues la meitat d’ampla.',win:()=>`Ara cada ŷ és a prop del seu objectiu: 1 per a les sopranos i 0 per als baixos. La loss és només de ${lf(stats().loss)}.`},
- {story:()=>`Aquí w₂ = 0: la neurona decideix només pel pitch, i <b>com més gran és w₁, més se’n refia</b>. Però ara un baix canta un Do5 en falset (encerclat) i el pitch l’enganya: l’objectiu és ŷ = 0 i la neurona diu ŷ = ${sig(zn(S.N[0],S.pts[S.sel])).toFixed(2)}. Aquesta sola nota fa pujar la loss de ${lf(Q.data.before)} a ${lf(stats().loss)}.`,task:'Fins a quin punt s’ha de refiar del pitch? Troba la loss més baixa i confirma-la.',
-  show:'s',k3:'Clics',target:4,init(){base(L2,[8,0,-24]);Q.data.before=stats().loss;S.pts.push({x:5,y:1,c:0});S.sel=S.pts.length-1},
+ {story:()=>`Ara un baix canta un Do5 en falset (encerclat) i el pitch enganya la neurona: l’objectiu és ŷ = 0 i ella diu ŷ = ${sig(zn(S.N[0],S.pts[S.sel])).toFixed(2)}. És un error comès amb molta seguretat, i aquesta sola nota fa pujar la loss de ${lf(Q.data.before)} a ${lf(stats().loss)}. <b>Si alguns baixos canten en falset, la neurona no hauria d’estar tan segura ni decidir tan dràsticament entre 0 i 1.</b> Aquí w₂ = 0: com més gran és w₁, més es refia del pitch i més segura està.`,task:'Fins a quin punt s’ha de refiar del pitch? Troba la loss més baixa i confirma-la.',
+  show:'s',k3:'Clics',target:4,init(){base(L2,[8,0,-24]);Q.data.before=stats().loss;S.pts.push({x:5,y:1,c:0});S.sel=S.pts.length-1;Q.data.start=stats().loss},
   say:()=>`w₁ = ${f(S.N[0].w1)}: la neurona ${trust(S.N[0].w1)} del pitch. Loss actual: ${lf(stats().loss)}`,
   act:{t:'Aquesta és la loss més baixa',run(){
     const n=S.N[0],at=k=>lossOf({w1:n.w1*k,w2:n.w2*k,b:n.b*k},S.pts);
     if(at(1)<=at(2)&&at(1)<=at(.5))solve();else{bad(at(.5)<at(1)?'Encara es refia massa del pitch: a un clic d’aquí hi ha una loss més baixa.':'Ara es refia massa poc del pitch: a un clic d’aquí hi ha una loss més baixa.');mission()}
   }},
   hint:'Prem «Tot ÷2» i mira la loss. Quan torni a pujar, fes un pas enrere.',
-  win:()=>`<b>Un w₁ gran vol dir: «per saber qui canta, el que importa és el pitch».</b> És cert per a gairebé totes les notes, i per això w₁ es queda alt (${f(S.N[0].w1)}). Però el falset demostra que el pitch també pot enganyar, i refiar-se’n cegament surt car.`}]},
+  win:()=>`<b>Un w₁ gran vol dir: «per saber qui canta, el que importa és el pitch».</b> És cert per a gairebé totes les notes, i per això w₁ es queda alt (${f(S.N[0].w1)}). Però el falset demostra que el pitch també pot enganyar, i refiar-se’n cegament surt car. Ara la neurona no decideix tan dràsticament entre 0 i 1, i la loss ha baixat de ${lf(Q.data.start)} a ${lf(stats().loss)}.`}]},
 {name:'Supera la màquina',
  teach:'Quan hi ha notes d’una veu enmig de les notes de l’altra, qualsevol recta en falla algunes. Dues sopranos greus costen un 1%; els tenors i les contralts comparteixen tot un registre i costen més d’un 20%. El límit ve de les notes: cap learning rate ni cap nombre d’epochs no el pot eliminar. Has pogut superar la màquina en accuracy perquè ella no mira mai l’accuracy. Fa baixar la loss, que té en compte cada error i amb quina seguretat s’ha comès. També ha descobert que aquí el loudness no ajuda, i ha deixat w₂ a prop de zero.',
  rounds:[
@@ -610,7 +610,7 @@ $('levels').addEventListener('click',e=>{
 function learnt(){$('learnt').innerHTML=LV.map((l,i)=>`<div class="card"><h3>${i+1}. ${l.name}</h3>${save.stars[i]?`<p>${l.teach}</p>`:`<p class="no">Resol el nivell ${i+1} per llegir-ho.</p>`}</div>`).join('')}
 
 // ---------- which controls a round shows ----------
-const can=k=>Q.lv===LAB||!S.job&&!Q.solved&&(' '+(R().free||'')+' ').includes(' '+k+' ');
+const can=k=>Q.lv===LAB||!S.job&&(' '+(R().free||'')+' ').includes(' '+k+' ');
 function layout(){
   const lab=Q.lv===LAB,r=R(),sh=lab?'wsatd':r.show||'',x=S.data==='xor';
   for(const[id,k]of[['gw','w'],['gs','s'],['ga','a'],['gt','t'],['gd','d']])$(id).hidden=!sh.includes(k);
@@ -851,8 +851,8 @@ function setR(id,v,lo,hi){$(id).value=Math.max(lo,Math.min(hi,v))}
 function render(){
   const s=stats(),n=S.N[S.k],r=R(),lab=Q.lv===LAB,ls=S.act==='sigmoid'&&S.N.length===1;
   setR('w1',n.w1,-5,5);setR('w2',n.w2,-5,5);setR('b',n.b,+$('b').min,+$('b').max);
-  for(const[id,row,v]of[['w1','rw1',n.w1],['w2','rw2',n.w2],['b','rb',n.b]]){const o=can(id);$(id).disabled=!o;$(row).classList.toggle('lock',!o);$(id+'v').textContent=f(v)+(o||Q.solved||S.job?'':' fix')}
-  for(const id of['x2','half'])$(id).disabled=!lab&&(Q.solved||!(r.show||'').includes('s'));
+  for(const[id,row,v]of[['w1','rw1',n.w1],['w2','rw2',n.w2],['b','rb',n.b]]){const o=can(id);$(id).disabled=!o;$(row).classList.toggle('lock',!o);$(id+'v').textContent=f(v)+(o||S.job?'':' fix')}
+  for(const id of['x2','half'])$(id).disabled=!lab&&!(r.show||'').includes('s');
   $('trust').hidden=lab||!(r.show||'').includes('s');
   $('tv').textContent='w₁ = '+f(S.N[0].w1);$('tb').style.width=Math.max(3,Math.min(100,100*(Math.log2(Math.max(S.N[0].w1,.01))+3)/7))+'%'; // one equal step per press, from w₁ = 1/8 to 16
   $('mix').hidden=S.N.length>1||S.data==='xor'||!(lab||r.mix);
@@ -936,7 +936,7 @@ cv.addEventListener('keydown',e=>{
 let lastKey=['',0];
 for(const id of['w1','w2','b']){
   $(id).addEventListener('input',e=>{S.N[S.k][id]=+e.target.value;S.msg='';render()});
-  $(id).addEventListener('change',()=>{const t=performance.now(),same=lastKey[0]===id&&t-lastKey[1]<900;lastKey=[id,t];if(same){Q.moves--}moved()});
+  $(id).addEventListener('change',()=>{const t=performance.now(),same=lastKey[0]===id&&t-lastKey[1]<900;lastKey=[id,t];if(same&&!Q.solved){Q.moves--}moved()});
 }
 $('which').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k){S.k=+k;render()}});
 const scale=k=>{const n=S.N[0];n.w1*=k;n.w2*=k;n.b*=k;S.msg='';render();moved()};

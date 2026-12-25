@@ -431,7 +431,7 @@ const LV=[
  {def:['Weight (w)','un número que diu quant compta una entrada. w₁ és el del pitch i w₂, el del loudness.'],
   story:'Ara la neurona només fa cas del loudness, x₂ (el seu weight, w₂, és alt, i el del pitch, w₁, és 0): a les notes fortes els diu soprano i a les fluixes, baix. S’equivoca més o menys la meitat de les vegades.',task:'b està bloquejat. Fes servir w₁ i w₂ perquè la neurona faci cas del pitch, x₁, i encerti totes les respostes.',
   show:'w',free:'w1 w2',target:6,init:()=>base(L1,[0,1.5,-3]),auto:wonAll,
-  hint:'Aquí el loudness no diu res de la veu: acosta w₂ a 0. Després apuja w₁ fins a 1, més o menys.',win:'Un weight diu quant compta una entrada. Has donat més importància al pitch i menys al loudness.'},
+  hint:'Aquí el loudness no diu res de la veu: acosta w₂ a 0. Després apuja w₁ fins a 1, més o menys.',win:()=>`Un weight diu quant compta una entrada. Has donat més importància al pitch i menys al loudness (w₂ = ${f(S.N[0].w2)}${Math.abs(S.N[0].w2)<=.3&&f(S.N[0].w2)!=='0.00'?', gairebé 0':''}).`},
  {story:'Ara els tres controls estan desbloquejats. La neurona comença escoltant el pitch i el loudness per igual.',task:'Experimenta i aconsegueix, en l’ordre que vulguis:',
   show:'w',free:'w1 w2 b line tip',mix:true,init(){base({...L1,tall:3},[1,1,-4]);Q.data={done:[0,0,0,0],w:[1,1]}},
   goals:[
@@ -448,7 +448,7 @@ const LV=[
 {name:'Quina seguretat tens?',
  teach:'Quan w₁, w₂ i b es dupliquen, z es duplica per a cada nota i, per tant, ŷ = σ(z) s’acosta més a 0 o a 1. La recta no es mou, però la franja entre les línies discontínues es fa la meitat d’ampla: la neurona està més segura. L’accuracy només mira a quin costat és cada nota, i per això no canvia. La loss també mira la seguretat: encertar amb seguretat no costa gairebé res, i equivocar-se amb seguretat costa molt.',
  rounds:[
- {def:['Sigmoid','converteix z, el resultat de la suma w₁·x₁ + w₂·x₂ + b, en un número ŷ entre 0 i 1.'],noloss:true,
+ {def:['Sigmoid','converteix z, el resultat de la suma w₁·x₁ + w₂·x₂ + b, en un número ŷ entre 0 i 1 (similar a una probabilitat).'],noloss:true,
   story:'Totes les respostes són correctes, però n’està segura, la neurona? Fins ara només deia «baix» o «soprano». Ara la seva sortida ŷ és un número entre 0 i 1. <b>Volem que ŷ sigui a prop d’1 per a cada soprano i a prop de 0 per a cada baix.</b> Entre les línies discontínues, ŷ és entre 0.1 i 0.9: la neurona encara dubta.',task:'Primer fes una predicció: què passa si w₁, w₂ i b es dupliquen?',
   init(){base(L2,[1,0,-3]);S.sel=S.pts.reduce((b,p,i)=>p.c&&Math.abs(p.x-4.4)<Math.abs(S.pts[b].x-4.4)?i:b,100)}, // a soprano with ŷ near 0.8
   choices:['La recta es mou cap a les sopranos','La recta no es mou, i cada ŷ s’acosta més a 0 o a 1','La neurona encerta més respostes'],

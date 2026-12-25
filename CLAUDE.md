@@ -18,7 +18,7 @@ Do not undo these decisions unless the user asks.
 
 | File | Page title | Decisions |
 |---|---|---|
-| `perceptron_game.html` | Qui canta? | Choir story. Four levels. The sigmoid and step switch stays in the free lab. `perceptron_game_en.html` is an older English copy. |
+| `perceptron_game.html` | Qui canta? | Choir story. A short main path for beginners: four levels, 8 rounds (weights and bias, certainty, «La màquina aprèn», XOR). The other 6 rounds are three optional challenges, «Per aprofundir». Each new term has a one-line definition, and the neuron panel starts closed (approved 2026-12-25). The sigmoid and step switch stays in the free lab. `perceptron_game_en.html` is an older English copy. |
 | `three_class_game.html` | Qui toca? | Three levels: softmax, hidden layer, rings. Two extras, not gamified. |
 | `overfitting_game.html` | Admès? | Esmuc entrance audition story. No K-fold and no test set. In round 3.2 the student decides from the loss only, so accuracy stays hidden until the round is solved. |
 | `mnist_game.html` | Quina xifra? | Image recognizer: no musical story, no sound. The network is fully connected, so do not call it a CNN. |

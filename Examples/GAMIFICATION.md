@@ -39,6 +39,8 @@ For `latent_space_faces.html` the user said (2026-12-21): "maybe to create a gam
 - **One lesson per level.**
   - The win text explains why, using the real numbers of that run. Compute these numbers, don't type them in.
   - The level's "Què has après" text unlocks once the level is solved.
+- **Explain each idea once** (user, 2026-12-26, about `overfitting_game.html`). The last round of a level shows its win text and the level's «Què has après» text together. The win text tells what happened in this run, with its numbers; the other names the concept. Do not repeat one in the other.
+- **Make the goal of a round clear at first sight** (user, 2026-12-26). If the student does not understand what the exercise is for, remove it. Name a control by what it means to the student: «Temps d’entrenament», not only «Epoch». Leave out side remarks that the task does not need.
 - **Extras go in the free lab only**, never in a level. Examples: an activation switch, K-fold.
 - **Stars:** 3, minus 1 for each wrong answer and 1 for going over the round's move target. A hint appears after a wrong try.
 - **Sound:**

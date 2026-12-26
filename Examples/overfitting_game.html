@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admès?</title>
-<meta name="claude:search" content="Un joc de quatre nivells sobre overfitting, early stopping, més dades i underfitting. A la prova d’accés a l’Esmuc, una xarxa neuronal ha d’endevinar si el tribunal admet cada aspirant a partir de la seva afinació i el seu ritme, i el tribunal de vegades s’equivoca. Els alumnes dibuixen una frontera que s’aprèn els aspirants de memòria, tornen enrere a l’epoch amb la validation loss més baixa, busquen quants aspirants calen i quina mida de xarxa és la justa. Inclou un laboratori lliure, una situació extra i so. In Catalan: overfitting, validation set, early stopping, underfitting.">
+<meta name="claude:search" content="Un joc de quatre nivells sobre overfitting, early stopping, més dades i underfitting. A la prova d’accés a l’Esmuc, una xarxa neuronal ha d’endevinar si el tribunal admet cada aspirant a partir de la seva afinació i el seu ritme, i el tribunal de vegades s’equivoca. Els alumnes dibuixen una frontera que s’aprèn els aspirants de memòria, tornen enrere a l’epoch amb la validation loss més baixa, comproven que més aspirants eviten l’overfitting i busquen quina mida de xarxa és la justa. Inclou un laboratori lliure, una situació extra i so. In Catalan: overfitting, validation set, early stopping, underfitting.">
 <style>
 /* Same family as perceptron_game.html and three_class_game.html: same colour tokens, mission card, scoreboard, one big plane, readouts beside it.
    New here: training aspirants (big, filled) and validation aspirants (small, hollow), a border the player draws, an epoch axis stretched at the start.
@@ -103,6 +103,7 @@ input:disabled{cursor:not-allowed}
 .seg button{flex:1;border:0;border-radius:0;min-height:42px;padding:6px 8px;font-size:14px;line-height:1.2}
 .seg button+button{border-left:1px solid var(--axis)}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ends{display:flex;justify-content:space-between;font-size:14px;color:var(--muted)}
 .note{font-size:14px;color:var(--muted);margin:6px 0 0}
 .see{display:inline-flex;max-width:100%;margin:0 0 8px}
 .see button{flex:0 1 auto;padding:6px 14px}
@@ -183,7 +184,7 @@ h1{font-size:32px}
       <p class="hint"><b>x₁ = afinació, x₂ = ritme.</b> <span id="tip"></span></p>
       <div class="seg see" id="see" role="group" aria-label="Quins aspirants es veuen al pla"><button data-k="tr">Aspirants d’entrenament</button><button data-k="va">Aspirants de validació</button><button data-k="all" id="seeall">Tots</button></div>
       <div class="plane" id="pbox"><canvas id="pc" tabindex="0" role="img"></canvas>
-        <div class="curtain" id="curtain" hidden><b>El pla no es veu</b><span>Amb dades de veritat hi ha moltes més entrades que l’afinació i el ritme, i no es poden dibuixar. Només tens les corbes.</span></div></div>
+        <div class="curtain" id="curtain" hidden><b>El pla no es veu</b><span>Només tens les corbes i els números.</span></div></div>
       <div class="btns" id="drawb"><button id="bdel">Treu el punt triat</button><button id="bline">Torna a la recta</button></div>
       <div class="legend">
         <span id="lgtr"><i class="dot"></i><i class="sq"></i>Aspirants d’entrenament</span>
@@ -202,13 +203,13 @@ h1{font-size:32px}
   <div class="card ctl" id="ctl">
     <div class="grp end" id="gs">
       <h3>Torna enrere</h3>
-      <div class="row"><div class="rl"><label for="at">Epoch</label><output id="atv" for="at"></output></div><input type="range" id="at" min="0" max="1000" step="1"></div>
-      <div class="btns"><button id="atlast">Última epoch</button></div>
+      <div class="row"><div class="rl"><label for="at">Temps d’entrenament</label><output id="atv" for="at"></output></div><input type="range" id="at" min="0" max="1000" step="1"><div class="ends"><span>Principi</span><span>Final</span></div></div>
+      <div class="btns"><button id="atlast">Ves al final de l’entrenament</button></div>
       <p class="note">També pots fer clic o arrossegar sobre les corbes. Com les corbes, el control està estirat al principi, on canvien més les coses.</p>
     </div>
     <div class="grp end" id="gk">
-      <h3 id="gkh"></h3>
-      <div class="row"><div class="rl"><label for="knob" id="kl"></label><output id="knobv" for="knob"></output></div><input type="range" id="knob" min="0" max="5" step="1"></div>
+      <h3>Xarxa</h3>
+      <div class="row"><div class="rl"><label for="knob">Hidden units (ReLU)</label><output id="knobv" for="knob"></output></div><input type="range" id="knob" min="0" max="5" step="1"></div>
       <div class="btns"><button class="primary" id="fit">Entrena aquesta xarxa</button></div>
       <table class="runs" id="runs"></table>
     </div>
@@ -251,8 +252,8 @@ h1{font-size:32px}
       <div class="legend" style="margin:0 0 4px"><span><i class="ln"></i>Entrenament</span><span><i class="ln va"></i>Validació</span><span id="lgbest"><i class="ln bst"></i>Validation loss més baixa</span><span id="lggh" hidden style="white-space:normal"><i class="ln gh"></i><span id="lgght"></span></span></div>
       <p class="cap">Loss (binary cross-entropy): com més baixa, millor<span id="lover"></span></p>
       <div class="fig"><canvas id="cl" role="img" aria-label="Loss d’entrenament i de validació a cada epoch"></canvas></div>
-      <p class="cap" id="capa">Accuracy: percentatge d’aspirants encertats</p>
-      <div class="fig" id="figa"><canvas id="ca" role="img" aria-label="Accuracy d’entrenament i de validació a cada epoch"></canvas></div>
+      <p class="cap">Accuracy: percentatge d’aspirants encertats</p>
+      <div class="fig"><canvas id="ca" role="img" aria-label="Accuracy d’entrenament i de validació a cada epoch"></canvas></div>
       <p class="note">L’eix de les epochs està estirat al principi, on canvien més les coses.</p>
     </div>
     <div class="card" id="crun">
@@ -287,12 +288,12 @@ const FONT='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',V={x0:-3,x1:3,
 // The true limit is an arc around the top-right corner: the jury admits who plays in tune and in time, and forgives a little of one
 // for a lot of the other. Aspirants cover the whole plane, more of them near the limit (NEAR). The jury sometimes writes a verdict down wrong (ERR):
 // never right at the limit, where nobody could tell, nor far from it, where it is obvious (ERRD).
-const ARC={cx:3.3,cy:3.3,R:4.9},NEAR={k:.2,s:.7},ERR=.18,ERRD=[.3,1.3],LR=.005,VSEED=99,NVA=100,CORNER=[V.x1,V.y1],LINE=[[-1,3],[1,1],[3,-1]],MAXP=40;
+const ARC={cx:3.3,cy:3.3,R:4.9},NEAR={k:.2,s:.7},ERR=.18,ERRD=[.3,1.3],LR=.005,VSEED=99,NVA=100,CORNER=[V.x1,V.y1],LINE=[[-1,3],[1,1],[3,-1]],MAXP=40,NEED=86,FEW=5; // round 1.1: validation accuracy to reach, with a line of at most FEW points
 const NAME=['No admès','Admès'],CC=['ca','cb'],tag=k=>`<span class="${CC[k]}">${NAME[k].toLowerCase()}</span>`;
 const asp=n=>n===1?'1 aspirant':n+' aspirants';
 const NS=[20,30,40,60,80,100,150,200,300,400,600,800,1000],HS=[1,2,3,4,6,8,12,16,24,32,48,64,96,128],ES=[100,200,300,500,1000,2000,3000,5000],ERRS=[0,.1,.18,.3,.45];
 // S: what is on screen. mode: draw (the player is the network), train (one training to watch), scrub (go back to any epoch),
-// knob (try sizes: aspirants or hidden units), lab (everything).
+// knob (try numbers of hidden units), lab (everything).
 const S={mode:'lab',seed:1,nT:40,N:100,val:.3,err:ERR,H:32,E:2000,wseed:1,split:1,speed:'normal',view:'last',showTrue:true,see:'all',vaOK:true,showBest:true,blind:false,run:false,job:null,hist:[],best:null,epoch:0,snaps:null,at:0,B:[],grip:-1,drag:null,msg:'',runs:[],runNo:0};
 const LAB=4;
 const Q={lv:0,rd:0,moves:0,slips:0,solved:false,tries:0,late:false,fb:null,showHint:false,ex:-1,data:{}};
@@ -359,7 +360,7 @@ function record(){
 function epoch(){step(net,TR);S.epoch++;record()}
 function train(n){for(let i=0;i<n;i++)epoch()}
 const curT=()=>S.mode==='scrub'?S.snaps[S.at]:S.mode==='lab'&&S.view==='best'&&S.best?S.best.t:net.t;
-// A finished training of k (aspirants or hidden units): accuracies at the end, the best epoch and the validation curves.
+// A finished training of k (hidden units, or aspirants in quiet): accuracies at the end, the best epoch and the validation curves.
 const runOf=k=>{const h=S.hist.at(-1);return{k,ta:h.ta,va:h.va,be:S.best.e,bva:S.best.va,bvl:S.best.vl,L:S.hist.map(x=>x.vl),A:S.hist.map(x=>x.va)}};
 // Trains another network for 2000 epochs without showing it: H hidden units and the first nT training aspirants.
 function quiet(H,nT=S.nT){
@@ -481,51 +482,51 @@ const good=(t,h)=>{Q.fb=['ok',t,h]},bad=(t,free)=>{if(!free)Q.slips++;Q.tries++;
 const H0=()=>S.hist.at(-1);
 // Going back: these weights are good if the validation loss is within 5% of its lowest, or the validation accuracy is the highest.
 function goodAt(){const h=S.hist[S.at],mx=Math.max(...S.hist.map(h=>h.va));return h.vl<=S.best.vl*1.05||h.va>=mx-.5}
-function noteRun(){const r=runOf(S[Q.data.key]);Q.data.runs=Q.data.runs.filter(x=>x.k!==r.k).concat(r).sort((a,b)=>a.k-b.k);return r}
+function noteRun(){const r=runOf(S.H);Q.data.runs=Q.data.runs.filter(x=>x.k!==r.k).concat(r).sort((a,b)=>a.k-b.k);return r}
 const run=k=>Q.data.runs.find(r=>r.k===k);
 const LV=[
 {name:'De memòria',
- teach:'Una xarxa amb molts weights i pocs aspirants d’entrenament els pot encertar tots, fins i tot les errades del tribunal. Per fer-ho, la frontera fa bosses i desviaments per atrapar cada errada: s’aprèn els aspirants de memòria (<b>memorization</b>). Però les errades no segueixen cap regla, i amb aspirants nous aquestes bosses fallen. El que volem és <b>generalization</b>: encertar aspirants que la xarxa no ha vist mai. Quan la xarxa memoritza en lloc de generalitzar, és overfitting. Es veu a les corbes: la training loss continua baixant i la validation loss torna a pujar. Per això sempre es guarda una part dels aspirants per a la validació, i la xarxa no n’aprèn mai.',
+ teach:'La xarxa s’ha après els aspirants d’entrenament de memòria, errades incloses (<b>memorization</b>). Això és <b>overfitting</b>. El que volem és <b>generalization</b>: encertar aspirants que no ha vist mai. Per comprovar-ho, sempre es guarda una part dels aspirants per a la validació, i la xarxa no n’aprèn mai.',
  rounds:[
- {mode:'draw',story:'Aquesta vegada la xarxa ets tu. La línia negra és la teva frontera: a la banda de dalt a la dreta (afinació i ritme precisos) dius que l’aspirant queda <b class="cb">admès</b>, i a l’altra banda, <b class="ca">no admès</b>. Arrossega els punts de la línia. Per afegir-ne un, fes clic sobre la línia.',
+ {mode:'draw',story:'Troba manualment el patró que separa els <b class="cb">admesos</b> dels <b class="ca">no admesos</b>. La línia negra és la teva frontera: els aspirants de la banda de dalt a la dreta (afinació i ritme precisos) són els que admets. Arrossega els punts de la línia. Per afegir-ne un, fes clic sobre la línia.',
   task:'Aconsegueix, en aquest ordre:',
-  init(){base({mode:'draw',vaOK:false,showTrue:false});Q.data={done:[0,0],need:86}},
+  init(){base({mode:'draw',vaOK:false,showTrue:false});Q.data={done:[0,0],va:false}},
   goals:[
-   {t:'Encerta els 40 aspirants d’entrenament (100%).',ok:()=>score(TR).acc===100,win:()=>{S.vaOK=true;S.see='va';const v=score(VA).acc;Q.data.need=Math.max(86,Math.min(89,Math.floor(v)+3));return`<b>Tots 40.</b> Per atrapar-los tots, la frontera fa desviaments cap a aspirants solts. Ara el pla mostra els ${VA.length} aspirants de validació, que no havies vist: n’encertes el ${pct(v)}. Amb el botó de sobre del pla pots tornar als d’entrenament.`}},
-   {t:()=>Q.data.done[0]?`Ara mou la frontera perquè encerti com a mínim el ${Q.data.need}% dels aspirants de validació.`:'Després, encerta tants aspirants de validació com puguis. Encara no els veus.',ok:()=>Q.data.done[0]&&score(VA).acc>=Q.data.need,win:()=>{const t=score(TR);return`<b>Validació: ${pct(score(VA).acc)}.</b> Ara la frontera falla ${asp(t.n-t.ok)} d’entrenament, però segueix la forma dels altres.`}}],
-  hint:'Primer fes una corba que separi els dos colors. Després, per atrapar un aspirant que és al costat equivocat, fes clic sobre la línia a prop seu i estira el punt nou fins que l’aspirant quedi al costat bo. Per al segon objectiu, treu els desviaments: tria un punt i prem «Treu el punt triat», o fes-hi doble clic.',
+   {t:'Encerta els 40 aspirants d’entrenament (100%).',ok:()=>score(TR).acc===100,win:()=>{S.vaOK=true;return`<b>Tots 40.</b> Per atrapar-los tots, la frontera fa desviaments cap a aspirants solts. Però dels ${VA.length} aspirants de validació, que no havies vist, n’encertes el ${pct(score(VA).acc)}.`}},
+   {t:()=>Q.data.va?`Ara mou la frontera perquè encerti com a mínim el ${NEED}% dels aspirants de validació, amb un màxim de ${FEW} punts.`:Q.data.done[0]?'Ara prem «Aspirants de validació», a sobre del pla. La frontera tornarà a ser una recta.':`Després, encerta com a mínim el ${NEED}% dels aspirants de validació, amb un màxim de ${FEW} punts a la línia. Encara no els veus.`,ok:()=>Q.data.va&&S.B.length<=FEW&&score(VA).acc>=NEED,win:()=>{const t=score(TR);return`<b>Validació: ${pct(score(VA).acc)}.</b> Ara la frontera falla ${asp(t.n-t.ok)} d’entrenament, però segueix la forma dels altres.`}}],
+  hint:'Primer fes una corba que separi els dos colors. Després, per atrapar un aspirant que és al costat equivocat, fes clic sobre la línia a prop seu i estira el punt nou fins que l’aspirant quedi al costat bo. Per al segon objectiu, no persegueixis aspirants solts: fes una corba suau que segueixi la forma general. Per treure un punt, tria’l i prem «Treu el punt triat», o fes-hi doble clic.',
   win:()=>{S.showTrue=true;return goals(R())+'<p>Els aspirants del costat equivocat eren errades: el tribunal de vegades s’equivoca en apuntar el veredicte. Una frontera que els encerta tots s’aprèn de memòria també les errades (memorization), i falla aspirants nous. Una frontera suau no encerta les errades, però encerta més aspirants nous (generalization). Ara també es veu el límit real (discontinu): el criteri del tribunal quan no s’equivoca. Si un aspirant toca molt afinat, li perdona una mica de ritme, i al revés.</p>'}},
  {mode:'train',story:'Ara aprèn una xarxa de veritat, amb els mateixos 40 aspirants d’entrenament. Té 64 hidden units: 257 weights i bias, molts més números que els punts de la teva frontera. A cada epoch fa un pas de gradient descent amb els aspirants d’entrenament. Els de validació no els fa servir mai per aprendre: només hi comprova quants n’encerta.',
   task:'Entrena-la 2000 epochs. Mira com canvien la frontera i les corbes.',
   init(){base({mode:'train'});Q.data={}},
   act:{t:'Entrena 2000 epochs',on:()=>!S.epoch,run(){job(2000,4,()=>{Q.late=true;Q.fb=null;mission()})}},
-  ask:()=>`Al final encerta el ${pct(H0().ta)} dels aspirants d’entrenament. Mira també els de validació, amb el botó de sobre del pla. Què ha passat amb els de validació mentre s’entrenava?`,
+  ask:()=>`Al final encerta el ${pct(H0().ta)} dels aspirants d’entrenament. Mira també els de validació, amb el botó de sobre del pla. Què ha passat amb els de validació mentre s’entrenava (mira la corba violeta)?`,
   choices:['Han anat millorant tota l’estona, com els d’entrenament','Han millorat al principi i després han empitjorat','No han canviat gens'],
   pick(i,c){if(i===1){S.showBest=true;S.see='va';solve()}else{c.state='wrong';bad(i?'Mira la corba violeta de l’accuracy: a l’epoch 0 era molt més baixa que al final.':'Mira la corba violeta de la loss: on és més baixa, al principi o al final?')}},
   hint:'La corba negra és la dels aspirants d’entrenament, i la violeta, la dels aspirants de validació. Segueix la violeta d’esquerra a dreta.',
-  win:()=>{const b=S.best,h=H0();return`Al principi baixen les dues loss. A l’epoch ${b.e} la validation loss és la més baixa (línia verda): la frontera és suau i encerta el ${pct(b.va)} dels aspirants de validació. Després la xarxa continua fins a encertar tots els aspirants d’entrenament, també les errades, i la frontera fa bosses per atrapar-les. La training loss baixa fins a ${lf(h.tl)}, però la de validació puja fins a ${lf(h.vl)}, i la validation accuracy cau al ${pct(h.va)}. Ara el pla mostra els aspirants de validació: dins de les bosses, la majoria són de l’altre color. La xarxa ha memoritzat en lloc de generalitzar: això és overfitting.`}}]},
+  win:()=>{const b=S.best,h=H0();return`Al principi baixen les dues loss. A l’epoch ${b.e} la validation loss és la més baixa (línia verda), i la xarxa encerta el ${pct(b.va)} dels aspirants de validació. Després, la training loss continua baixant fins a ${lf(h.tl)}, però la de validació puja fins a ${lf(h.vl)}, i la validation accuracy cau al ${pct(h.va)}. Ara el pla mostra els aspirants de validació: la frontera fa bosses per atrapar les errades del tribunal, i dins de les bosses la majoria són de l’altre color.`}}]},
 {name:'Torna enrere',
- teach:'No cal quedar-se amb els weights de l’última epoch. Mentre s’entrena, es mira la validation loss i es guarda una còpia dels weights cada vegada que arriba a un mínim nou. Al final es fan servir els d’aquella còpia. Això és early stopping. No cal veure el pla, que amb dades de veritat no es pot dibuixar: n’hi ha prou amb la corba de validació.',
+ teach:'No cal quedar-se amb els weights de l’última epoch. Mentre s’entrena, es mira la validation loss i es guarda una còpia dels weights cada vegada que arriba a un mínim nou. Al final es fan servir els d’aquella còpia. Això és early stopping. No cal veure el pla: n’hi ha prou amb la corba de validació.',
  rounds:[
- {mode:'scrub',story:'És l’entrenament de la ronda anterior, guardat epoch per epoch. Pots tornar a qualsevol epoch i fer servir els weights d’aquell moment.',
-  task:'Tria els weights que et quedaries per encertar aspirants nous. Mou el control «Epoch», o fes clic a les corbes, i mira la frontera amb els aspirants de validació.',
+ {mode:'scrub',story:'És l’entrenament de la ronda anterior, guardat pas a pas. Pots tornar enrere en el temps, a qualsevol moment de l’entrenament, i fer servir els weights que la xarxa tenia llavors.',
+  task:'Tria els weights que et quedaries per encertar aspirants nous. Mou el control «Temps d’entrenament» i mira com evoluciona la frontera, del principi al final de l’entrenament.',
   init(){base({mode:'scrub',see:'va'});train(2000);S.at=2000;Q.data={}},
   act:{t:'Em quedo aquests weights',run(){const h=S.hist[S.at];if(goodAt()){Q.late=true;Q.fb=null;Q.data.e=S.at}else bad(`A l’epoch ${S.at}, la xarxa encerta el ${pct(h.va)} dels aspirants de validació. Hi ha epochs amb weights millors per a aspirants nous.`);mission()}},
-  ask:()=>`A l’epoch ${Q.data.e} la frontera és suau i encerta el ${pct(S.hist[Q.data.e].va)} dels aspirants de validació. Si no poguessis veure el pla, com trobaries aquest epoch?`,
+  ask:()=>`A l’epoch ${Q.data.e} la frontera és suau i encerta el ${pct(S.hist[Q.data.e].va)} dels aspirants de validació. Si no poguessis veure el pla, com trobaries aquest moment de l’entrenament?`,
   choices:['On la validation loss és més baixa','On la training loss és més baixa','Quan la training accuracy arriba al 100%'],
   pick(i,c){if(i===0){S.showBest=true;solve()}else{c.state='wrong';bad(i===1?'La training loss és més baixa al final, quan la xarxa ja s’ho sap tot de memòria.':`La training accuracy arriba al 100% a l’epoch ${S.hist.findIndex(h=>h.ta===100)}, i llavors la validació ja ha baixat.`)}},
   hint:'Ves cap a l’esquerra de les corbes, on la corba violeta de la loss és més avall.',
   win:()=>`Això és early stopping: mentre s’entrena, es guarda una còpia dels weights cada vegada que la validation loss arriba a un mínim nou, i al final et quedes l’última còpia. La línia verda marca l’epoch amb la validation loss més baixa: ${S.best.e}. A l’última epoch, la xarxa encerta només el ${pct(H0().va)} dels aspirants de validació.`},
- {mode:'scrub',story:'Uns altres 40 aspirants d’entrenament i una xarxa nova, també de 64 hidden units, entrenada 2000 epochs. Ara el pla no es veu. Amb dades de veritat no es pot dibuixar: hi ha moltes més entrades que l’afinació i el ritme.',
-  task:'Tria l’epoch amb els millors weights per a aspirants nous, només amb les corbes i els números.',
+ {mode:'scrub',story:'Uns altres 40 aspirants d’entrenament i una xarxa nova, també de 64 hidden units, entrenada 2000 epochs. Ara el pla no es veu.',
+  task:'Tria el moment de l’entrenament amb els millors weights per a aspirants nous, només amb les corbes i els números.',
   init(){base({mode:'scrub',seed:30,wseed:3,blind:true,see:'va'});train(2000);S.at=2000;Q.data={}},
   act:{t:'Em quedo aquests weights',run(){const h=S.hist[S.at];if(goodAt()){Q.data.e=S.at;S.blind=false;S.showBest=true;layout();solve()}else{bad(`A l’epoch ${S.at}, la validation loss és ${lf(h.vl)}. Hi ha epochs on és més baixa.`);mission()}}},
   hint:'Busca el punt més baix de la corba violeta de la loss.',
   win:()=>{const h=S.hist[Q.data.e];return`Epoch ${Q.data.e}: validation loss ${lf(h.vl)}, i la més baixa és ${lf(S.best.vl)}, a l’epoch ${S.best.e}. Ara es veu el pla: la frontera d’aquest epoch és suau. Porta el control al final per veure la de l’última epoch, que encerta només el ${pct(H0().va)} dels aspirants de validació.`}}]},
 {name:'Més aspirants',
- teach:'Amb pocs aspirants, la xarxa se’ls aprèn de memòria de seguida: la validation loss baixa només unes quantes epochs i després puja, i cal parar d’hora. Amb molts aspirants, aprendre-se’ls de memòria és molt més difícil: per atrapar cada errada del tribunal, la frontera hauria de fallar molts aspirants ben apuntats del voltant. Per això la xarxa pot entrenar moltes més epochs sense fer overfitting, i mentrestant continua aprenent el criteri del tribunal: encerta més aspirants de validació. No arriba al 100%: amb aquestes errades, fins i tot el límit real n’encerta el 93%. Més dades és la manera més segura d’evitar l’overfitting. Data augmentation (app 7) és una manera d’aconseguir-ne més.',
+ teach:'Una xarxa massa gran per a les poques dades que té se les aprèn de memòria. Tenir més dades d’entrenament és la manera més segura d’evitar l’overfitting. Data augmentation (app 7) és una manera d’aconseguir-ne més.',
  rounds:[
- {mode:'train',story:()=>{const g=Q.data.g;return`Al nivell 1, amb 40 aspirants d’entrenament, la xarxa de 64 hidden units se’ls aprenia de memòria: la validation loss era més baixa a l’epoch ${g.be}, i a l’epoch 2000 la xarxa només encertava el ${pct(g.va)} dels aspirants de validació. Ara el tribunal n’ha escoltat 960 més: 1000 aspirants d’entrenament, amb el mateix tipus d’errades. La xarxa és la mateixa. Les corbes grises són les de validació amb els 40 aspirants del nivell 1.`},
+ {mode:'train',story:()=>{const g=Q.data.g;return`Al nivell 1, amb 40 aspirants d’entrenament, la xarxa de 64 hidden units (${size(64)} weights i bias) era massa gran per a tan poques dades. Com a conseqüència, se’ls va aprendre de memòria: a l’epoch 2000 només encertava el ${pct(g.va)} dels aspirants de validació. Ara el tribunal n’ha escoltat 960 més: 1000 aspirants d’entrenament, amb el mateix tipus d’errades. La xarxa és la mateixa. Les corbes grises són les de validació amb els 40 aspirants del nivell 1.`},
   task:'Entrena-la 2000 epochs i compara la corba violeta amb la grisa.',
   init(){base({mode:'train',nT:1000});Q.data={g:quiet(64,40)}},
   ghosts:()=>[Q.data.g],ghostName:'Validació amb 40 aspirants (nivell 1)',
@@ -534,41 +535,27 @@ const LV=[
   choices:['Perquè els aspirants de validació ara són més fàcils','Perquè tenir més aspirants d’entrenament evita l’overfitting','Perquè ara la xarxa té més weights i bias per a cada aspirant'],
   pick(i,c){if(i===1){S.showBest=true;solve()}else{c.state='wrong';bad(i?`Té els mateixos ${size(S.H)} weights i bias, i per a cada aspirant en té molts menys: amb 40 aspirants, més de 6, i ara, un quart.`:'Són els mateixos 100 aspirants de validació de tot el joc.')}},
   hint:'Compara aquesta ronda amb el nivell 1. La xarxa, els weights, les epochs i els aspirants de validació són els mateixos. Què ha canviat?',
-  win:()=>{const g=Q.data.g,h=H0();return`Amb només 40 aspirants, la xarxa veu els mateixos 40 a cada epoch, 2000 vegades. Al principi aprèn el criteri del tribunal, però cap a l’epoch ${g.be} ja n’ha après tot el que aquests 40 aspirants li poden ensenyar. A partir d’allà, l’única manera d’encertar-ne més és aprendre’s de memòria aquests 40, errades del tribunal incloses, i la validation loss torna a pujar. Amb 1000 aspirants, aprendre-se’ls de memòria és molt més difícil: al voltant de cada errada hi ha molts aspirants ben apuntats, i una bossa per atrapar-la en faria fallar uns quants. Per això la xarxa pot entrenar les 2000 epochs sense overfitting, i la validation loss continua baixant gairebé fins al final: la més baixa és a l’epoch ${S.best.e} (línia verda). Mentrestant, la xarxa continua aprenent el criteri del tribunal, i al final encerta el ${pct(h.va)} dels aspirants de validació. Amb 40 aspirants, n’encertava el ${pct(g.va)} al final, i el ${pct(g.bva)} a la millor epoch.`}},
- {mode:'knob',lossOnly:true,story:'Escoltar aspirants costa temps. Quants en calen perquè la xarxa pugui entrenar les 2000 epochs sense fer overfitting? La xarxa és la mateixa, sense early stopping, i els aspirants també: els 40 del nivell 1 i, cada vegada, més. Com amb dades de veritat, el pla no es veu i només tens la loss. La línia verda marca l’epoch amb la validation loss més baixa: a la taula, «Millor epoch». Les corbes grises són les dels entrenaments anteriors.',
-  task:'Troba el mínim d’aspirants d’entrenament perquè la validation loss continuï baixant fins al final de les 2000 epochs, sense tornar a pujar. Tria quants, entrena-la i confirma.',k3:'Entrenaments',target:5,
-  init(){base({mode:'knob',blind:true,showBest:true});Q.data={key:'nT',list:[40,80,160,400,640,1000],runs:[]};train(2000);noteRun()},
-  ghosts:()=>Q.data.runs.filter(r=>!(r.k===S.nT&&S.epoch)),ghostName:'Validació amb altres quantitats d’aspirants',
-  act:{t:'Aquest és el mínim',run(){
-    if(!S.epoch){bad('Encara no has entrenat aquesta xarxa. Prem «Entrena aquesta xarxa» i després confirma.',true);mission();return}
-    const r=run(S.nT);
-    if(S.nT<640)bad(`Amb ${S.nT} aspirants, la validation loss és més baixa a l’epoch ${r.be} i després torna a pujar: a partir d’allà, la xarxa s’aprèn els aspirants de memòria.`);
-    else if(S.nT>640)bad('Amb 1000 aspirants no torna a pujar, però amb menys tampoc.');
-    else{S.blind=false;solve();return} // measured: the lowest validation loss is at epoch 520 with 400 aspirants and at 1990 with 640
-    mission();
-  }},
-  hint:'Si la línia verda queda lluny del final, a partir d’allà la validation loss torna a pujar. Busca la quantitat més petita amb què la línia verda queda al final.',
-  win:()=>{const a=run(40),r=run(640),b=run(400)||quiet(S.H,400);return`Amb 640 aspirants, la validation loss baixa fins a l’epoch ${r.be}: la xarxa entrena les 2000 epochs sense fer overfitting. Amb 400, tornava a pujar a partir de l’epoch ${b.be}, i amb 40, a partir de la ${a.be}. Com més aspirants, més a la dreta queda el punt més baix de la validation loss, i més avall arriba: ${lf(a.bvl)} amb 40 aspirants i ${lf(r.bvl)} amb 640. Ara es veuen el pla i l’accuracy: a l’epoch 2000, la xarxa de 640 aspirants encerta el ${pct(r.va)} dels aspirants de validació, i la de 40, el ${pct(a.va)}. Amb més dades, la xarxa pot entrenar més epochs sense fer overfitting, i encerta més aspirants nous.`}}]},
+  win:()=>{const g=Q.data.g,h=H0();return`Amb 40 aspirants, la xarxa era massa gran per a tan poques dades: a partir de l’epoch ${g.be} se’ls aprenia de memòria, i al final encertava el ${pct(g.va)} dels aspirants de validació. Amb 1000, això és molt més difícil: al voltant de cada errada del tribunal hi ha molts aspirants ben apuntats, i una bossa per atrapar-la en faria fallar uns quants. Per això la validation loss continua baixant gairebé fins al final (la més baixa és a l’epoch ${S.best.e}, línia verda), i la xarxa encerta el ${pct(h.va)} dels aspirants de validació. No arriba al 100% perquè el tribunal també s’equivoca amb ells: fins i tot el límit real n’encerta el ${pct(trueAcc(VA))}.`}}]},
 {name:'La mida justa',
- teach:'Si la xarxa és massa petita, no pot seguir la regla i falla més o menys el mateix percentatge d’aspirants d’entrenament que de validació: això és underfitting. Si és massa gran per als aspirants que té, se’ls aprèn de memòria: l’entrenament va molt millor que la validació, i això és overfitting. La mida justa és prou gran per seguir la regla i no més gran del que els aspirants permeten. Amb més aspirants, la xarxa pot ser més gran.',
+ teach:'Si la xarxa és massa petita, no pot aprendre el criteri del tribunal i falla més o menys el mateix percentatge d’aspirants d’entrenament que de validació: això és underfitting. Si és massa gran per als aspirants que té, se’ls aprèn de memòria: l’entrenament va molt millor que la validació, i això és overfitting. La mida justa és prou gran per aprendre el criteri i no més gran del que els aspirants permeten. Amb més aspirants, la xarxa pot ser més gran.',
  rounds:[
  {mode:'train',story:'640 aspirants d’entrenament, però una xarxa amb només 1 hidden unit: 5 weights i bias. Amb un sol hidden unit, la frontera només pot ser una recta.',
   task:'Entrena-la 2000 epochs i compara les dues accuracies.',
   init(){base({mode:'train',nT:640,H:1});Q.data={}},
   act:{t:'Entrena 2000 epochs',on:()=>!S.epoch,run(){job(2000,3,()=>{Q.late=true;Q.fb=null;mission()})}},
   ask:()=>`Entrenament ${pct(H0().ta)} i validació ${pct(H0().va)}: gairebé iguals, i lluny del ${pct(trueAcc(VA))} que encerta el límit real. És overfitting?`,
-  choices:['Sí, perquè encerta pocs aspirants de validació','No: és al revés, la xarxa és massa petita per seguir el límit','No: li falten aspirants d’entrenament'],
-  pick(i,c){if(i===1)solve();else{c.state='wrong';bad(i?'En té 640. Al nivell 3, la xarxa gran passava del 90% de validació amb aquests mateixos aspirants.':'Amb overfitting, l’entrenament va molt millor que la validació. Aquí van gairebé igual.')}},
-  hint:'Mira la frontera i el límit real (discontinu). Pot una recta seguir aquella corba?',
-  win:()=>`Això és underfitting: la xarxa és massa petita per seguir la regla. Una recta no pot seguir l’arc del límit, i falla aspirants a totes dues bandes. Més epochs no ho arreglen, perquè les corbes ja són planes: cal una xarxa més gran.`},
+  choices:['Sí, perquè encerta pocs aspirants de validació','No: és al revés, la xarxa és massa petita per generalitzar bé','No: li falten aspirants d’entrenament'],
+  pick(i,c){if(i===1)solve();else{c.state='wrong';bad(i?'En té 640. Amb aquests mateixos aspirants, una xarxa de 64 hidden units encerta el 92% dels de validació.':'Amb overfitting, l’entrenament va molt millor que la validació. Aquí van gairebé igual.')}},
+  hint:'Mira la frontera i el límit real (discontinu). Pot una recta tenir la forma d’aquella corba?',
+  win:()=>`Això és underfitting: la xarxa és massa petita per generalitzar bé. La seva frontera només pot ser una recta, però el límit real és una corba, i per això falla aspirants a totes dues bandes. Més epochs no ho arreglen, perquè les corbes ja són planes: cal una xarxa més gran.`},
  {mode:'knob',story:()=>{const r=run(64);return`Tornem a 40 aspirants (molt poques dades). Amb 64 hidden units, la xarxa se’ls aprenia de memòria (xarxa massa gran): ${pct(r.ta)} d’entrenament i ${pct(r.va)} de validació. Amb 1 hidden unit, la frontera és una recta (xarxa massa petita).`},
   task:'Troba una mida que no faci ni underfitting ni overfitting: com a mínim un 85% de validation accuracy després de 2000 epochs. Tria els hidden units, entrena-la i confirma.',k3:'Entrenaments',target:5,
-  init(){base({mode:'knob'});Q.data={key:'H',list:[1,2,3,4,6,8,12,16,24,32,64],runs:[],pass:r=>r.va>=85};train(2000);noteRun()},
+  init(){base({mode:'knob'});Q.data={list:[1,2,3,4,6,8,12,16,24,32,64],runs:[],pass:r=>r.va>=85};train(2000);noteRun()},
   act:{t:'Aquesta és la mida justa',run(){
     if(!S.epoch){bad('Encara no has entrenat aquesta xarxa. Prem «Entrena aquesta xarxa» i després confirma.',true);mission();return}
     const r=run(S.H);
     if(Q.data.pass(r)){solve();return}
-    bad(r.ta-r.va>5?`Amb ${S.H} hidden units, ${pct(r.ta)} d’entrenament i ${pct(r.va)} de validació: se’ls aprèn de memòria.`:`Amb ${S.H} hidden unit${S.H>1?'s':''}, ${pct(r.ta)} d’entrenament i ${pct(r.va)} de validació: no pot seguir el límit.`);mission();
+    bad(r.ta-r.va>5?`Amb ${S.H} hidden units, ${pct(r.ta)} d’entrenament i ${pct(r.va)} de validació: se’ls aprèn de memòria.`:`Amb ${S.H} hidden unit${S.H>1?'s':''}, ${pct(r.ta)} d’entrenament i ${pct(r.va)} de validació: la xarxa és massa petita per generalitzar bé.`);mission();
   }},
   hint:'Prova una xarxa molt petita i una de molt gran, i després una del mig.',
   win:()=>{const r=run(S.H),a=run(1)||quiet(1),b=run(12)||quiet(12);return`${S.H} hidden units: ${pct(r.ta)} d’entrenament i ${pct(r.va)} de validació. Amb 1, la frontera és una recta i fa underfitting (${pct(a.ta)} i ${pct(a.va)}). A partir de 8, ja s’aprèn els aspirants de memòria i fa overfitting (amb 12: ${pct(b.ta)} i ${pct(b.va)}). Per a 40 aspirants, la mida justa és d’uns quants hidden units: prou per doblegar la frontera i no tants com per aprendre’s els aspirants de memòria.`}}]}
@@ -667,16 +654,15 @@ $('sits').addEventListener('click',e=>{const x=e.target.closest('button')?.datas
 
 // ---------- what a round shows ----------
 const free=()=>!S.job&&(S.mode==='lab'||!Q.solved); // may the player change things now?
-const lossOnly=()=>S.mode!=='lab'&&!!R()?.lossOnly&&!Q.solved; // the round shows only the loss, not the accuracy
 function layout(){
   const m=S.mode,show=(id,on)=>{$(id).hidden=!on},lab=m==='lab',knob=m==='knob';
   show('ctl',lab||knob||m==='scrub');show('gs',m==='scrub');show('gk',knob);for(const id of['gd','gm','gt','ge'])show(id,lab);
   show('side',m!=='draw');show('crun',lab);show('shows',lab);show('drawb',m==='draw');
-  show('curtain',S.blind);show('pc',!S.blind);show('capa',!lossOnly());show('figa',!lossOnly());
+  show('curtain',S.blind);show('pc',!S.blind);
   $('lab').classList.toggle('noside',m==='draw');$('lab').classList.toggle('noctl',$('ctl').hidden);$('lab').classList.toggle('hasctl',!$('ctl').hidden);
   $('curves').classList.toggle('scrub',m==='scrub');
   $('lgb').textContent=m==='draw'?'La teva frontera':'Frontera de la xarxa';
-  if(knob){const k=Q.data.key;$('gkh').textContent=k==='nT'?'Aspirants':'Xarxa';$('kl').textContent=k==='nT'?'Aspirants d’entrenament':'Hidden units (ReLU)';$('knob').max=Q.data.list.length-1}
+  if(knob)$('knob').max=Q.data.list.length-1;
   $('tip').textContent=m==='draw'?'Arrossega els punts de la línia. Fes clic sobre la línia per afegir-hi un punt, i doble clic en un punt per treure’l. Fes clic en un aspirant per sentir-lo.':'Fes clic en un aspirant per sentir-lo.';
   $('pc').setAttribute('aria-label','Pla amb un punt per aspirant: x₁, l’afinació, va cap a la dreta i x₂, el ritme, cap amunt; com més lluny, més precís. Els aspirants admesos són quadrats taronja i els no admesos, cercles blaus. El fons és la resposta de '+(m==='draw'?'la teva frontera. Les tecles [ i ] trien un punt de la línia, les fletxes el mouen, + n’afegeix un i Supr el treu.':'la xarxa.'));
 }
@@ -795,10 +781,7 @@ function drawCurves(){
   $('lgbest').hidden=b==null;$('lggh').hidden=!gh.length;$('lgght').textContent=gh.length?r.ghostName:'';
 }
 function drawRuns(){
-  if(S.mode==='knob'){
-    const k=Q.data.key,nT=k==='nT',cur=S[k];
-    $('runs').innerHTML=`<thead><tr><th>${nT?'Aspi&shy;rants':'Hidden units'}</th>${nT?'<th>Millor epoch</th><th>Validation loss més baixa</th>':'<th>Weights i bias</th><th>Entrena&shy;ment</th><th>Validació</th>'}</tr></thead><tbody>${Q.data.runs.map(r=>{const p=nT||Q.data.pass(r),mark=`${p?'✓':'✗'}`;return`<tr class="${r.k===cur&&S.epoch?'now':''}"><td>${r.k}</td>`+(nT?`<td>${r.be}</td><td>${lf(r.bvl)}</td>`:`<td>${size(r.k)}</td><td>${pct(r.ta)}</td><td class="${p?'ok':'bad'}">${pct(r.va)} ${mark}</td>`)+'</tr>'}).join('')}</tbody>`;
-  }
+  if(S.mode==='knob')$('runs').innerHTML=`<thead><tr><th>Hidden units</th><th>Weights i bias</th><th>Entrena&shy;ment</th><th>Validació</th></tr></thead><tbody>${Q.data.runs.map(r=>{const p=Q.data.pass(r);return`<tr class="${r.k===S.H&&S.epoch?'now':''}"><td>${r.k}</td><td>${size(r.k)}</td><td>${pct(r.ta)}</td><td class="${p?'ok':'bad'}">${pct(r.va)} ${p?'✓':'✗'}</td></tr>`}).join('')}</tbody>`;
   if(S.mode==='lab'){const R=S.runs;$('lruns').innerHTML=`<thead><tr><th>#</th><th>Configuració</th><th>Partició</th><th>Entrena&shy;ment</th><th>Validació</th></tr></thead><tbody>`+(R.length?R.map(r=>`<tr><td>${r.n}</td><td class="l">${r.set}</td><td>${r.split}</td><td>${pct(r.ta)}</td><td>${pct(r.va)}</td></tr>`).join(''):'<tr><td colspan="5" class="l">Encara no n’hi ha cap.</td></tr>')+'</tbody>'}
 }
 const toAt=s=>Math.round((S.hist.length-1)*(s/1000)**2),fromAt=e=>Math.round(1000*Math.sqrt(e/Math.max(1,S.hist.length-1)));
@@ -807,12 +790,12 @@ function render(){
   if(S.mode==='draw'){
     set(1,'Entrenament',pct(st.ta),`${st.tok} de ${TR.length}`);
     if(S.vaOK)set(2,'Validació',pct(st.va),`${st.vok} de ${VA.length}`);else set(2,'Validació','?','encara amagades');
-    set(3,'Punts de la línia',S.B.length,'com més punts, més corbes');
+    set(3,'Punts de la línia',S.B.length,Q.data.va?`màxim ${FEW}`:'com més punts, més corbes');
   }else{
     const blind=S.blind;
-    if(lossOnly()){set(1,'Loss d’entrenament',lf(st.tl),asp(TR.length));set(2,'Loss de validació',lf(st.vl),`mínima: epoch ${S.best.e}`)}else{
+    
     set(1,blind?'Loss d’entrenament':'Entrenament',blind?lf(st.tl):pct(st.ta),blind?`accuracy ${pct(st.ta)}`:`${st.tok}/${TR.length}${lo(st.tl)}`);
-    set(2,blind?'Loss de validació':'Validació',blind?lf(st.vl):pct(st.va),blind?`accuracy ${pct(st.va)}`:`${st.vok}/${VA.length}${lo(st.vl)}`);}
+    set(2,blind?'Loss de validació':'Validació',blind?lf(st.vl):pct(st.va),blind?`accuracy ${pct(st.va)}`:`${st.vok}/${VA.length}${lo(st.vl)}`);
     if(S.mode==='scrub')set(3,'Epoch',S.at,`de ${S.hist.length-1}`);
     else if(lab){const be=S.best?S.best.e:0;set(3,'Epoch',S.view==='best'?be:S.epoch,S.view==='best'?`la millor, de ${S.epoch}`:`límit ${S.E}`)}
     else if(S.job||S.mode==='train')set(3,'Epoch',S.epoch,'de 2000');
@@ -820,8 +803,8 @@ function render(){
   }
   $('msg').innerHTML=S.msg||(r&&!Q.solved&&!S.job?val(r.say):'');
   // controls
-  if(S.mode==='scrub'){$('at').value=fromAt(S.at);$('atv').textContent=S.at;$('at').disabled=!!S.job}
-  if(S.mode==='knob'){const L=Q.data.list,k=Q.data.key;$('knob').value=L.indexOf(S[k]);$('knobv').textContent=S[k];$('knob').disabled=!free();$('fit').disabled=!free()}
+  if(S.mode==='scrub'){$('at').value=fromAt(S.at);$('atv').textContent='epoch '+S.at;$('at').disabled=!!S.job}
+  if(S.mode==='knob'){$('knob').value=Q.data.list.indexOf(S.H);$('knobv').textContent=S.H;$('knob').disabled=!free();$('fit').disabled=!free()}
   if(lab){
     $('N').value=NS.indexOf(S.N);$('Nv').textContent=S.N;$('val').value=S.val;$('valv').textContent=Math.round(S.val*100)+'%';
     $('err').value=ERRS.indexOf(S.err);$('errv').textContent=Math.round(100*noise())+'% dels aspirants';
@@ -889,8 +872,9 @@ function noteAt(q){if(!G)return null;let bp=null,bd=9;for(const p of[...(seeTr()
 function moveGrip(k,x,y){ // the first point stays on the top edge and the last on the right edge
   const n=S.B.length-1;S.B[k]=k===0?[cl(x),V.y1]:k===n?[V.x1,cl(y)]:[cl(x),cl(y)];
 }
-function addPoint(i,x,y){if(S.B.length>=MAXP){S.msg=`La línia ja té ${MAXP} punts, el màxim.`;return-1}S.B.splice(i+1,0,[cl(x),cl(y)]);return i+1}
-function dropPoint(k){if(k<1||k>=S.B.length-1)return;S.B.splice(k,1);S.grip=-1;render();moved()}
+const maxP=()=>S.mode==='draw'&&Q.data.va?FEW:MAXP;
+function addPoint(i,x,y){if(S.B.length>=maxP()){S.msg=`La línia ja té ${maxP()} punts, el màxim. Mou-los, o treu-ne un.`;return-1}S.B.splice(i+1,0,[cl(x),cl(y)]);return i+1}
+function dropPoint(k){if(k<1||k>=S.B.length-1)return;S.B.splice(k,1);S.grip=-1;S.msg='';render();moved()}
 function pickNote(p){
   S.pick=p;playNote(p);const k=says(p.x,p.y),who=S.mode==='draw'?'La teva frontera':'La xarxa';
   const pr=S.mode==='draw'?'':` (${pp(1/(1+Math.exp(-zf(curT(),net.H,p.x,p.y))))} d’«admès»)`;
@@ -923,7 +907,8 @@ cv.addEventListener('keydown',e=>{
   e.preventDefault();const k=S.grip<0?1:S.grip,p=S.B[Math.min(k,n-1)];S.grip=Math.min(k,n-1);moveGrip(S.grip,p[0]+d[0]*st,p[1]+d[1]*st);render();if(sameKey('g'+S.grip))Q.moves--;moved();
 });
 $('bdel').addEventListener('click',()=>dropPoint(S.grip));
-$('bline').addEventListener('click',()=>{S.B=LINE.map(p=>p.slice());S.grip=-1;render();moved()});
+const straight=()=>{S.B=LINE.map(p=>p.slice());S.grip=-1;S.msg=''};
+$('bline').addEventListener('click',()=>{straight();render();moved()});
 
 // ---------- going back in time ----------
 function setAt(e){S.at=Math.max(0,Math.min(S.hist.length-1,e));if(Q.fb&&!Q.late&&!Q.solved){Q.fb=null;mission()}render()}
@@ -938,8 +923,7 @@ for(const id of['cl','ca']){
 
 // ---------- trying sizes ----------
 $('knob').addEventListener('input',e=>{
-  if(S.mode!=='knob'||!free())return;const k=Q.data.key;S[k]=Q.data.list[+e.target.value];
-  if(k==='nT')levelData();reset();S.pick=null;S.msg='Xarxa nova, amb weights a l’atzar: encara s’ha d’entrenar.';render();
+  if(S.mode!=='knob'||!free())return;S.H=Q.data.list[+e.target.value];reset();S.pick=null;S.msg='Xarxa nova, amb weights a l’atzar: encara s’ha d’entrenar.';render();
 });
 $('fit').addEventListener('click',()=>{if(S.mode!=='knob'||!free())return;reset();S.msg='';job(2000,2.5,()=>{noteRun();moved()})});
 
@@ -962,7 +946,9 @@ $('h100').addEventListener('click',()=>{
 $('neww').addEventListener('click',()=>{S.wseed++;reset();render()});
 $('reshuffle').addEventListener('click',()=>{S.split++;labData();reset();S.msg=`Partició nova (número ${S.split}), amb els mateixos weights inicials. Prem «Entrena».`;render()});
 $('newdata').addEventListener('click',()=>{S.seed++;fresh()});
-$('see').addEventListener('click',e=>{const k=key(e);if(!k)return;S.see=k;if(S.pick&&!(S.pick.v?seeVa():seeTr()))S.pick=null;render()});
+$('see').addEventListener('click',e=>{const k=key(e);if(!k)return;S.see=k;
+  if(S.mode==='draw'&&k==='va'&&!Q.data.va){Q.data.va=true;straight();mission()} // second goal: start again from the straight line
+ if(S.pick&&!(S.pick.v?seeVa():seeTr()))S.pick=null;render()});
 $('showtrue').addEventListener('change',e=>{S.showTrue=e.target.checked;render()});
 $('clearruns').addEventListener('click',()=>{S.runs=[];S.runNo=0;render()});
 $('pt').addEventListener('toggle',()=>{if($('pt').open)$('code').textContent=code()});

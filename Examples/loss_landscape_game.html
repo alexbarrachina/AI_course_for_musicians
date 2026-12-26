@@ -333,7 +333,8 @@ const fLog=v=>{const e=Math.round(Math.log10(v));return e>=-3&&e<=3?String(+(10*
 // line: ŷ = w·x + b on 30 points around y = x (the loss landscape lab)
 // relu: ŷ = relu(w·x + b) on 24 points shaped like a V
 // fit:  ŷ = w·x on 14 points around a line through 0; fitA, fitB and fitC only differ in the best w
-// wave: ŷ = sin(w·x) on 24 points around sin(2x): a loss with a local minimum and a deeper, global one
+// wave: ŷ = sin(w·x) on 24 points around sin(1.9x): a loss with a local minimum and a deeper, global one.
+//       The points are denser on the right: that way, from w = −0.5, no constant learning rate settles in the global minimum
 let P=[],ST={},C=null;
 const FIT={fitA:[1.4,21],fitB:[-1,22],fitC:[.75,23]}; // best w, seed
 const is1=()=>S.model!=='line'&&S.model!=='relu',isFit=()=>S.model in FIT; // is1: a model with one weight
@@ -345,7 +346,7 @@ function genFit(ws,seed){ // the noise has no slope of its own, so the best w is
   const k=x.reduce((s,v,i)=>s+v*e[i],0)/x.reduce((s,v)=>s+v*v,0);
   return x.map((v,i)=>({x:v,y:ws*v+e[i]-k*v}));
 }
-function genWave(){const r=rng(1),p=[];for(let i=0;i<24;i++){const x=2*i/23;p.push({x,y:Math.sin(2*x)+.08*gauss(r)})}return p}
+function genWave(){const r=rng(1),p=[];for(let i=0;i<24;i++){const x=2*(i/23)**.6;p.push({x,y:Math.sin(1.9*x)+.08*gauss(r)})}return p}
 function lossAt(w,b){
   if(S.model==='one'){const e=2*w-4;return e*e}
   let L=0;
@@ -437,12 +438,12 @@ function why(r){
 function outcome(){
   const e=S.tr.slice(-6),l=e.map(p=>p.L),lo=Math.min(...l),hi=Math.max(...l);
   let rev=0;for(let k=2;k<e.length;k++)if((e[k].w-e[k-1].w)*(e[k-1].w-e[k-2].w)<0)rev++;
-  const k=hi<.05?'global':Math.max(...e.map(p=>p.w))<ST.top&&hi-ST.mins[1].L<.01?'local':rev<2?'far':e.some(p=>p.w>ST.top)?'osc':'bounce';
-  return{k,lo,hi,lr:S.lr,w:S.w};
+  const k=hi<.05?'global':Math.max(...e.map(p=>p.w))<ST.top&&hi-ST.mins[1].L<.03?'local':rev<2?'far':e.some(p=>p.w>ST.top)?'osc':'bounce';
+  return{k,lo,hi,lr:S.lr,L0:S.tr[0].L};
 }
 const END={
   far:o=>`Els passos són massa curts: després de ${R().E} epochs, encara no ha arribat a cap mínim. Loss ${fL(o.hi)}.`,
-  local:o=>`S’ha quedat al mínim local, amb loss ${fL(o.hi)}. Allà el pendent és 0 i ja no es mou.`,
+  local:o=>`S’ha quedat a la vall del mínim local, amb loss ${fL(o.hi)}. Al fons d’aquesta vall el pendent és 0, i d’allà no en surt.`,
   bounce:()=>'Rebota dins de la vall del mínim local: ni s’hi atura ni en surt.',
   osc:o=>`Ha sortit de la vall del mínim local, però no s’atura: en els últims 6 passos, la loss va de ${fL(o.lo)} a ${fL(o.hi)}.`,
   global:o=>`Ha arribat al mínim global i s’hi ha aturat. Loss ${fL(o.hi)}.`};
@@ -522,10 +523,10 @@ const LV=[
   auto:()=>lossNow()<Q.data.thr,
   hint:'Mira els punts: la millor recta puja d’esquerra a dreta i passa pel mig del núvol. O mira el 3D i porta la bola al fons de la vall.',
   win:()=>`Loss ${fL(lossNow())}: la recta passa entre els punts i els errors, les línies vermelles, són petits. El fons del paisatge (+) és a ${fL(ST.Lmin)}, no a 0: els punts tenen soroll, i cap recta no el pot predir.`},
- {story:'Ara el model és una ona, <b>ŷ = sin(w·x)</b>: com més gran és w, més ràpid puja i baixa. La seva loss té dues valls: el <b>mínim global</b>, el punt més baix de tots, i un <b>mínim local</b>, el fons d’una vall menys profunda. La bola comença a prop del mínim local. S’entrena amb gradient descent: a cada epoch fa un pas de mida η × el pendent. El <b>learning rate η</b> el tries tu, i no canvia durant les 30 epochs.',
+ {story:'Ara el model és una ona, <b>ŷ = sin(w·x)</b>: com més gran és w, més ràpid puja i baixa. La seva loss té dues valls: el <b>mínim global</b>, el punt més baix de tots, i un <b>mínim local</b>, el fons d’una vall menys profunda. La bola comença a l’esquerra, i la primera vall que troba és la del mínim local. S’entrena amb gradient descent: a cada epoch fa un pas de mida η × el pendent. El <b>learning rate η</b> el tries tu, i no canvia durant les 30 epochs.',
   task:()=>Q.data.ask?'Per què cap η constant no porta la bola al mínim global i l’hi atura?':missing()?'Encara no has vist tot el que pot passar. Fes aquesta prova i mira la bola.':'Busca un η que porti la bola al mínim global i l’hi aturi. Tens 6 runs. Potser n’hi ha un, potser no.',
   show:'t',free:'lr train',E:30,runs:true,
-  init(){base({model:'wave',start:[.7,0],lr:.03});Q.data={runs:[]}},
+  init(){base({model:'wave',start:[-.5,0],lr:.01});Q.data={runs:[]}},
   stat:()=>['Runs',Q.moves,Q.moves>6?'fetes':'de 6'],
   end(o){
     Q.data.runs.push(o);S.msg=`η = ${fLr(o.lr)}. ${END[o.k](o)}`;
@@ -537,21 +538,21 @@ const LV=[
   pick(i,c){
     if(i===1){solve();return}
     c.state='wrong';
-    bad(i===0?`Al mínim local el pendent és 0, i un pas de η × 0 no es mou. La run amb η = ${fLr(Q.data.runs.find(o=>o.k==='local').lr)} s’hi va aturar: amb més epochs, continuaria allà.`:`Mira la corba: a w = ${f2(ST.w)} la loss és ${fL(ST.Lmin)}. Aquest w existeix. El problema és arribar-hi i aturar-s’hi.`);
+    bad(i===0?`Al mínim local el pendent és 0, i un pas de η × 0 no es mou. La run amb η = ${fLr(Q.data.runs.find(o=>o.k==='local').lr)} s’hi va quedar: amb més epochs, continuaria allà.`:`Mira la corba: a w = ${f2(ST.w)} la loss és ${fL(ST.Lmin)}. Aquest w existeix. El problema és arribar-hi i aturar-s’hi.`);
   },
   hint:'Compara dues runs: una que surt de la vall local i una que s’atura. Què hi ha de diferent en els seus passos?',
   win(){const f=k=>Q.data.runs.find(o=>o.k===k),a=f('far'),b=f('local'),c=f('osc');
-    return`<ul class="goals"><li class="done"><span><b>η = ${fLr(a.lr)}:</b> gairebé no avança. Loss ${fL(a.hi)}.</span></li><li class="done"><span><b>η = ${fLr(b.lr)}:</b> es queda al mínim local. Loss ${fL(b.hi)}.</span></li><li class="done"><span><b>η = ${fLr(c.lr)}:</b> surt de la vall local, però no s’atura: la loss va de ${fL(c.lo)} a ${fL(c.hi)}.</span></li></ul><p>El mínim global és a loss ${fL(ST.Lmin)}. Els passos llargs serveixen per sortir de la vall local, i els curts per aturar-se. <b>Un η constant no pot fer totes dues coses.</b></p>`}},
+    return`<ul class="goals"><li class="done"><span><b>η = ${fLr(a.lr)}:</b> els passos són massa curts. En 30 epochs, la loss només baixa de ${fL(a.L0)} a ${fL(a.lo)}.</span></li><li class="done"><span><b>η = ${fLr(b.lr)}:</b> es queda a la vall del mínim local. Loss ${fL(b.hi)}.</span></li><li class="done"><span><b>η = ${fLr(c.lr)}:</b> surt de la vall local, però no s’atura: la loss va de ${fL(c.lo)} a ${fL(c.hi)}.</span></li></ul><p>El mínim global és a loss ${fL(ST.Lmin)}. Els passos llargs serveixen per sortir de la vall local, i els curts per aturar-se. <b>Un η constant no pot fer totes dues coses.</b></p>`}},
  {story:'La mateixa ona i el mateix inici, però ara η pot <b>baixar durant l’entrenament</b>. Tens dos controls: amb quin η comences, i quant baixa a cada epoch. Per exemple, amb −10%, cada pas fa servir un η un 10% més petit que l’anterior.',
   task:'Porta la bola al mínim global i fes que s’hi aturi.',show:'t',free:'lr de train',E:30,eta:true,target:5,
-  init(){base({model:'wave',start:[.7,0],lr:.4})},
+  init(){base({model:'wave',start:[-.5,0],lr:.4})},
   stat:()=>['Runs',Q.moves,'màxim 5 per a ★★★'],
   end(o){
     S.msg=`η de ${fLr(S.lr)} a ${fEnd()}. ${END[o.k](o)}`;
     if(Q.solved)return;
     if(o.k==='global'){Q.data.o=o;solve();return}
     Q.tries++;
-    Q.fb=['bad',END[o.k](o)+' '+(o.k==='osc'?(S.dec===1?'η no ha baixat.':'Al final, η encara era massa gran.'):o.k==='far'?'Els passos s’han fet curts massa aviat.':S.dec<1&&S.lr>=1.6?'η ha baixat massa de pressa per sortir-ne.':'Aquest η inicial és massa petit per sortir-ne.')];
+    Q.fb=['bad',END[o.k](o)+' '+(o.k==='osc'?(S.dec===1?'η no ha baixat.':'Al final, η encara era massa gran.'):o.k==='far'?'Els passos s’han fet curts massa aviat.':'Aquest η inicial és massa petit per sortir-ne.')];
   },
   hint:'Comença amb un η gran, com els que sortien de la vall local a la ronda anterior. Després fes-lo baixar a poc a poc.',
   win:()=>`Loss ${fL(Q.data.o.hi)}, el mínim global. η ha començat a ${fLr(S.lr)}: els passos llargs han tret la bola de la vall local. Després ha baixat fins a ${fEnd()}: els passos curts l’han deixat aturar-se. <b>Primer explores, després afines.</b>`}]},
@@ -581,7 +582,7 @@ const LV=[
   win:()=>`η = ${fLr(S.lr)}: el pas η × dL/dw = ${fLr(S.lr)} × 24 = ${f2(S.lr*24)}, just la distància fins a w = 2. Amb un η més petit, el pas es queda curt i en calen més. Amb un de més gran, passa de llarg. Amb dades de veritat no saps on és el fons, i per això el η no es pot calcular així: es tria provant, com al nivell 2.`}]}
 ];
 // Round 2.2: the three behaviours of a constant learning rate, and a value that shows each one.
-const KINDS=['far','local','osc'],TRY={far:.02,local:.4,osc:2.5};
+const KINDS=['far','local','osc'],TRY={far:.002,local:.4,osc:2.5};
 const fEnd=()=>{const v=lrAt(R().E-1);return v<.001?'gairebé 0':fLr(v)}; // η at the last epoch
 const missing=()=>Q.moves>=6&&!Q.data.ask?KINDS.find(k=>!Q.data.runs.some(o=>o.k===k)):undefined;
 const train=()=>runJob(4,ended);
@@ -663,7 +664,7 @@ function layout(){
   const vis=['gm','gw','gj','gt'].filter(id=>!$(id).hidden);for(const id of['gm','gw','gj','gt'])$(id).classList.toggle('end',id===vis[vis.length-1]);
   $('rb').hidden=one1;$('rde').hidden=lab?one:!(r.free+'').includes('de');$('speed').hidden=!lab;
   const V=VIEW[S.model];$('w').min=V.W[0];$('w').max=V.W[1];$('b').min=V.B[0];$('b').max=V.B[1];
-  const lr=$('lr');if(one){lr.min=.005;lr.max=.3;lr.step=.005}else if(wave){lr.min=-2;lr.max=.47;lr.step=.01}else{lr.min=-3;lr.max=.3;lr.step=.01}
+  const lr=$('lr');if(one){lr.min=.005;lr.max=.3;lr.step=.005}else if(wave){lr.min=-3;lr.max=.4;lr.step=.01}else{lr.min=-3;lr.max=.3;lr.step=.01}
   $('lw').textContent=one?'w, la weight':S.model==='line'?'w, la inclinació':'w, la weight';
   $('gwh').textContent=lab?'On comença':'Weights';
   $('wnote').textContent=lab?(one?'Moure w hi posa el model i hi fa començar l’entrenament.':'Moure w o b hi posa el model i hi fa començar l’entrenament. També pots fer clic al mapa.'):'';
@@ -890,7 +891,7 @@ function drawLoss(){
 // ---------- round 2.2: one mark per run ----------
 function drawRuns(){
   if($('runscard').hidden)return;
-  const F=frame2($('rc'),{x0:-2.05,x1:.55,y0:0,y1:1.25,xt:[.01,.03,.1,.3,1,3].map(Math.log10),xf:v=>fLr(10**v),yt:ticks(0,1.25,5),xl:'learning rate η',yl:'loss final',m:{l:46,r:10,t:10,b:38}});if(!F)return;
+  const F=frame2($('rc'),{x0:-3.05,x1:.5,y0:0,y1:1.25,xt:[.001,.01,.1,1].map(Math.log10),xf:v=>fLr(10**v),yt:ticks(0,1.25,5),xl:'learning rate η',yl:'loss final',m:{l:46,r:10,t:10,b:38}});if(!F)return;
   const c=F.c,{sx,sy}=F;
   c.font='13px '+FONT;c.textAlign='left';c.textBaseline='bottom';
   ST.mins.forEach((m,i)=>{const y=sy(m.L);c.strokeStyle=T.muted;c.setLineDash([5,4]);c.lineWidth=1.25;c.beginPath();c.moveTo(F.m.l,y);c.lineTo(F.m.l+F.pw,y);c.stroke();c.setLineDash([]);c.fillStyle=T.muted;c.textBaseline=i?'top':'bottom';c.fillText(i?'mínim local':'mínim global',F.m.l+5,y+(i?4:-4))});
@@ -1041,7 +1042,7 @@ $('jump').addEventListener('click',e=>{
 });
 $('speed').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k){S.speed=k;render()}});
 $('model').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(!k||k===S.model)return;stopRun();useModel(k);
-  S.dec=1;S.start=k==='one'?[5,0]:k==='wave'?[.7,0]:k==='line'?[-1.5,2.5]:[-1,2.6];S.lr=k==='one'?.1:k==='wave'?.4:k==='line'?.05:.1;S.sel=k==='relu'?P.length-1:-1;resetTrail();layout();render()});
+  S.dec=1;S.start=k==='one'?[5,0]:k==='wave'?[-.5,0]:k==='line'?[-1.5,2.5]:[-1,2.6];S.lr=k==='one'?.1:k==='wave'?.4:k==='line'?.05:.1;S.sel=k==='relu'?P.length-1:-1;resetTrail();layout();render()});
 $('train').addEventListener('click',()=>{
   if(Q.lv<LAB){if(can('train'))train();return}
   if(S.run){stopRun();render();return}

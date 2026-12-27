@@ -212,7 +212,7 @@ h1{font-size:32px}
 <body>
 <main>
 <h1>A trossos</h1>
-<p class="sub">Una xarxa de text no veu paraules: rep una sola fila de números. Primer cal decidir quins símbols hi pot haver, el <b>vocabulari</b>. Després es parteix el text en <b>tokens</b>, i cada token es canvia pel número del seu símbol, la <b>ID</b>. Com més gran és el vocabulari, més curta és la fila. Tres nivells: trobar l’equilibri, veure què n’aprèn la xarxa i descobrir direccions de significat en una xarxa real. Les frases són en anglès perquè la xarxa d’aquest joc ha après amb 150.000 històries curtes en anglès, i la del nivell 3, DistilBERT, amb llibres i la Viquipèdia en anglès.</p>
+<p class="sub">Una xarxa de text no veu paraules: rep una sola fila de números. Primer cal decidir quins símbols hi pot haver, el <b>vocabulari</b>. Després es parteix el text en <b>tokens</b>, i cada token es canvia pel número del seu símbol, la <b>ID</b>. Com més gran és el vocabulari, més curta és la fila. Les frases són en anglès perquè la xarxa d’aquest joc ha après amb 150.000 històries curtes en anglès, i la del nivell 3, DistilBERT, amb llibres i la Viquipèdia en anglès.</p>
 
 <nav class="levels" id="levels" aria-label="Nivells"></nav>
 
@@ -451,7 +451,7 @@ const LV=[
    {t:'Converteix «cat» (gat) en «bat» (ratpenat) canviant un sol bit.'}],
   flipped(){Q.data.flips++;if(bitWord()==='bat')return said(1,'«cat» ja és «bat»: l’últim bit de la c valia 1, i 99 ha passat a 98.');if(Q.data.flips===6){Q.tries++;mission()}},
   hint:'Multiplica els caràcters per 8. Per a la paraula: la c és el número 99 i la b és el d’abans, el 98. Quin bit val 1?',
-  win:()=>`Amb només 2 símbols, la frase fa <b>${bytes(S.text).length*8} tokens</b>. La xarxa d’aquest joc en llegeix ${WIN} de cop: aquí només hi cap ${q2(show(bytes(S.text).slice(0,WIN/8)))}. I has canviat un animal per un altre, però al mapa no s’ha mogut res: hi ha els mateixos dos punts, el 0 i l’1. <b>Un bit sol no vol dir res</b>, i la distància entre els dos punts tampoc.`},
+  win:()=>`Amb només 2 símbols, la frase fa <b>${bytes(S.text).length*8} tokens</b>. La xarxa d’aquest joc en llegeix ${WIN} de cop: aquí només hi cap ${q2(show(bytes(S.text).slice(0,WIN/8)))}. I has canviat un animal per un altre amb un sol bit. Però el 0 i l’1 són massa genèrics, perquè surten a totes les paraules: <b>un bit sol no té un significat clar</b>, ni es pot establir cap relació entre el 0 i l’1.`},
  {cards:'txt map ch',
   story:'Ara agrupem els bits de 8 en 8. Cada grup és un sol símbol, i el seu número és la ID: la «a» és el 97 i l’espai és el 32. La fila es fa 8 vegades més curta. A canvi, el vocabulari creix.',
   task:'Aconsegueix dues coses:',
@@ -508,7 +508,7 @@ const LV=[
  rounds:[
  {target:5,k3:'Intents',
   cards:()=>Q.data.guess?'map w train':'map',
-  story:'Cada símbol té una llista de 32 números, el seu <b>embedding</b>. Abans d’entrenar, els números són a l’atzar, i per això les 144 paraules estan escampades. Després la xarxa llegeix 150.000 històries i, per a cada paraula, intenta endevinar la següent. Ningú no li explica què vol dir cap paraula.',
+  story:'Fins ara, cada token era un sol número, la ID, que només diu quin símbol del vocabulari és. Ara ve un pas nou, ja dins de la xarxa: cada símbol del vocabulari (més o menys, cada paraula possible) es converteix en un vector, una llista de 32 números. És el seu <b>embedding</b>. La ID no canvia mai; els 32 números els aprèn la xarxa. Abans d’entrenar, són a l’atzar, i per això les 144 paraules estan escampades. Després la xarxa llegeix 150.000 històries i, per a cada paraula, intenta endevinar la següent. Ningú no li explica què vol dir cap paraula.',
   task:()=>!Q.data.guess?'':Q.data.done.every(Boolean)?'':'Mou els passos d’entrenament i troba dos moments, per ordre:',
   init(){S.tz='gpt';S.N=NM;S.step=0;S.ref='anna';S.seen=['lucy','tom','girl','she'];S.sel='lucy';Q.data={done:[0,0],guess:''}},
   goals:[{t:'Els dotze noms ja s’assemblen molt, però noies i nois encara estan barrejats.'},{t:'Noies i nois ja fan dos grups separats.'}],
@@ -618,7 +618,7 @@ const LV3={name:'Direccions de significat',
       if(k>=0)return said(k,`«${c}» + («${w[S.b]}» − «${w[S.a]}») arriba a «${to}», amb ${f2(L.top[0][1])}.`)}
     mission();
   },
-  ask:()=>Q.data.guess?null:{q:'Primer, una predicció. Fes sortir de «king» la fletxa que va de «man» a «woman». A quina paraula nova arribaràs més a prop?',c:['woman','queen','princess'],
+  ask:()=>Q.data.guess?null:{q:'Primer, una predicció. Fes sortir de «king» la fletxa en la direcció que va de «man» a «woman». A quina paraula nova arribaràs més a prop?',c:['woman','queen','princess'],
     pick(i){
       Q.data.guess=['woman','queen','princess'][i];S.c=WI('king');S.a=WI('man');S.b=WI('woman');
       const t=land().top[0];Q.fb=['',`Has triat «${Q.data.guess}». Arriba a «${t[0]}», amb ${f2(t[1])}${t[0]===Q.data.guess?': ben pensat':''}. Mira la fletxa al dibuix.`];
@@ -930,7 +930,7 @@ function drawMap(){
   const k=mapKind(),box=$('mapbox'),e=$('map');box.className='map '+k+(k==='letters'||k==='words'&&!$('wcard').hidden?' tap':'');
   const W=e.clientWidth,H=e.clientHeight;if(!W||!H)return;
   $('maph').textContent=k==='bits'?'El mapa dels 2 símbols':k==='letters'?'El mapa de les lletres':'El mapa de les paraules';
-  $('maphint').textContent=k==='bits'?'Cada punt és un símbol del vocabulari.':Q.lv===1?'El mapa aixafa els 32 números en 2 dimensions: a prop vol dir semblants.':'Cada símbol té 32 números que la xarxa ha après. El mapa els aixafa en 2 dimensions: a prop vol dir semblants.';
+  $('maphint').textContent=k==='bits'?'':Q.lv===1?'El mapa aixafa els 32 números en 2 dimensions: a prop vol dir semblants.':'Cada símbol té 32 números que la xarxa ha après. El mapa els aixafa en 2 dimensions: a prop vol dir semblants.';
   if(k==='words'){const to=place(S.step,W,H);if(!AN||!LY)LY=to;paintWords(LY);words();return}
   let h='',note='',lg='';DOTS=[];
   const dot=(x,y,t,c,cls,on)=>{h+=`<circle class="${cls}" cx="${x}" cy="${y}" r="${k==='bits'?8:6}" style="fill:var(--g${c})"/><text class="${on?'on':''}" x="${x+(k==='bits'?14:10)}" y="${y+5}">${esc(t)}</text>`};

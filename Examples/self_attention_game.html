@@ -938,8 +938,8 @@ function drawNext(v){
 function drawHide(v){
   const nums=F('nums'),T=v.length;
   $('hideh').textContent=nums?'Quines paraules compten':'Amaga paraules';
-  $('hidehint').textContent=nums?'Cada barra: quanta probabilitat de la paraula següent es mou si les altres paraules no poden mirar aquesta. Toca una paraula per amagar-la.':'Toca una paraula: les altres paraules no la podran mirar. Toca-la una altra vegada per tornar-la a mostrar.';
-  if(!nums){$('hide').innerHTML=`<div class="hw">${v.slice(0,T-1).map((w,j)=>`<button data-h="${j}" aria-pressed="${S.hide.has(j)}">${esc(w)}</button>`).join('')}</div>`;return}
+  $('hidehint').textContent=nums?'Cada barra: quanta probabilitat de la paraula següent es mou si les altres paraules no poden mirar aquesta. Toca una paraula per amagar-la.':'Toca una paraula: les altres paraules no la podran mirar. Toca-la una altra vegada per tornar-la a mostrar. «'+v[T-1]+'» no es pot amagar: és la paraula que mira les altres.';
+  if(!nums){$('hide').innerHTML=`<div class="hw">${v.slice(0,T-1).map((w,j)=>`<button data-h="${j}" aria-pressed="${S.hide.has(j)}">${esc(w)}</button>`).join('')}<button disabled>${esc(v[T-1])}</button></div>`;return}
   const rows=[];for(let j=0;j<T-1;j++){const h=new Set(S.hide);h.has(j)?h.delete(j):h.add(j);rows.push(moved(softmax(forward(ids(v),{hide:h,nopos:S.nopos}).logits),P))}
   $('hide').innerHTML=`<div class="bars inf">${rows.map((d,j)=>`<button class="bar${S.hide.has(j)?' hid':''}" data-h="${j}" aria-pressed="${S.hide.has(j)}"><span class="w">${esc(v[j])}</span><span class="t"><i style="width:${(100*d).toFixed(1)}%"></i></span><span class="n">${S.hide.has(j)?'amagada':pct(d)}</span></button>`).join('')}</div>`;
 }

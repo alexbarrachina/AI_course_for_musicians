@@ -44,6 +44,8 @@ For `latent_space_faces.html` the user said (2026-12-21): "maybe to create a gam
 - **Never use a word that the page has not explained** (user, 2026-12-28, about `cnn_game.html`), such as «pila» or «carta» for the parts of a drawing. Do not explain again what the page has already said.
 - **Show what a part of the network finds, not its arithmetic** (user, 2026-12-28). The photo fragments that make a channel respond most teach more than its weights. Every number must mean something to the student, for example how much a channel adds to the score of «gos».
 - **Prove a "why"** (user, 2026-12-28). Let the student change the cause and see the answer change, for example by turning channels off.
+- **Every round must teach an idea** (user, 2026-12-28, about `autoencoder_game.html`). Before you build a round, write in one sentence what the student will know after it. Reaching a score, or watching one picture turn into another, is not enough.
+- **Use the real term of the field** (user, 2026-12-28), with a one-line definition: «vector latent» and «latent space», not an invented word such as «codi».
 - **Extras go in the free lab only**, never in a level. Examples: an activation switch, K-fold.
 - **Stars:** 3, minus 1 for each wrong answer and 1 for going over the round's move target. A hint appears after a wrong try.
 - **Sound:**
@@ -72,6 +74,7 @@ The user plays the games on an iPad with iPadOS 18, and students may use Safari 
 - **Use only features that Safari 18.0 has.** If you are not sure about one, look up "Safari on iOS" on its MDN page.
   - Not available in Safari 18.0: WebGPU, `requestIdleCallback`, `scheduler`, `navigator.vibrate`, canvas `filter` and `letterSpacing`, CSS `anchor-name`, `animation-timeline`, `field-sizing`, `interpolate-size` and `if()`.
   - Available: `roundRect`, `DecompressionStream`, `OffscreenCanvas`.
+- **Do not share one off-screen canvas between several pictures.** Safari copies it late, so all the pictures can show the last drawing. In round 1.3 of `autoencoder_game.html`, the input looked the same as the output. Create a small canvas for each picture.
 - **Design for a finger:**
   - Use pointer events (`pointerdown`, `pointermove`, `pointerup`), not mouse events.
   - Set `touch-action` on every canvas that the student drags: `none` if the drag goes in any direction, `pan-y` if it only goes sideways. Without it, the page scrolls instead.
@@ -95,11 +98,11 @@ The user plays the games on an iPad with iPadOS 18, and students may use Safari 
   - No console errors.
 - **Test in Safari's engine too**, not only in Chrome.
   - On the Mac, open the page in Safari. It is version 16.6, older than the iPad's, so a page that starts there should also start on the iPad.
-  - In a cloud session, use Playwright's WebKit if it is available.
+  - In a cloud session, use Playwright's WebKit if it is available. If not, `apt-get install webkit2gtk-driver xvfb` gives WebKitGTK, which a script can drive through WebDriver. It showed the canvas fault of section 3. It is not Safari itself.
   - If you could not test in Safari, tell the user. The last test is always the user's iPad.
 
 ## 5. Catalan
-- **Translate everything except deep learning terms.** Keep these in English: loss, accuracy, weight(s), bias, epoch(s), learning rate, gradient descent, (binary) cross-entropy, activation, step, sigmoid, ReLU, softmax, hidden layer, hidden units, perceptron, XOR, confusion matrix, overfitting, underfitting, early stopping, memorization, generalization, data augmentation, training/validation loss/accuracy. Also keep pitch and loudness.
+- **Translate everything except deep learning terms.** Keep these in English: encoder, decoder, latent space, loss, accuracy, weight(s), bias, epoch(s), learning rate, gradient descent, (binary) cross-entropy, activation, step, sigmoid, ReLU, softmax, hidden layer, hidden units, perceptron, XOR, confusion matrix, overfitting, underfitting, early stopping, memorization, generalization, data augmentation, training/validation loss/accuracy. Also keep pitch and loudness.
 - **Musical words in Catalan:** afinació, ritme, Do4 (Do4 = middle C).
 - **Typography and style:**
   - Use the typographic apostrophe `’` and the quotes «…».

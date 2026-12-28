@@ -13,6 +13,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-app
 main{max-width:960px;margin:0 auto;padding:32px max(2.5vw,16px) 56px}
 h1{font-size:36px;line-height:1.05;letter-spacing:-.02em;font-weight:650;margin:0 0 8px}
 .sub{color:var(--muted);margin:0 0 24px}
+.labs{margin-top:40px}
 ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 a{display:flex;flex-direction:column;gap:4px;height:100%;padding:14px 16px;background:var(--card);border:1px solid var(--border);border-radius:12px;color:inherit;text-decoration:none}
 a:hover{background:var(--neutral)}
@@ -36,6 +37,11 @@ p{margin:0;font-size:15px}
 <li><a href="Examples/cnn_game.html"><span class="top">7 · CNN</span><h2>Què hi veu?</h2><p>Mira dins d’una xarxa que distingeix gossos, camions d’escombraries i esglésies en fotos.</p></a></li>
 <li><a href="Examples/tokens_embeddings_game.html"><span class="top">8 · Tokens i embeddings</span><h2>A trossos</h2><p>Com es parteix un text en tokens, i què aprenen els embeddings.</p></a></li>
 <li><a href="Examples/self_attention_game.html"><span class="top">9 · Self-attention</span><h2>On mira?</h2><p>Un GPT petit escriu històries en anglès. Descobreix on mira cada paraula.</p></a></li>
+</ol>
+<p class="sub labs">Laboratoris per explorar lliurement, en anglès.</p>
+<ol>
+<li><a href="Examples/augmentation_lab.html"><span class="top">Data augmentation</span><h2>Data augmentation lab</h2><p>Dues xarxes iguals aprenen xifres amb les mateixes 200 imatges. Una en veu còpies modificades a cada epoch.</p></a></li>
+<li><a href="Examples/autoencoder_viewer.html"><span class="top">Autoencoder i latent space</span><h2>Autoencoder viewer</h2><p>Una xarxa comprimeix una xifra en pocs números i la torna a dibuixar.</p></a></li>
 </ol>
 </main>
 </body>

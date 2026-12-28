@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>On mira?</title>
-<meta name="claude:search" content="Un joc de quatre nivells sobre la self-attention d’un GPT petit que escriu històries en anglès. Fletxes que van de la paraula que llegeix a les paraules on mira cada head. Els alumnes endevinen on ha de mirar «it» a «the dog was happy, so it», amaguen paraules per veure quines calen, troben quin head porta el nom, la botiga o la persona, i giren la query d’un head per veure com el producte escalar amb cada key decideix on mira, i què porta el value. Inclou un laboratori lliure. In Catalan: self-attention game, attention heads, masking words, positional embeddings, softmax, causal mask.">
+<meta name="claude:search" content="Un joc de tres nivells i un repte opcional sobre la self-attention d’un GPT petit que escriu històries en anglès. Fletxes que van de la paraula que llegeix a les paraules on mira cada head. Els alumnes endevinen on ha de mirar «it» a «the dog was happy, so it», amaguen paraules per veure quines calen, troben quin head porta el nom, la botiga o la persona, i giren la query d’un head per veure com el producte escalar amb cada key decideix on mira, i què porta el value. Inclou un laboratori lliure. In Catalan: self-attention game, attention heads, masking words, positional embeddings, softmax, causal mask.">
 <style>
 /* Same family as self_attention_explorer.html and the other games: same colour tokens, mission card, scoreboard.
    The explorer's picture (arrows from the reading word, bars below) is the centre of every round.
@@ -35,7 +35,8 @@ input[type=text]{font:inherit;font-size:16px;color:var(--ink);background:var(--c
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink);margin:0}
 .chk{display:flex;align-items:center;gap:8px;font-size:15px;cursor:pointer;min-height:44px}
 
-.levels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 16px}
+.levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 16px}
+.levels p{grid-column:1/-1;margin:4px 0 0;font-size:14px;color:var(--muted)}
 .levels button{text-align:left;line-height:1.25;padding:8px 12px}
 .levels button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .levels b{display:block;font-weight:600}
@@ -196,7 +197,7 @@ summary{cursor:pointer;color:var(--bink);font-size:15px;padding:8px 0}
 pre{overflow-x:auto;background:var(--neutral);border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.55;margin:10px 0 0}
 @media (max-width:1199px){
 .lab{grid-template-columns:minmax(0,1fr);grid-template-areas:"mis" "stage"}
-.levels{grid-template-columns:repeat(3,minmax(0,1fr))}
+.levels{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:719px){
 main{padding-top:16px}
@@ -218,7 +219,7 @@ h1{font-size:32px}
 <body>
 <main>
 <h1>On mira?</h1>
-<p class="sub">Una xarxa que escriu històries paraula a paraula. Per endevinar la paraula següent, cada paraula mira enrere les paraules d’abans i n’agafa el que necessita: això és la <b>self-attention</b>. Ho dibuixem amb fletxes, que surten de la paraula que llegeix i van a les paraules on mira; com més gruixuda és la fletxa, més atenció. La xarxa és un GPT petit. Hi entren fins a 32 paraules, passen per 2 capes amb 4 <b>heads</b> d’atenció cadascuna, i en surt la probabilitat de cada una de les seves 147 paraules de ser la següent. Ha après amb 150.000 històries curtes en anglès, i per això les frases són en anglès.</p>
+<p class="sub">Una xarxa que escriu històries paraula a paraula. Per endevinar la paraula següent, cada paraula mira enrere les paraules d’abans i n’agafa el que necessita: això és la <b>self-attention</b>. Ho dibuixem amb fletxes, que surten de la paraula que llegeix i van a les paraules on mira; com més gruixuda és la fletxa, més atenció. La xarxa és un GPT petit. Hi entren fins a 32 paraules, passen per 2 capes amb 4 <b>heads</b> d’atenció cadascuna, i en surt la probabilitat de cada una de les seves 147 paraules de ser la següent. Ha après amb 150.000 històries curtes en anglès, i per això les frases són en anglès. El joc té tres nivells i un repte opcional per aprofundir.</p>
 
 <nav class="levels" id="levels" aria-label="Nivells"></nav>
 
@@ -422,7 +423,7 @@ const TR={happy:'el gos estava content, així que…',tired:'el gos estava cansa
   his:'en Tom es va llevar; plovia, així que va agafar el seu…',evening:'al vespre, l’Emma va menjar…',bird:'l’ocell tenia gana, així que va menjar…'};
 
 // ===== the game's state: the words, the head and word looked from, hidden words, positions =====
-const LAB=4,KEY='on-mira';
+const MAIN=3,LAB=4,KEY='on-mira'; // levels 0 to 2, the optional challenge 3, the free lab 4
 const S={words:sp(STORY.happy),L:0,H:0,q:null,hide:new Set(),nopos:false,story:0,sw:[],keys:[],tap:new Set(),hist:[],ang:0,swap:null};
 const Q={lv:0,rd:0,moves:0,slips:0,solved:false,tries:0,fb:null,showHint:false,data:{},askq:'',st:[]};
 let save={stars:[0,0,0,0],lv:0};
@@ -624,9 +625,9 @@ function mission(){
   const E=$('mis');
   if(Q.lv===LAB){E.innerHTML='<p class="mtop"><span>Sense objectius, tots els controls</span></p><h2>Laboratori lliure</h2><p>Tria una història d’exemple o canvia les paraules. Tria qualsevol dels 8 heads, toca una paraula del dibuix per mirar des d’ella, amaga paraules i apaga les posicions.</p><p>A «Quines paraules compten» veuràs quanta probabilitat de la paraula següent es mou quan una paraula queda amagada.</p><p class="note">Més avall hi ha quatre extres amb una pregunta cadascun.</p>';return}
   const l=LV[Q.lv],r=R(),n=l.rounds.length,end=Q.solved&&Q.rd===n-1;
-  const head=`<p class="mtop"><span>Nivell ${Q.lv+1}, ronda ${Q.rd+1} de ${n}</span>${end?'':`<span>${star(starsNow())} possibles</span>`}</p><h2>${l.name}</h2>`;
+  const head=`<p class="mtop"><span>${Q.lv<MAIN?`Nivell ${Q.lv+1}`:'Per aprofundir'}, ronda ${Q.rd+1} de ${n}</span>${end?'':`<span>${star(starsNow())} possibles</span>`}</p><h2>${l.name}</h2>`;
   const fb=Q.fb?`<div class="fb ${Q.fb[0]}" id="fb" aria-live="polite">${Q.fb[0]?`<b class="t">${Q.fb[2]||'Encara no'}</b>`:''}${Q.fb[1]}</div>`:'';
-  if(end){E.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${l.teach}</p><div class="btns"><button class="primary" id="next">${Q.lv<LAB-1?'Nivell següent':'Obre el laboratori lliure'}</button><button id="again">Torna a jugar aquest nivell</button></div>`;return}
+  if(end){E.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${l.teach}</p><div class="btns"><button class="primary" id="next">${Q.lv<MAIN-1?'Nivell següent':'Obre el laboratori lliure'}</button>${Q.lv===MAIN-1?'<button id="deep">Per aprofundir</button>':''}<button id="again">Torna a jugar aquest ${Q.lv<MAIN?'nivell':'repte'}</button></div>`;return}
   const A=Q.solved?null:r.ask?.(),B=Q.solved?null:r.btn?.(),task=val(r.task);
   if(A&&A.q!==Q.askq){Q.askq=A.q;Q.st=[]}
   const ask=A?`<p class="task">${A.q}</p><div class="pick">${A.c.map((t,i)=>`<button data-c="${i}" class="${Q.st[i]?'wrong':''}" ${Q.st[i]?'disabled':''}>${t}</button>`).join('')}</div>`:'';
@@ -642,16 +643,17 @@ $('mis').addEventListener('click',e=>{
     if(!Q.solved&&Q.askq===q&&Q.slips>s0){Q.st[i]=1;mission();layout();render()}
   }
   else if(b.id==='rbtn'){R().btn().run();mission();layout();render()}
-  else if(b.id==='next'){Q.rd<LV[Q.lv].rounds.length-1?load(Q.lv,Q.rd+1):load(Q.lv+1,0);const t=$('lab').getBoundingClientRect().top;if(t<0)$('lab').scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})}
+  else if(b.id==='next'){Q.rd<LV[Q.lv].rounds.length-1?load(Q.lv,Q.rd+1):load(Q.lv>=MAIN-1?LAB:Q.lv+1,0);const t=$('lab').getBoundingClientRect().top;if(t<0)$('lab').scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})}
+  else if(b.id==='deep')load(MAIN,0);
   else if(b.id==='again')load(Q.lv,0);
   else if(b.id==='hintb'){Q.showHint=true;mission()}
 });
 function nav(){
-  const t=save.stars.reduce((a,b)=>a+b,0);
-  $('levels').innerHTML=LV.map((l,i)=>`<button data-l="${i}" aria-current="${i===Q.lv}"><b>${i+1}. ${l.name}</b>${star(save.stars[i])}</button>`).join('')+`<button data-l="${LAB}" aria-current="${Q.lv===LAB}"><b>Laboratori lliure</b>${t} de ${3*LAB} estrelles</button>`;
+  const t=save.stars.slice(0,MAIN).reduce((a,b)=>a+b,0),all=LV.map((l,i)=>`<button data-l="${i}" aria-current="${i===Q.lv}"><b>${i<MAIN?i+1+'. ':''}${l.name}</b>${star(save.stars[i])}</button>`);
+  $('levels').innerHTML=all.slice(0,MAIN).join('')+`<button data-l="${LAB}" aria-current="${Q.lv===LAB}"><b>Laboratori lliure</b>${t} de ${3*MAIN} estrelles</button><p>Per aprofundir (opcional)</p>`+all.slice(MAIN).join('');
 }
 $('levels').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;load(+b.dataset.l,0);$('levels').querySelector(`[data-l="${b.dataset.l}"]`).focus()});
-function learnt(){$('learnt').innerHTML=LV.map((l,i)=>`<div class="card"><h3>${i+1}. ${l.name}</h3>${save.stars[i]?`<p>${l.teach}</p>`:`<p class="no">Resol el nivell ${i+1} per llegir-ho.</p>`}</div>`).join('')}
+function learnt(){$('learnt').innerHTML=LV.map((l,i)=>`<div class="card"><h3>${i<MAIN?i+1+'. ':''}${l.name}</h3>${save.stars[i]?`<p>${l.teach}</p>`:`<p class="no">${i<MAIN?`Resol el nivell ${i+1} per llegir-ho.`:'Repte opcional. Resol-lo per llegir-ho.'}</p>`}</div>`).join('')}
 
 // ===== which cards and controls a round shows =====
 function layout(){
@@ -753,7 +755,7 @@ function render(){
   if(P&&showNext){const w=topw();$('v1').textContent=w;$('s1').textContent=pct(pw(w))}else{$('v1').textContent='?';$('s1').textContent=P?'encara amagada':''}
   const showsHead=(!$('piccard').hidden&&F('arrows')!==false&&!F('tap'))||['inside','plane','swap'].some(k=>!$(k+'card').hidden);
   $('v2').textContent=showsHead?`Head ${S.H+1}`:'—';$('s2').textContent=showsHead?`de la capa ${S.L+1} (de ${NL})`:`${NL} capes × ${NH} heads`;
-  $('k3').textContent=tg?r.k3:'Estrelles';$('v3').innerHTML=tg?Q.moves:lab?save.stars.reduce((a,b)=>a+b,0):star(starsNow());$('s3').textContent=tg?`màxim ${r.target} per a ★★★`:lab?`de ${3*LAB} estrelles`:'encara possibles';
+  $('k3').textContent=tg?r.k3:'Estrelles';$('v3').innerHTML=tg?Q.moves:lab?save.stars.slice(0,MAIN).reduce((a,b)=>a+b,0):star(starsNow());$('s3').textContent=tg?`màxim ${r.target} per a ★★★`:lab?`de ${3*MAIN} estrelles`:'encara possibles';
   drawWords(v);
   if(!$('piccard').hidden)drawPicCard(v);
   if(!$('planecard').hidden)drawPlane(v);

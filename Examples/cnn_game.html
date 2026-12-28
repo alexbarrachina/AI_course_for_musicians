@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Què hi veu?</title>
-<meta name="claude:search" content="Un joc de quatre nivells per mirar dins d’una xarxa convolucional (CNN) petita que distingeix gossos, camions d’escombraries i esglésies en fotos. Els alumnes fan de filtre de la capa 1, pinten el seu propi filtre de vores, ordenen canals per capes, calculen quant de la foto veu la capa 5, busquen canals de cares i de rodes, tapen la cara del gos i miren per què la xarxa diu gos d’un green de golf. Inclou un laboratori lliure amb fotos pròpies. In Catalan: convolution, filters, feature maps, receptive field, max pooling, class evidence maps, softmax.">
+<meta name="claude:search" content="Un joc de quatre nivells per mirar dins d’una xarxa convolucional (CNN) petita que distingeix gossos, camions d’escombraries i esglésies en fotos. Els alumnes descobreixen que la capa 1 detecta vores, pinten el seu propi filtre, ordenen canals per capes, combinen figures senzilles per fer una cara, busquen canals de cares i de rodes, tapen la cara del gos i apaguen els canals de gespa per veure per què la xarxa diu gos d’un green de golf. Inclou un laboratori lliure amb fotos pròpies. In Catalan: convolution, filters, feature maps, edge detectors, channel ablation, class evidence maps, softmax.">
 <style>
 /* Same family as perceptron_game.html, three_class_game.html, overfitting_game.html and mnist_game.html: same colour tokens, mission card, scoreboard.
    The parts come from cnn_layer_explorer.html: the network diagram, the photo with its maps, the channel card, the sliding filter, the gallery.
@@ -21,7 +21,7 @@ h2{font-size:22px;line-height:1.2;font-weight:600;margin:44px 0 6px}
 h3{font-size:16px;font-weight:600;margin:0 0 8px}
 p{margin:0 0 10px}
 .sub{color:var(--muted);max-width:76ch;margin:0 0 16px}
-output,.stat .v,.mono,.runs td{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+output,.stat .v,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
 button,.btn{font:inherit;font-size:15px;color:var(--ink);background:transparent;border:1px solid var(--axis);border-radius:8px;padding:8px 12px;min-height:44px;cursor:pointer}
 .btn{display:inline-flex;align-items:center;justify-content:center;position:relative}
@@ -142,6 +142,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink);margin:0;fle
 .maps button{padding:0;min-height:0;border:2px solid transparent;border-radius:5px;background:none;display:block}
 .maps button[aria-pressed=true]{border-color:var(--blue)}
 .maps button.face{border-color:var(--green)}
+.maps button.off{border-color:var(--red);opacity:.55}
 .maps canvas{width:100%;aspect-ratio:1/1;display:block;border-radius:3px;image-rendering:pixelated}
 .mh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:16px 0 4px}
 .mh h3{margin:0}
@@ -169,8 +170,10 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink);margin:0;fle
 .fg i{display:block}
 .fm figcaption{font-size:12px;line-height:1.3;color:var(--muted);text-align:center;margin-top:3px}
 .votes{display:grid;gap:4px;font-size:14px;margin:4px 0 0}
-.votes div{display:flex;justify-content:space-between;gap:8px}
-.votes output{font-size:14px}
+.votes div{display:grid;grid-template-columns:minmax(0,1fr) 76px 3.6em;gap:8px;align-items:center}
+.votes .cb{position:relative;height:10px;background:var(--neutral);border-radius:3px}
+.votes .cb b{position:absolute;top:0;bottom:0;border-radius:3px}
+.votes output{font-size:14px;text-align:right}
 .faces{display:grid;gap:8px;margin:4px 0 12px}
 .frow{display:grid;grid-template-columns:5.6em minmax(0,1fr) 7.4em;gap:8px;align-items:center;font-size:14px}
 .frow .meter{margin:0}
@@ -192,7 +195,21 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink);margin:0;fle
 .pad button{padding:0;min-height:44px;font-size:18px;line-height:1}
 .pad .e{visibility:hidden}
 
+.frags{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin:0 0 10px}
+.frags canvas{width:100%;aspect-ratio:1/1;display:block;border-radius:4px}
+.slg.two{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);max-width:420px}
+.halves{display:grid;grid-template-columns:auto minmax(0,1fr) 3.4em;gap:6px 10px;align-items:center;font-size:14px;margin:12px 0 10px}
+.halves .meter{margin:0}
+.halves output{text-align:right}
+
 /* paint a filter */
+.exs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px}
+.exs .fm{max-width:110px}
+.exrow{display:grid;grid-template-columns:minmax(0,1fr) auto 110px;gap:12px;align-items:center}
+.exrow .patches{gap:4px}
+.exrow>span{font-size:22px;color:var(--muted)}
+.fg.sg{font-weight:650;font-size:14px}
+.fg.sg i{font-style:normal;display:flex;align-items:center;justify-content:center}
 .paint{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .paint canvas{width:100%;aspect-ratio:1/1;display:block;border-radius:4px;image-rendering:pixelated}
 .paintc{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:24px;align-items:start}
@@ -202,7 +219,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink);margin:0;fle
 .pgrid button.n{background:color-mix(in srgb,var(--blue) 70%,var(--card));color:#fff;border-color:transparent}
 .sim{font-size:34px;font-weight:650;line-height:1.1;margin:0}
 
-/* order the layers */
+/* order the layers; combine the figures */
 .ocards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
 .ocard{display:flex;flex-direction:column;gap:6px;padding:8px;border:2px solid var(--border);border-radius:10px;background:var(--card);text-align:left;align-items:stretch;min-height:0}
 .ocard canvas{width:100%;aspect-ratio:1/1;display:block;border-radius:4px}
@@ -212,15 +229,9 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink);margin:0;fle
 .ocard.wrong{border-color:var(--red)}
 
 /* how much each value sees */
-.fieldc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
-.fpics{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
-.fpics canvas{width:100%;aspect-ratio:1/1;display:block;border-radius:4px}
-.runs{border-collapse:collapse;font-size:14px;width:100%;margin:0 0 12px}
-.runs th{font-weight:600;font-size:13px;color:var(--muted);text-align:right;padding:5px 6px;border-bottom:1px solid var(--border)}
-.runs td{text-align:right;padding:5px 6px;border-bottom:1px solid var(--border);white-space:nowrap;font-variant-numeric:tabular-nums}
-.runs th:first-child,.runs td:first-child{text-align:left;font-family:inherit}
-.runs td.q{color:var(--muted)}
-.runs tr.on td{font-weight:700}
+.combt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,240px);gap:24px;align-items:start}
+#cbF{width:100%;aspect-ratio:1/1;display:block;border-radius:4px}
+.ccards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 
 /* gallery */
 .gal{display:grid;gap:14px}
@@ -252,7 +263,7 @@ pre{overflow-x:auto;background:var(--neutral);border-radius:8px;padding:12px 14p
 .slmid{grid-column:1/-1;grid-row:2}
 .paint{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .ocards{grid-template-columns:repeat(3,minmax(0,1fr))}
-.fieldc{grid-template-columns:minmax(0,1fr)}
+.exs{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:719px){
 main{padding-top:16px}
@@ -268,13 +279,16 @@ h1{font-size:32px}
 .stat .k,.stat .s{white-space:normal}
 .slg{gap:4px}
 .slg>span{font-size:18px}
-.paintc{grid-template-columns:minmax(0,1fr)}
+.paintc,.combt{grid-template-columns:minmax(0,1fr)}
+.ccards{grid-template-columns:repeat(2,minmax(0,1fr))}
+.combt canvas#cbF{max-width:260px}
 .ocards{grid-template-columns:repeat(2,minmax(0,1fr))}
 .grow{grid-template-columns:minmax(0,1fr);gap:6px}
 .gchs{grid-template-columns:repeat(3,minmax(0,1fr))}
 .tabs{flex-wrap:wrap}
 }
 @media (max-width:479px){
+.frags{grid-template-columns:repeat(4,minmax(0,1fr))}
 .top,.ex.solo .top{grid-template-columns:minmax(0,1fr)}
 .paint{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .paint>div:first-child{grid-column:1/-1}
@@ -293,7 +307,7 @@ h1{font-size:32px}
   </div>
   <figure class="net" id="net">
     <svg id="netsvg" role="group" aria-label="La xarxa: la foto, cinc capes de mapes, la mitjana de cada mapa i la resposta"></svg>
-    <figcaption class="note">La xarxa, treballant amb la foto de la ronda. Cada pila és una capa, amb una carta per mapa (només se’n dibuixen unes quantes) i un dels seus mapes per a aquesta foto al davant. El max pooling redueix els mapes a la meitat d’una capa a la següent.</figcaption>
+    <figcaption class="note">La xarxa, amb la foto de la ronda. A cada capa, el quadrat del davant és un dels seus mapes: clar on el canal troba el que busca. Els quadrats del darrere són els mapes dels altres canals.</figcaption>
   </figure>
 </header>
 
@@ -339,7 +353,7 @@ h1{font-size:32px}
                 </div>
                 <div id="covg">
                   <h3>Quadrats grisos</h3>
-                  <label class="chk" id="covlab"><input type="checkbox" id="covon"> Tapa trossos tocant la foto</label>
+                  <label class="chk" id="covlab"><input type="checkbox" id="covon"> Tapa parts de la foto tocant-les</label>
                   <p class="note" id="covn">Toca un quadrat de la foto per tapar-lo o destapar-lo, o arrossega per tapar-ne uns quants. La xarxa hi veu el color mitjà de totes les fotos: un 0 a cada entrada, com si allà no hi hagués res.</p>
                   <div class="btns"><button id="covclr">Destapa-ho tot</button></div>
                 </div>
@@ -389,23 +403,23 @@ h1{font-size:32px}
           </div>
           <div class="card" id="chan">
             <h3 id="chh"></h3>
-            <p class="cap" style="margin-top:0">A què respon més: les 8 peces de foto, de 4050, que el fan respondre més.</p>
+            <p class="cap" style="margin-top:0">A què respon més: els 8 fragments de foto, de 4050 fotos, que el fan respondre més.</p>
             <div class="patches" id="patches"></div>
             <p class="note" id="psize"></p>
+            <div class="btns" id="offg" hidden><button id="offb"></button><button id="offall">Encén-los tots</button></div>
             <div id="filt" hidden>
-              <p class="cap">El seu filtre: 5 × 5 weights per a cada color, sumats sobre els 5 × 5 píxels del voltant de cada píxel.</p>
+              <p class="cap">El seu filtre: 5 × 5 weights (vermell, verd i blau sumats).</p>
               <div class="key" style="margin:0 0 4px"><span><i class="sw" style="background:var(--red)"></i>Positiu: si allà és clar, puja</span><span><i class="sw" style="background:var(--blue)"></i>Negatiu: si allà és fosc, puja</span></div>
               <div class="fmats" id="fmats"></div>
               <p class="note" id="fmatch"></p>
             </div>
             <p class="cap">En aquesta foto</p>
             <div class="mine">
-              <div><canvas id="mine" width="96" height="96" role="img" aria-label="El tros d’aquesta foto on el canal respon més"></canvas><p>On respon més</p></div>
+              <div><canvas id="mine" width="96" height="96" role="img" aria-label="El fragment d’aquesta foto on el canal respon més"></canvas><p>On respon més</p></div>
               <div id="pre" hidden><canvas id="prec" width="128" height="128" role="img" aria-label="El canal sobre tota la foto abans de la ReLU, positiu en vermell i negatiu en blau"></canvas><p>Tota la foto, abans de la ReLU: el vermell es queda, el blau es converteix en 0</p></div>
-              <div id="vote" hidden><p style="margin:0 0 4px">Com vota: el seu weight per a cada classe a la sortida</p><div class="votes" id="votes"></div></div>
             </div>
-            <div class="meter"><b id="meter"></b></div>
-            <p class="note" id="mval" style="margin:0"></p>
+            <div id="resp" hidden><p class="cap">Força de la resposta</p><div class="meter"><b id="meter"></b></div><p class="note" id="mval" style="margin:0"></p></div>
+            <div id="vote"><p class="cap">Què aporta a la puntuació de cada resposta</p><div class="votes" id="votes"></div><p class="note" id="voten"></p></div>
           </div>
         </div>
       </div>
@@ -424,26 +438,26 @@ h1{font-size:32px}
           <p class="note" id="slPos"></p>
         </div>
         <div class="slmid">
-          <h3>Un valor, pas a pas</h3>
-          <div class="slg">
-            <div><canvas id="slX" width="300" height="300" role="img" aria-label="Els 5 × 5 píxels sota el filtre"></canvas><p>Els 25 píxels sota el filtre</p></div>
+          <h3 id="slFh"></h3>
+          <p class="cap" style="margin-top:0">A què respon més: els 8 fragments de foto, de 4050 fotos, que el fan respondre més.</p>
+          <div class="frags" id="slF"></div>
+          <div class="slg" id="slG">
+            <div><canvas id="slX" width="300" height="300" role="img" aria-label="Els 5 × 5 píxels sota el filtre"></canvas><p>Els píxels dins del quadre</p></div>
             <span>×</span>
-            <div><canvas id="slW" width="300" height="300" role="img" aria-label="Els weights del filtre a cada lloc, vermell, verd i blau sumats"></canvas><p>Els seus weights a cada lloc: vermell, verd i blau sumats</p></div>
-            <span>→</span>
-            <div><canvas id="slM" width="300" height="300" role="img" aria-label="Els productes a cada lloc"></canvas><p>Els productes a cada lloc: vermell, verd i blau sumats</p></div>
+            <div><canvas id="slW" width="300" height="300" role="img" aria-label="Els weights del filtre a cada lloc: positius en vermell, negatius en blau"></canvas><p>El filtre: <span class="pos">+</span> suma la claror, <span class="neg">−</span> la resta</p></div>
+            <span id="slArr">→</span>
+            <div id="slMw"><canvas id="slM" width="300" height="300" role="img" aria-label="Els productes a cada lloc"></canvas><p>Els productes a cada lloc</p></div>
           </div>
+          <div id="slHalf" class="halves" aria-live="polite"></div>
           <p id="slEq" class="mono" aria-live="polite"></p>
           <div class="btns" id="slBtns"><button id="slGo">Llisca des de dalt</button><button id="slFast" aria-pressed="false">Més ràpid</button><button id="slAll">Tot el mapa</button></div>
           <div id="slChG"><p class="cap">Canal de la capa 1</p><div class="seg nums" id="slCh"></div></div>
-          <p class="cap">Els seus weights per a cada color (la mateixa escala per als tres)<span id="slFcap"> i el filtre fet a mà que s’hi assembla més</span></p>
-          <div class="fmats" id="slF"></div>
-          <p class="note" id="slMatch"></p>
         </div>
         <div>
           <h3>El seu mapa</h3>
           <div class="mapbox"><canvas id="slO" class="slpic" width="384" height="384" tabindex="0" role="img" aria-label="El mapa del canal, fet fins on ha arribat el filtre"></canvas>
             <div class="curtain" id="slCur"><b>Encara amagat</b><span>Es veurà quan resolguis la ronda.</span></div></div>
-          <p class="note">Un valor per a cada lloc del filtre: el mapa fa 128 × 128, com la foto. Gris: encara no calculat. Fora de la foto el filtre hi veu zeros, el color mitjà.</p>
+          <p class="note">Clar on el canal respon molt; fosc on no respon.</p>
         </div>
       </div>
     </section>
@@ -451,11 +465,12 @@ h1{font-size:32px}
     <!-- ============ paint a filter ============ -->
     <section class="panel" id="p-paint" aria-label="Fes un filtre" hidden>
       <div class="col">
-        <div class="card paint">
-          <div><h3>La foto</h3><canvas id="ptP" width="128" height="128" role="img" aria-label="La foto"></canvas></div>
-          <div><h3 id="ptTh"></h3><canvas id="ptT" width="128" height="128" role="img" aria-label="El mapa que has d’imitar"></canvas></div>
-          <div><h3>El mapa del teu filtre</h3><canvas id="ptO" width="128" height="128" role="img" aria-label="El mapa del teu filtre"></canvas></div>
+        <div class="card" id="ptEx">
+          <h3>Dos exemples: dels fragments al filtre</h3>
+          <div class="exs" id="ptExs"></div>
+          <p class="note"><span class="pos">+</span> on els fragments són clars, <span class="neg">−</span> on són foscos, i buit on no és ni una cosa ni l’altra. Són versions simplificades dels filtres de la xarxa.</p>
         </div>
+        <div class="card" id="ptFr"><h3 id="ptFh"></h3><div class="frags" id="ptF"></div></div>
         <div class="card paintc">
           <div>
             <h3>El teu filtre</h3>
@@ -465,7 +480,7 @@ h1{font-size:32px}
             <div class="btns"><button id="pclr">Esborra el filtre</button></div>
           </div>
           <div>
-            <h3>S’assemblen?</h3>
+            <h3 id="psimh"></h3>
             <p class="sim mono" id="psim"></p>
             <div class="meter goal" id="pmeterw"><b id="pmeter"></b></div>
             <p class="note" id="psimn"></p>
@@ -477,6 +492,11 @@ h1{font-size:32px}
             </div>
           </div>
         </div>
+        <div class="card paint" id="ptMaps">
+          <div><h3>La foto</h3><canvas id="ptP" width="128" height="128" role="img" aria-label="La foto"></canvas></div>
+          <div><h3 id="ptTh"></h3><canvas id="ptT" width="128" height="128" role="img" aria-label="El mapa del canal de la xarxa"></canvas></div>
+          <div><h3>El mapa del teu filtre</h3><canvas id="ptO" width="128" height="128" role="img" aria-label="El mapa del teu filtre"></canvas></div>
+        </div>
       </div>
     </section>
 
@@ -484,35 +504,36 @@ h1{font-size:32px}
     <section class="panel" id="p-order" aria-label="Cinc canals per ordenar" hidden>
       <div class="card">
         <h3>Cinc canals, un de cada capa</h3>
-        <p class="note" style="margin:0 0 10px">Les 4 peces de foto que fan respondre més cada canal, de 4050 fotos. Totes es mostren a la mateixa mida.</p>
+        <p class="note" style="margin:0 0 10px">Els 4 fragments de foto que fan respondre més cada canal, de 4050 fotos. Tots es mostren a la mateixa mida.</p>
         <div class="ocards" id="ocards"></div>
       </div>
     </section>
 
-    <!-- ============ how much each value sees ============ -->
-    <section class="panel" id="p-field" aria-label="Quant de la foto veu cada valor" hidden>
-      <div class="card fieldc">
-        <div>
-          <div class="fpics">
-            <div><canvas id="fdP" width="384" height="384" role="img" aria-label="La foto amb els quadres que veu un valor de cada capa"></canvas><p class="note" id="fdPn"></p></div>
-            <div id="fdMw"><canvas id="fdM" class="px" width="128" height="128" role="img" aria-label="El mapa més fort de la capa triada"></canvas><p class="note" id="fdMn"></p></div>
+    <!-- ============ combine the figures of one layer ============ -->
+    <section class="panel" id="p-comb" aria-label="Combina figures" hidden>
+      <div class="col">
+        <div class="card combt">
+          <div>
+            <h3>Canal 93 de la capa 4: cares</h3>
+            <p class="cap" style="margin-top:0">Els 8 fragments de foto que el fan respondre més.</p>
+            <div class="patches" id="cbT"></div>
+          </div>
+          <div>
+            <h3>Una cara de la foto</h3>
+            <canvas id="cbF" width="400" height="400" role="img" aria-label="La cara del gos, amb un requadre on es troba cada figura triada"></canvas>
+            <p class="note" id="cbN" aria-live="polite"></p>
           </div>
         </div>
-        <div>
-          <table class="runs" id="ftab"></table>
-          <div id="fsg">
-            <div class="rl"><label for="fsz">Quadre d’un valor de la capa 5</label><output id="fszv" for="fsz"></output></div>
-            <input type="range" id="fsz" min="4" max="128" step="2" value="10">
-            <div class="btns"><button class="primary" id="fchk">Comprova</button></div>
-          </div>
-          <div id="flg" hidden><p class="cap">Mostra el quadre i el mapa de la capa</p><div class="seg nums" id="flays"></div></div>
+        <div class="card">
+          <h3>Sis canals de la capa 3</h3>
+          <div class="ccards" id="ccards"></div>
         </div>
       </div>
     </section>
 
     <!-- ============ gallery ============ -->
     <section class="panel" id="p-gal" aria-label="Què ha après cada capa" hidden>
-      <p class="sub" style="margin:0 0 12px">Sis canals de cada capa, cadascun amb les 4 peces de foto que el fan respondre més, de les 4050 fotos. Les peces es mostren a la mateixa mida, però vénen de trossos de foto cada cop més grans: de 5 × 5 píxels a la capa 1 a 80 × 80 a la capa 5. Toca un canal per obrir-lo a «Explora».</p>
+      <p class="sub" style="margin:0 0 12px">Sis canals de cada capa, cadascun amb els 4 fragments de foto que el fan respondre més, de les 4050 fotos. Els fragments es mostren a la mateixa mida, però a la foto són cada cop més grans: de 5 × 5 píxels a la capa 1 a 80 × 80 a la capa 5. Toca un canal per obrir-lo a «Explora».</p>
       <div class="gal" id="gal"></div>
     </section>
   </div>
@@ -561,6 +582,7 @@ const SHOW=[[2,14,10,4,7,8],[16,11,10,18,12,15],[42,57,34,45,10,30],[20,121,18,1
 const GALT=['Colors, i vores en una direcció.','Ratlles, barres, cantonades i creus.','Arcs, cel, corbes, línies primes i taques fosques.','Parts: cares de spaniel, rodes, ratlles vermelles i blanques, teulades, creus de campanar, gespa.','Spaniels, camions i esglésies gairebé sencers.'];
 const FACE5=[20,22,39,72,93];   // layer-4 channels whose 8 best pieces are spaniel faces
 const FACE=new Set([...FACE5,103]);   // 103: spaniel muzzles, accepted in round 3.1
+const GRASS=new Set([11,19,34,46,60,87]);   // layer-4 channels whose best fragments are grass, or fine textures like it (round 4.1)
 const FACECELLS=[43,44,45,46,51,52,53,54,59,60,61,62];   // the face (eyes, nose) of photo 3, in squares of 16 x 16 pixels
 const OCARDS=[{l:2,c:42},{l:4,c:2},{l:0,c:4},{l:3,c:121},{l:1,c:18}];   // round 2.1, in the order they are shown
 
@@ -598,11 +620,13 @@ function toInput(rgba){   // 128 x 128 RGBA pixels -> the 3 x 128 x 128 numbers 
   for(let i=0;i<N0;i++)for(let c=0;c<3;c++)a[c*N0+i]=(rgba[4*i+c]/255-D.mean[c])/D.std[c];
   return a;
 }
-function forward(rgba){
-  let a=toInput(rgba),C=3,H=128;const maps=[];
-  for(let l=0;l<5;l++){
-    const m=conv(a,C,H,L[l]);maps.push(m);C=L[l].cout;
-    if(l<4){a=pool(m,C,H);H>>=1}
+// off: the channels that are turned off, as l*128+c; their maps are all 0. start: maps already known, for the first layers
+function forward(rgba,off=[],start=[]){
+  const maps=[...start];
+  for(let l=start.length;l<5;l++){
+    const m=l?conv(pool(maps[l-1],L[l].cin,SIZES[l-1]),L[l].cin,SIZES[l],L[l]):conv(toInput(rgba),3,128,L[0]),n=SIZES[l]**2;
+    for(const o of off)if(o>>7===l)m.fill(0,(o&127)*n,((o&127)+1)*n);
+    maps.push(m);
   }
   const A=maps[4],n=64,logits=[],cams=[];
   for(let k=0;k<3;k++){
@@ -619,9 +643,13 @@ function forward(rgba){
   });
   return{maps,logits,p:e.map(v=>v/z),cams,stats};
 }
+function given(l,c){   // what a channel gives to the 3 scores of this photo: the scores with it, minus the scores without it
+  const n=SIZES[l]**2,m=S.res.maps[l].slice();m.fill(0,c*n,(c+1)*n);
+  const w=forward(null,[...S.off],[...S.res.maps.slice(0,l),m]).logits;
+  return S.res.logits.map((v,k)=>v-w[k]);
+}
 const argmax=a=>a.indexOf(Math.max(...a));
 const ratio=(r,l,c)=>r.stats[l].best[c]/D.sprites[l].top[c];   // a channel's strongest value in a photo, as a share of its strongest over all 4050 photos
-const strongest=(r,l)=>[...Array(L[l].cout).keys()].sort((a,b)=>r.stats[l].best[b]-r.stats[l].best[a]);
 function corr(a,b){const n=a.length;let ma=0,mb=0;for(let i=0;i<n;i++){ma+=a[i];mb+=b[i]}ma/=n;mb/=n;let s=0,sa=0,sb=0;for(let i=0;i<n;i++){const x=a[i]-ma,y=b[i]-mb;s+=x*y;sa+=x*x;sb+=y*y}return sa>0&&sb>0?s/Math.sqrt(sa*sb):0}
 
 // ---------- numbers in words ----------
@@ -634,7 +662,7 @@ const cap=s=>s[0].toUpperCase()+s.slice(1);
 const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' i '+a[a.length-1];
 
 // ---------- photos ----------
-const S={src:'sample',si:0,layer:3,ch:0,show:'ch',order:'s',up:null,res:null,cov:new Set(),covOn:false};
+const S={src:'sample',si:0,layer:3,ch:0,show:'ch',order:'s',up:null,res:null,cov:new Set(),covOn:false,off:new Set()};
 const inC=document.createElement('canvas');inC.width=inC.height=128;
 const ictx=inC.getContext('2d',{willReadFrequently:true});
 const tmpC=document.createElement('canvas');tmpC.width=tmpC.height=128;
@@ -653,8 +681,8 @@ function photoPx(){   // the pixels the network gets: the photo, with the covere
   for(const c of S.cov){const cx=(c%8)*16,cy=((c/8)|0)*16;for(let y=cy;y<cy+16;y++)for(let x=cx;x<cx+16;x++){const j=4*(y*128+x);a[j]=GREY[0];a[j+1]=GREY[1];a[j+2]=GREY[2];a[j+3]=255}}
   return a;
 }
-function compute(){const a=photoPx();ictx.putImageData(new ImageData(a,128,128),0,0);S.res=!S.cov.size&&S.src==='sample'?resOf(S.si):forward(a)}
-function setSample(i){S.src='sample';S.si=i;S.cov.clear();basePx=samplePx(i);$('cropgrp').hidden=true;msg('');compute();SL.started=false}
+function compute(){const a=photoPx();ictx.putImageData(new ImageData(a,128,128),0,0);S.res=!S.cov.size&&!S.off.size&&S.src==='sample'?resOf(S.si):forward(a,[...S.off])}
+function setSample(i){S.src='sample';S.si=i;S.cov.clear();S.off.clear();basePx=samplePx(i);$('cropgrp').hidden=true;msg('');compute();SL.started=false}
 function bestCh(l){const st=S.res.stats[l];return st.best.indexOf(Math.max(...st.best))}
 const sname=()=>S.src==='up'?'La teva foto':SNAME[S.si];
 
@@ -666,7 +694,7 @@ function loadFile(f){
   im.onload=()=>{
     if(S.up)URL.revokeObjectURL(S.up.url);
     S.up={im,url,w:im.naturalWidth,h:im.naturalHeight,zoom:1,cx:im.naturalWidth/2,cy:im.naturalHeight/2};
-    S.src='up';S.cov.clear();$('zoom').value=1;$('cropgrp').hidden=false;msg('');
+    S.src='up';S.cov.clear();S.off.clear();$('zoom').value=1;$('cropgrp').hidden=false;msg('');
     if(VIEW!=='exp')showView('exp');
     applyCrop();
   };
@@ -747,7 +775,7 @@ function renderBig(){
     for(let i=0;i<64;i++){const v=cam[i]/m,col=v>0?red:blue;im.data.set([...col,200*Math.abs(v)],4*i)}
     tc.putImageData(im,0,0);x.imageSmoothingEnabled=true;x.drawImage(t,0,0,384,384);
     key.innerHTML=`<span><i class="sw" style="background:var(--red)"></i>A favor de ${NAMES[k]}</span><span><i class="sw" style="background:var(--blue)"></i>En contra</span>`;
-    $('shownote').textContent=`La capa 5 té un mapa de 8 × 8 per canal. Cada mapa multiplicat pel seu weight per a ${NAMES[k]}, i tot sumat: on és, a la foto, l’evidència a favor i en contra de ${NAMES[k]}. La seva mitjana, més un bias, és la sortida de ${NAMES[k]}.`;
+    $('shownote').textContent=`La capa 5 té un mapa de 8 × 8 per canal. Cada mapa multiplicat pel seu weight per a ${NAMES[k]}, i tot sumat: on és, a la foto, l’evidència a favor i en contra de ${NAMES[k]}. La seva mitjana, més un bias, és la puntuació de ${NAMES[k]}.`;
   }
   if(coverOn()){
     x.lineWidth=1;x.strokeStyle='rgba(255,255,255,.35)';x.beginPath();
@@ -775,6 +803,7 @@ function renderPred(){
     else t=`Una foto de validació, que la xarxa no ha fet servir mai per aprendre. És ${UN[s.label]}${best===s.label?'.':', i la xarxa s’equivoca.'}`;
   }
   if(S.cov.size)t+=` Amb ${S.cov.size} ${S.cov.size>1?'quadrats tapats':'quadrat tapat'}.`;
+  if(S.off.size)t+=` Amb ${S.off.size} ${S.off.size>1?'canals apagats':'canal apagat'}.`;
   $('truth').textContent=t;
   $('sa').textContent=SHORT[best];$('sas').textContent=pct(P[best])+' segura';
 }
@@ -786,8 +815,8 @@ function renderMaps(){
   $('mapsh').textContent=`Capa ${l+1}: els seus ${C} mapes per a aquesta foto`;
   $('mapsp').textContent=`Un mapa de ${w} × ${w} per canal, ${S.order==='s'?'els més forts primer':'per número de canal'}. Clar = valor alt, amb la mateixa escala per a tota la capa (arrel quadrada, perquè els valors febles també es vegin). Toca un mapa per veure el seu canal.`;
   for(const o of $('order').children)o.setAttribute('aria-pressed',o.dataset.v===S.order);
-  const got=Q.r.found||new Set();
-  $('maps').innerHTML=order.map(c=>`<button data-c="${c}" aria-pressed="${c===S.ch}" class="${got.has(c)?'face':''}" aria-label="Canal ${c}" title="Canal ${c}"><canvas width="${w}" height="${w}"></canvas></button>`).join('');
+  const got=l===4&&F.mark!=null?new Set([F.mark]):Q.r.found||new Set();
+  $('maps').innerHTML=order.map(c=>`<button data-c="${c}" aria-pressed="${c===S.ch}" class="${S.off.has(l*128+c)?'off':got.has(c)?'face':''}" aria-label="Canal ${c}${S.off.has(l*128+c)?', apagat':''}" title="Canal ${c}"><canvas width="${w}" height="${w}"></canvas></button>`).join('');
   const top=Math.max(st.top,1e-6);
   for(const b of $('maps').children)paintMap(b.firstChild.getContext('2d'),m,+b.dataset.c*w*w,w,top);
 }
@@ -798,35 +827,40 @@ function paintMap(cx,m,off,w,top){
   for(let i=0;i<w*w;i++){const v=Math.min(255,Math.round(255*Math.sqrt(Math.max(0,m[off+i])/top)));im.data.set([LUT[3*v],LUT[3*v+1],LUT[3*v+2],255],4*i)}
   cx.putImageData(im,0,0);
 }
+// the 8 fragments that make channel c of layer l respond most, in box
+function fragments(box,l,c){
+  if(!box.children.length)box.innerHTML=Array.from({length:8},(_,k)=>`<canvas width="96" height="96" role="img" aria-label="Fragment ${k+1}"></canvas>`).join('');
+  const sp=D.sprites[l];
+  [...box.children].forEach((cv,k)=>{const x=cv.getContext('2d');x.imageSmoothingEnabled=l>=3;x.imageSmoothingQuality='high';cv.classList.toggle('px',l<3);x.drawImage(sprites[l],k*sp.cell,c*sp.cell,sp.size,sp.size,0,0,96,96)});
+}
 function renderSide(){
   $('chan').hidden=!F.chan;if(!F.chan)return;
-  const l=S.layer,c=S.ch,sp=D.sprites[l],img=sprites[l],st=S.res.stats[l],[rf]=FIELDS[l];
+  const l=S.layer,c=S.ch,sp=D.sprites[l],st=S.res.stats[l],[rf]=FIELDS[l];
   $('chh').textContent=`Capa ${l+1}, canal ${c}`;
   const pc=$('patches');
-  if(!pc.children.length)pc.innerHTML=Array.from({length:8},(_,k)=>`<canvas width="96" height="96" role="img" aria-label="Peça ${k+1}"></canvas>`).join('');
-  [...pc.children].forEach((cv,k)=>{const x=cv.getContext('2d');x.imageSmoothingEnabled=l>=3;x.imageSmoothingQuality='high';cv.classList.toggle('px',l<3);x.drawImage(img,k*sp.cell,c*sp.cell,sp.size,sp.size,0,0,96,96)});
-  $('psize').textContent=`Cada peça: ${rf} × ${rf} píxels d’una foto de 128 × 128${l===4?', més de la meitat':''}. Gris: fora de la foto, on la xarxa hi veu el color mitjà.`;
+  fragments(pc,l,c);
+  $('psize').textContent=`Cada fragment: ${rf} × ${rf} píxels d’una foto de 128 × 128${l===4?', més de la meitat':''}. Gris: fora de la foto, on la xarxa hi veu el color mitjà.`;
   const b=unitBox(l,st.arg[c]),t=document.createElement('canvas');t.width=t.height=rf;
   const tc=t.getContext('2d');tc.fillStyle=`rgb(${GREY})`;tc.fillRect(0,0,rf,rf);tc.drawImage(inC,-b.x,-b.y);
   const mc=$('mine').getContext('2d');mc.imageSmoothingEnabled=l>=3;$('mine').classList.toggle('px',l<3);
   mc.clearRect(0,0,96,96);mc.drawImage(t,0,0,96,96);
-  const q=st.best[c]/sp.top[c];
-  $('meter').style.width=Math.min(100,100*q)+'%';
-  $('mval').textContent=`El seu valor més alt aquí és ${fmt(st.best[c],2)}: el ${r0(q)}% del seu màxim en les 4050 fotos (${fmt(sp.top[c],2)}).`;
-  $('vote').hidden=l!==4;
-  if(l===4)$('votes').innerHTML=[0,1,2].map(k=>{const v=FW[k*128+c];return`<div><span>${NAMES[k]}</span><output class="${v>=0?'pos':'neg'}">${v>=0?'+':'−'}${fmt(Math.abs(v),2)}</output></div>`}).join('');
+  $('resp').hidden=!F.resp;
+  if(F.resp){const q=st.best[c]/sp.top[c];$('meter').style.width=Math.min(100,100*q)+'%';$('mval').textContent=`${r0(q)}%. El 100% és la foto, de les 4050, on respon més.`}
+  const off=S.off.has(l*128+c),R=S.res.logits,g=off?[0,0,0]:given(l,c),lim=Math.max(2,...g.map(Math.abs));
+  $('votes').innerHTML=g.map((v,k)=>`<div><span>${NAMES[k]}</span><span class="cb"><b style="width:${50*Math.abs(v)/lim}%;${v>=0?'left:50%;background:var(--red)':'right:50%;background:var(--blue)'}"></b></span><output class="${v>=0?'pos':'neg'}">${v>=0?'+':'−'}${fmt(Math.abs(v),2)}</output></div>`).join('');
+  $('voten').textContent=off?'Canal apagat: el seu mapa és tot 0, i no aporta res.':`Ara la puntuació de gos és ${sg2(R[0])}. Sense aquest canal seria ${sg2(R[0]-g[0])}. El softmax converteix les tres puntuacions en els percentatges.`;
+  $('offg').hidden=!F.off||!Q.solved&&Q.lv<LAB&&l!==3;$('offb').textContent=off?'Encén aquest canal':'Apaga aquest canal';$('offall').disabled=!S.off.size;
   $('filt').hidden=$('pre').hidden=l!==0;
-  if(l===0){$('fmats').innerHTML=filterMats(c,true,true);$('fmatch').textContent=matchText(c);renderPre(c)}
+  if(l===0){$('fmats').innerHTML=filterMats(c,true);$('fmatch').textContent=matchText(c);renderPre(c)}
 }
 // a 5 x 5 matrix: red > 0, blue < 0, fading into the card's colour at 0; lim is full colour
 function cells(vals,lim){return vals.map(v=>`<i title="${sg2(v)}" style="background:color-mix(in srgb,var(${v<0?'--blue':'--red'}) ${Math.round(100*Math.min(1,Math.abs(v)/lim))}%,var(--card))"></i>`).join('')}
-// layer-1 filter c: its 5 x 5 weights per colour (and their sum), and the hand-made filter it is most like
-function filterMats(c,withSum,withHand){
-  const f=Array.from(L[0].W.subarray(75*c,75*c+75)),lim=Math.max(...f.map(Math.abs));
-  const sum=Array.from({length:25},(_,i)=>f[i]+f[25+i]+f[50+i]);
-  const[k,r]=MATCH[c],hand=Array.from({length:25},(_,i)=>Math.sign(r)*HAND[k][1]((i/5)|0,i%5));
-  const mats=[['vermell',f.slice(0,25),lim],['verd',f.slice(25,50),lim],['blau',f.slice(50),lim],...(withSum?[['els 3 sumats',sum,Math.max(...sum.map(Math.abs))]]:[]),...(withHand?[['s’assembla a',hand,1]]:[])];
-  return mats.map(([t,v,m],j)=>`<figure class="fm${withHand&&j===mats.length-1?' hand':''}"><div class="fg">${cells(v,m)}</div><figcaption>${t}</figcaption></figure>`).join('');
+// layer-1 filter c: its 5 x 5 weights, the three colours added, and the hand-made filter it is most like
+function summed(c){const W=L[0].W.subarray(75*c,75*c+75);return Array.from({length:25},(_,i)=>W[i]+W[25+i]+W[50+i])}
+function filterMats(c,withHand){
+  const sum=summed(c),[k,r]=MATCH[c],hand=Array.from({length:25},(_,i)=>Math.sign(r)*HAND[k][1]((i/5)|0,i%5));
+  const mats=[['el filtre',sum,Math.max(...sum.map(Math.abs))],...(withHand?[['s’assembla a',hand,1]]:[])];
+  return mats.map(([t,v,m],j)=>`<figure class="fm${j?' hand':''}"><div class="fg">${cells(v,m)}</div><figcaption>${t}</figcaption></figure>`).join('');
 }
 function matchText(c){
   const[k,r]=MATCH[c],name=HAND[k][0],sw=r<0?', amb els signes girats':'';
@@ -835,7 +869,7 @@ function matchText(c){
   else if(Math.abs(r)<.75)t=`S’assembla una mica al filtre fet a mà de ${name}${sw}.`;
   else if(k===4)t=`S’assembla al filtre fet a mà de difuminat${sw}. Els seus weights no s’anul·len en una zona llisa, i per això respon més al color i a la claror que a les vores.`;
   else t=`S’assembla al filtre fet a mà de ${name}${sw}: respon on la foto és ${HAND[k][r<0?3:2]}.`;
-  return`${t} Correlació dels seus mapes en 100 fotos de validació: ${sg2(r)} (1: iguals; −1: iguals amb els signes girats).`;
+  return t;
 }
 const cssRGB=name=>{const h=getComputedStyle(document.documentElement).getPropertyValue(name).trim();return[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))};
 function renderPre(c){   // layer 1, channel c, before ReLU: red is what the ReLU keeps
@@ -914,6 +948,12 @@ function pickChannel(c,byTap){
   renderExp();renderNet();
   if(byTap)moved();
 }
+$('offb').onclick=()=>{   // turn the open channel off or on
+  const k=S.layer*128+S.ch;
+  if(Q.lv<LAB&&!Q.solved&&!GRASS.has(S.ch)){Q.fb=['',`Mira els 8 fragments del canal ${S.ch}: no hi ha gespa. Deixa’l encès.`,`Canal ${S.ch}`];mission();return}
+  Q.fb=null;S.off.has(k)?S.off.delete(k):S.off.add(k);compute();render();moved();
+};
+$('offall').onclick=()=>{S.off.clear();compute();render();moved()};
 function pickLayer(l){S.layer=l;S.ch=bestCh(l);render();moved()}
 $('show').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.show=b.dataset.v;renderExp();moved()});
 $('order').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.order=b.dataset.v;renderMaps()});
@@ -1002,6 +1042,10 @@ function slAllLight(){   // all 25 pixels under the filter are light (sky, white
   for(let ky=-2;ky<=2;ky++)for(let kx=-2;kx<=2;kx++){const y=SL.y+ky,x=SL.x+kx;if(x<0||y<0||x>127||y>127)return false;const j=4*(y*128+x);if(Math.min(px[j],px[j+1],px[j+2])<150)return false}
   return true;
 }
+function slLight(){   // how light the two top rows and the two bottom rows under the filter are, from 0 to 1
+  const px=ictx.getImageData(0,0,128,128).data,mean=rows=>{let s=0,n=0;for(const ky of rows)for(let kx=-2;kx<=2;kx++){const y=SL.y+ky,x=SL.x+kx;if(x<0||y<0||x>127||y>127)continue;const j=4*(y*128+x);s+=(px[j]+px[j+1]+px[j+2])/765;n++}return n?s/n:0};
+  return[mean([-2,-1]),mean([1,2])];
+}
 function slGrid(id,fill,text,size=19){
   const x=$(id).getContext('2d');x.clearRect(0,0,300,300);
   for(let i=0;i<25;i++){
@@ -1018,7 +1062,7 @@ function slBox(id,img){
 function renderSlide(){
   if(!S.res)return;
   if(!SL.started){SL.started=true;if(F.slStart){[SL.x,SL.y]=F.slStart;SL.shown=N0}else{const a=S.res.stats[0].arg[SL.ch];SL.x=a%128;SL.y=(a/128)|0;SL.shown=a+1}}
-  const c=SL.ch,W=L[0].W,px=ictx.getImageData(0,0,128,128).data,prod=slProducts(),hid=slHidden();
+  const c=SL.ch,px=ictx.getImageData(0,0,128,128).data,prod=slProducts(),hid=slHidden();
   slBox('slP',inC);
   const st=S.res.stats[0],mc=slMap.getContext('2d');
   paintMap(mc,S.res.maps[0],c*N0,128,Math.max(st.best[c],1e-6));
@@ -1028,17 +1072,22 @@ function renderSlide(){
   $('slCur').hidden=!hid;$('slBtns').hidden=hid;$('slO').style.visibility=hid?'hidden':'';
   const red=[201,58,59],blue=[37,125,224],tint=(v,m)=>`rgba(${v>=0?red:blue},${(.08+.8*Math.abs(v)/m).toFixed(3)})`;
   slGrid('slX',i=>{const y=SL.y+((i/5)|0)-2,x=SL.x+(i%5)-2;if(x<0||y<0||x>127||y>127)return`rgb(${GREY})`;const j=4*(y*128+x);return`rgb(${px[j]},${px[j+1]},${px[j+2]})`});
-  const sw=Array.from({length:25},(_,i)=>W[c*75+i]+W[c*75+25+i]+W[c*75+50+i]);
-  let mw=1e-6;for(const v of sw)mw=Math.max(mw,Math.abs(v));
-  slGrid('slW',i=>tint(sw[i],mw),i=>(sw[i]>=0?'+':'−')+fmt(Math.abs(sw[i]),2),17);
-  const hand=!F.noMatch||Q.solved;
-  $('slF').innerHTML=filterMats(c,false,hand);$('slMatch').textContent=hand?matchText(c):'';$('slFcap').hidden=!hand;
-  let mp=1e-6;for(const v of prod)mp=Math.max(mp,Math.abs(v));
-  slGrid('slM',i=>tint(prod[i],mp),i=>(prod[i]>=0?'+':'−')+fmt(Math.abs(prod[i])));
-  const sum=prod.reduce((s,v)=>s+v),b=L[0].b[c],v=sum+b;
-  const sgn=u=>(u<0?'− ':'+ ')+fmt(Math.abs(u),2);
-  $('slEq').innerHTML=`Suma dels 75 productes ${sgn(sum)}<br>més el bias ${sgn(b)} = ${sgn(v)}<br>${v>0?'Positiu: es queda':'Negatiu: la ReLU el converteix en 0'}. Valor al mapa: <b>${fmt(Math.max(v,0),2)}</b>`;
-  $('slPos').textContent=`Filtre centrat al píxel (${SL.x}, ${SL.y}): el valor número ${SL.y*128+SL.x+1} de 16384 del mapa.`;
+  const sw=summed(c),mw=Math.max(...sw.map(Math.abs));
+  slGrid('slW',i=>tint(sw[i],mw),i=>F.lab?(sw[i]>=0?'+':'−')+fmt(Math.abs(sw[i]),2):sw[i]>=0?'+':'−',F.lab?17:26);
+  $('slFh').textContent=`Canal ${c} de la capa 1`;fragments($('slF'),0,c);
+  // a round shows only what the channel compares, the top and the bottom; the free lab shows the whole sum
+  $('slG').classList.toggle('two',!F.lab);$('slArr').hidden=$('slMw').hidden=$('slEq').hidden=!F.lab;$('slHalf').hidden=!!F.lab;
+  if(F.lab){
+    let mp=1e-6;for(const v of prod)mp=Math.max(mp,Math.abs(v));
+    slGrid('slM',i=>tint(prod[i],mp),i=>(prod[i]>=0?'+':'−')+fmt(Math.abs(prod[i])));
+    const sum=prod.reduce((s,v)=>s+v),b=L[0].b[c],v=sum+b;
+    const sgn=u=>(u<0?'− ':'+ ')+fmt(Math.abs(u),2);
+    $('slEq').innerHTML=`Suma dels productes ${sgn(sum)}<br>més el bias ${sgn(b)} = ${sgn(v)}<br>${v>0?'Positiu: es queda':'Negatiu: la ReLU el converteix en 0'}. Valor al mapa: <b>${fmt(Math.max(v,0),2)}</b>`;
+  }else{
+    const[a,z]=slLight(),v=slValue(),row=(t,q,o)=>`<span>${t}</span><div class="meter"><b style="width:${Math.min(100,100*q)}%"></b></div><output>${o}</output>`;
+    $('slHalf').innerHTML=row('Claror a dalt',a,r0(a)+'%')+row('Claror a baix',z,r0(z)+'%')+row('<b>Resposta del canal</b>',v/st.best[c],`<b>${fmt(v,2)}</b>`);
+  }
+  $('slPos').textContent=`Centre del filtre: (${SL.x}, ${SL.y})`;
   $('slChG').hidden=!F.slChSel;
   for(const bt of $('slCh').children)bt.setAttribute('aria-pressed',+bt.dataset.c===c);
   $('slP').classList.toggle('tap',!!F.tapOnly);
@@ -1061,6 +1110,21 @@ for(const id of['slP','slO']){
 
 // ---------- paint a filter: one weight per place, the same for the three colours, no bias, then ReLU ----------
 const PT={w:new Float32Array(25),brush:1,ch:8,r:0,own:null};
+const greyFrags=c=>{   // the 8 fragments of a layer-1 channel, as 25 light values from 0 to 1 each
+  const t=document.createElement('canvas');t.width=40;t.height=5;const x=t.getContext('2d');
+  for(let k=0;k<8;k++)x.drawImage(sprites[0],8*k,8*c,5,5,5*k,0,5,5);
+  const d=x.getImageData(0,0,40,5).data;
+  return Array.from({length:8},(_,k)=>Array.from({length:25},(_,i)=>{const j=4*(((i/5)|0)*40+5*k+i%5);return(d[j]+d[j+1]+d[j+2])/765}));
+};
+function simple(c){   // + where the fragments are light on average, - where they are dark, 0 in between
+  const f=greyFrags(c),m=f[0].map((_,i)=>f.reduce((s,q)=>s+q[i],0)/8),hi=Math.max(...m),lo=Math.min(...m);
+  return m.map(v=>{const q=(v-lo)/(hi-lo);return q>.62?1:q<.38?-1:0});
+}
+const fit=()=>PT.w.some(v=>v!==0)?greyFrags(PT.ch).reduce((s,f)=>s+corr(PT.w,f),0)/8:0;   // how well the painted filter fits the 8 fragments
+function buildExamples(){
+  $('ptExs').innerHTML=[[4,'una vora inclinada: clar a dalt a la dreta, fosc a baix a l’esquerra'],[13,'una línia fosca gairebé vertical, amb clar a banda i banda']].map(([c,t])=>`<div><p class="cap" style="margin-top:0"><b>Canal ${c}</b>: ${t}.</p><div class="exrow"><div class="patches" data-c="${c}"></div><span>→</span><div class="fm"><div class="fg sg">${simple(c).map(v=>`<i style="background:${v?`color-mix(in srgb,var(${v<0?'--blue':'--red'}) 45%,var(--card))`:'var(--card)'}">${v>0?'+':v<0?'−':''}</i>`).join('')}</div></div></div></div>`).join('');
+  for(const b of $('ptExs').querySelectorAll('.patches'))fragments(b,0,+b.dataset.c);
+}
 $('pgrid').innerHTML=Array.from({length:25},(_,i)=>`<button data-i="${i}" aria-label="Fila ${((i/5)|0)+1}, columna ${i%5+1}: 0"></button>`).join('');
 $('ptCh').innerHTML=Array.from({length:16},(_,c)=>`<button data-c="${c}" aria-pressed="false">${c}</button>`).join('');
 function ownMap(){
@@ -1082,13 +1146,15 @@ function renderPaint(){
   $('ptTh').textContent=`El mapa del canal ${c} de la xarxa`;
   [...$('pgrid').children].forEach((b,i)=>{const v=PT.w[i];b.className=v>0?'p':v<0?'n':'';b.textContent=v>0?'+':v<0?'−':'';b.setAttribute('aria-label',`Fila ${((i/5)|0)+1}, columna ${i%5+1}: ${v>0?'+':v<0?'−':'0'}`)});
   for(const b of $('brush').children)b.setAttribute('aria-pressed',+b.dataset.v===PT.brush);
-  const any=PT.w.some(v=>v!==0);
-  $('psim').textContent=any?sg2(PT.r):'–';
-  $('pmeter').style.width=Math.max(0,100*PT.r)+'%';
-  $('psimn').textContent=`Correlació dels dos mapes: 1 vol dir que són iguals (llevat de l’escala), 0 que no s’assemblen gens, i −1 que són al revés.${F.goalR?` Objectiu: ${fmt(F.goalR,1)} o més.`:''}`;
+  const any=PT.w.some(v=>v!==0),lab=Q.lv===LAB,q=lab?PT.r:fit();
+  $('ptEx').hidden=lab;fragments($('ptF'),0,c);$('ptFh').textContent=`Canal ${c}: els 8 fragments que el fan respondre més`;
+  $('psimh').textContent=lab?'S’assemblen els dos mapes?':'Encaixa amb els 8 fragments?';
+  $('psim').textContent=!any?'–':lab?sg2(q):Math.max(0,r0(q))+'%';
+  $('pmeter').style.width=Math.max(0,100*q)+'%';
+  $('psimn').textContent=lab?'Correlació dels dos mapes: 1 vol dir que són iguals (llevat de l’escala), 0 que no s’assemblen gens, i −1 que són al revés.':`Puja quan els + cauen sobre píxels clars i els − sobre píxels foscos. Objectiu: ${r0(F.goalFit)}% o més.`;
   $('ptChG').hidden=Q.lv!==LAB;for(const b of $('ptCh').children)b.setAttribute('aria-pressed',+b.dataset.c===c);
   const show=Q.lv===LAB||Q.solved;$('preal').hidden=!show;
-  if(show){$('prealc').textContent=`Els weights de debò del canal ${c}: vermell, verd, blau, els tres sumats, i el filtre fet a mà que s’hi assembla més`;$('prealm').innerHTML=filterMats(c,true,true);$('prealn').textContent=matchText(c)}
+  if(show){$('prealc').textContent=`El filtre de debò del canal ${c}${lab?', i el filtre fet a mà que s’hi assembla més':', el que la xarxa ha trobat sola'}`;$('prealm').innerHTML=filterMats(c,lab);$('prealn').textContent=lab?matchText(c):''}
 }
 (()=>{
   const g=$('pgrid');let on=false,last=-1,lx=0,ly=0;
@@ -1112,54 +1178,73 @@ $('ptCh').addEventListener('click',e=>{const b=e.target.closest('button');if(!b|
 function renderOrder(){
   const box=$('ocards');
   if(!box.children.length){
-    box.innerHTML=OCARDS.map((o,j)=>`<button class="ocard" data-j="${j}"><canvas width="192" height="192" role="img" aria-label="Les 4 peces d’un canal"></canvas><span class="num"></span></button>`).join('');
+    box.innerHTML=OCARDS.map((o,j)=>`<button class="ocard" data-j="${j}"><canvas width="192" height="192" role="img" aria-label="Els 4 fragments d’un canal"></canvas><span class="num"></span></button>`).join('');
     [...box.children].forEach((b,j)=>{const{l,c}=OCARDS[j],sp=D.sprites[l],x=b.firstChild.getContext('2d');x.imageSmoothingEnabled=l>=3;x.imageSmoothingQuality='high';if(l<3)b.firstChild.classList.add('px');
       for(let k=0;k<4;k++)x.drawImage(sprites[l],k*sp.cell,c*sp.cell,sp.size,sp.size,(k%2)*96,((k/2)|0)*96,95,95)});
   }
   const got=Q.r.got||[];
   [...box.children].forEach((b,j)=>{const{l,c}=OCARDS[j],done=got.includes(j)||Q.solved,rf=FIELDS[l][0];
     b.classList.toggle('done',done);b.classList.toggle('wrong',Q.r.bad===j);
-    b.querySelector('.num').innerHTML=done?`Capa ${l+1}<small>canal ${c} · cada peça, ${rf} × ${rf} píxels</small>`:'?';
+    b.querySelector('.num').innerHTML=done?`Capa ${l+1}<small>canal ${c} · cada fragment, ${rf} × ${rf} píxels</small>`:'?';
     b.setAttribute('aria-label',done?`Capa ${l+1}, canal ${c}`:'Un canal: toca’l si és el de la capa següent')});
 }
 $('ocards').addEventListener('click',e=>{
   const b=e.target.closest('.ocard');if(!b||Q.lv===LAB||Q.solved||R()?.view!=='order'||Q.phase!=='main')return;
   const j=+b.dataset.j,l=OCARDS[j].l;if(Q.r.got.includes(j))return;
   if(l===Q.r.got.length){Q.r.got.push(j);Q.r.bad=null;Q.fb=null}
-  else{Q.slips++;Q.tries++;Q.r.bad=j;Q.fb=['bad',`Aquest no és el de la capa ${Q.r.got.length+1}: mira la mida de les coses que hi ha a les peces.`]}
+  else{Q.slips++;Q.tries++;Q.r.bad=j;Q.fb=['bad',`Aquest no és el de la capa ${Q.r.got.length+1}: mira la mida de les coses que hi ha als fragments.`]}
   renderOrder();moved();
 });
 
-// ---------- round 2.2: how much of the photo one value sees ----------
-const FC=[64,64];   // the centre of the squares
-function renderField(){
-  if(!S.res)return;
-  const solved=Q.solved||Q.lv===LAB,K=3,x=$('fdP').getContext('2d'),s=+$('fsz').value,l=Q.r.fl??4;
-  x.imageSmoothingEnabled=false;x.drawImage(inC,0,0,384,384);
-  const sq=(n,dash,col,lw)=>{x.setLineDash(dash);x.lineWidth=lw+2;x.strokeStyle='rgba(0,0,0,.6)';x.strokeRect((FC[0]-n/2)*K,(FC[1]-n/2)*K,n*K,n*K);x.lineWidth=lw;x.strokeStyle=col;x.strokeRect((FC[0]-n/2)*K,(FC[1]-n/2)*K,n*K,n*K);x.setLineDash([])};
-  if(solved){sq(FIELDS[l][0],[],'#ffd23f',2)}
-  else{sq(5,[],'#fff',1.5);sq(10,[],'#fff',1.5);sq(s,[8,5],'#ffd23f',2.5)}
-  $('fdPn').textContent=solved?`El quadre que veu un valor de la capa ${l+1}: ${FIELDS[l][0]} × ${FIELDS[l][0]} píxels.`:`Blanc: el que veu un valor de la capa 1 (5 × 5) i de la capa 2 (10 × 10). Groc discontinu: la teva proposta per a la capa 5, ${s} × ${s}.`;
-  $('fszv').textContent=`${s} × ${s} píxels`;
-  $('fdMw').hidden=!solved;
-  if(solved){const w=SIZES[l],st=S.res.stats[l],c=st.best.indexOf(Math.max(...st.best)),t=document.createElement('canvas');t.width=t.height=w;paintMap(t.getContext('2d'),S.res.maps[l],c*w*w,w,Math.max(st.top,1e-6));const m=$('fdM').getContext('2d');m.imageSmoothingEnabled=false;m.drawImage(t,0,0,128,128);
-    $('fdMn').textContent=`El mapa més fort de la capa ${l+1} per a aquesta foto (canal ${c}): ${w} × ${w} valors.`}
-  $('ftab').innerHTML='<tr><th>Capa</th><th>Mida del mapa</th><th>Cada valor veu</th></tr>'+L.map((_,k)=>`<tr class="${solved&&k===l?'on':''}"><td>Capa ${k+1}</td><td>${SIZES[k]} × ${SIZES[k]}</td><td class="${!solved&&k>1?'q':''}">${solved||k<2?`${FIELDS[k][0]} × ${FIELDS[k][0]} px`:'?'}</td></tr>`).join('');
-  $('fsg').hidden=solved;$('flg').hidden=!solved;
-  $('flays').innerHTML=L.map((_,k)=>`<button data-l="${k}" aria-pressed="${k===l}">${k+1}</button>`).join('');
+// ---------- round 2.2: which layer-3 channels does the face channel 93 of layer 4 combine? ----------
+const CB=93;
+// layer-3 channel, what it finds, and its colour on the face (null: it gives the face channel almost nothing)
+const CCARDS=[{c:34,t:'un tros de blau intens'},{c:11,t:'fosc a l’esquerra i blanc a la dreta',col:'#ffd23f'},{c:36,t:'barres i creus'},
+  {c:3,t:'una ratlla blanca entre dues taques fosques',col:'#ff5fa2'},{c:1,t:'una ombra fosca sobre terra clar'},{c:18,t:'blanc a l’esquerra i fosc a la dreta',col:'#35d07f'}];
+function parts(){   // for the strongest place of channel 93 in this photo: what each layer-3 channel adds to its sum, and where it finds it
+  const u=S.res.stats[3].arg[CB],m=S.res.maps[2],W=L[3].W,out={};
+  for(const{c}of CCARDS){
+    let sum=0,top=0,at=0;
+    for(let ky=0;ky<3;ky++)for(let kx=0;kx<3;kx++){
+      const y=(u>>4)+ky-1,x=u%16+kx-1;if(x<0||y<0||x>15||y>15)continue;
+      const i=c*1024+2*y*32+2*x,j=[i,i+1,i+32,i+33].reduce((a,b)=>m[b]>m[a]?b:a),v=W[((CB*64+c)*3+ky)*3+kx]*m[j];   // max pooling keeps the largest of 2 x 2
+      sum+=v;if(v>top){top=v;at=j-c*1024}
+    }
+    out[c]={sum,at};
+  }
+  return out;
 }
-$('fsz').addEventListener('input',renderField);
-$('flays').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;Q.r.fl=+b.dataset.l;renderField()});
-$('fchk').onclick=()=>{
-  if(Q.lv===LAB||Q.solved||R()?.view!=='field')return;
-  const s=+$('fsz').value;Q.r.checked=s;
-  if(Math.abs(s-80)>8){Q.slips++;Q.tries++;Q.fb=['bad',s<80?`${s} × ${s} és massa petit. De la capa 1 a la 2, el quadre ha passat de 5 a 10 píxels: què li passa a cada capa?`:`${s} × ${s} és massa gran.`]}
-  moved();
-};
+function renderComb(){
+  if(!S.res)return;
+  fragments($('cbT'),3,CB);
+  const box=$('ccards'),got=Q.r.got||[],P=Q.r.parts;
+  if(!box.children.length){
+    box.innerHTML=CCARDS.map((o,j)=>`<button class="ocard" data-j="${j}"><canvas class="px" width="192" height="192" role="img" aria-label="Els 4 fragments d’un canal"></canvas><span class="num"></span></button>`).join('');
+    [...box.children].forEach((b,j)=>{const{c}=CCARDS[j],sp=D.sprites[2],x=b.firstChild.getContext('2d');
+      for(let k=0;k<4;k++)x.drawImage(sprites[2],k*sp.cell,c*sp.cell,sp.size,sp.size,(k%2)*96,((k/2)|0)*96,95,95)});
+  }
+  [...box.children].forEach((b,j)=>{const{c,t,col}=CCARDS[j],on=got.includes(j),bad=Q.r.bad.has(j);
+    b.classList.toggle('done',on);b.classList.toggle('wrong',bad);
+    b.querySelector('.num').innerHTML=on||bad||Q.solved?`${on?`<i class="sw" style="background:${col}"></i> `:''}${cap(t)}<small>canal ${c} · aporta ${sg2(P[c].sum)}</small>`:'?';
+    b.setAttribute('aria-label',on||bad?`Canal ${c}: ${t}`:`Canal ${c} de la capa 3`)});
+  // the face: the 40 x 40 fragment that channel 93 sees, and the 20 x 20 fragment of each channel found
+  const b=unitBox(3,S.res.stats[3].arg[CB]),x=$('cbF').getContext('2d'),K=10;
+  x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.fillStyle=`rgb(${GREY})`;x.fillRect(0,0,400,400);x.drawImage(inC,-b.x*K,-b.y*K,128*K,128*K);
+  for(const j of got){const{c,col}=CCARDS[j],q=unitBox(2,P[c].at),X=(q.x-b.x)*K,Y=(q.y-b.y)*K;
+    x.lineWidth=9;x.strokeStyle='rgba(0,0,0,.6)';x.strokeRect(X,Y,200,200);x.lineWidth=5;x.strokeStyle=col;x.strokeRect(X,Y,200,200)}
+  $('cbN').textContent=got.length?'Cada requadre és el lloc on un dels canals que has triat troba la seva figura.':'Aquí es veurà on troba la seva figura cada canal que triïs.';
+}
+$('ccards').addEventListener('click',e=>{
+  const b=e.target.closest('.ocard');if(!b||Q.lv===LAB||Q.solved||R()?.view!=='comb'||Q.phase!=='main')return;
+  const j=+b.dataset.j;if(Q.r.got.includes(j)||Q.r.bad.has(j))return;
+  if(CCARDS[j].col){Q.r.got.push(j);Q.fb=null}
+  else{Q.slips++;Q.tries++;Q.r.bad.add(j);Q.fb=['bad',`Aquest canal troba ${CCARDS[j].t}. A una cara de gos no n’hi ha: aporta ${sg2(Q.r.parts[CCARDS[j].c].sum)}, gairebé res.`]}
+  renderComb();moved();
+});
 
 // ---------- gallery (free lab) ----------
 function buildGallery(){
-  $('gal').innerHTML=SHOW.map((chs,l)=>`<div class="card grow"><div><h3>Capa ${l+1}</h3><p>Cada peça: ${FIELDS[l][0]} × ${FIELDS[l][0]} píxels. ${GALT[l]}</p></div><div class="gchs">${chs.map(c=>`<button class="gch" data-l="${l}" data-c="${c}" aria-label="Capa ${l+1}, canal ${c}"><canvas width="96" height="96"></canvas><span>canal ${c}</span></button>`).join('')}</div></div>`).join('');
+  $('gal').innerHTML=SHOW.map((chs,l)=>`<div class="card grow"><div><h3>Capa ${l+1}</h3><p>Cada fragment: ${FIELDS[l][0]} × ${FIELDS[l][0]} píxels. ${GALT[l]}</p></div><div class="gchs">${chs.map(c=>`<button class="gch" data-l="${l}" data-c="${c}" aria-label="Capa ${l+1}, canal ${c}"><canvas width="96" height="96"></canvas><span>canal ${c}</span></button>`).join('')}</div></div>`).join('');
   for(const b of $('gal').querySelectorAll('.gch')){
     const l=+b.dataset.l,c=+b.dataset.c,sp=D.sprites[l],x=b.firstChild.getContext('2d');
     x.imageSmoothingEnabled=l>=3;x.imageSmoothingQuality='high';if(l<3)b.firstChild.classList.add('px');
@@ -1170,7 +1255,7 @@ function buildGallery(){
 
 // ---------- views ----------
 let VIEW='exp';
-const RENDER={exp:renderExp,slide:renderSlide,paint:renderPaint,order:renderOrder,field:renderField,gal:()=>{}};
+const RENDER={exp:renderExp,slide:renderSlide,paint:renderPaint,order:renderOrder,comb:renderComb,gal:()=>{}};
 function showView(v){
   VIEW=v;slStop();
   for(const k of Object.keys(RENDER))$('p-'+k).hidden=k!==v;
@@ -1183,7 +1268,7 @@ $('tabs').addEventListener('click',e=>{const v=e.target.closest('button')?.datas
 $('tabs').addEventListener('keydown',e=>{const ks=['exp','slide','paint','gal'],i=ks.indexOf(VIEW);let j=null;if(e.key==='ArrowRight')j=(i+1)%ks.length;else if(e.key==='ArrowLeft')j=(i+ks.length-1)%ks.length;if(j!=null&&Q.lv===LAB){e.preventDefault();showView(ks[j]);$('t-'+ks[j]).focus()}});
 // F: what the round shows. Every flag is off unless the round turns it on.
 let F={};
-const labF=()=>({thumbs:true,layers:true,maps:true,chan:true,show:['ch','0','1','2','no'],slChSel:true,lab:true});
+const labF=()=>({thumbs:true,layers:true,maps:true,chan:true,show:['ch','0','1','2','no'],slChSel:true,lab:true,off:true});
 
 /* ================= levels ================= */
 const LAB=4;
@@ -1194,7 +1279,7 @@ if(!Array.isArray(save.stars)||save.stars.length!==LAB)save.stars=new Array(LAB)
 const store=()=>{try{localStorage.setItem('que-hi-veu',JSON.stringify(save))}catch(e){}};
 // a round's starting state: what it shows (F), the photo, the open layer and channel, what is drawn over the photo
 function setRound(f,photo,layer,ch,show){
-  F=f;S.order='s';S.covOn=false;S.cov.clear();
+  F=f;S.order='s';S.covOn=false;S.cov.clear();S.off.clear();
   if(photo!=null)setSample(photo);
   if(layer!=null){S.layer=layer;S.ch=ch??bestCh(layer)}
   S.show=show||'ch';
@@ -1208,54 +1293,53 @@ const face1=()=>FACE5.map(c=>ratio(S.res,3,c));
 //   ask:   a "why" question after the goals, tried until right (each wrong answer costs a star).
 const LV=[
 {name:'Vores i colors',
- teach:'Un canal de la capa 1 és un filtre de 5 × 5 weights per a cada color. A cada lloc de la foto multiplica els 75 números (25 píxels × 3 colors) pel seu weight, ho suma tot i hi afegeix el bias; si surt negatiu, la ReLU el converteix en 0. Llisca per tota la foto i en fa un mapa. Un filtre amb weights positius a dalt i negatius a sota dona molt on la foto és clara a dalt i fosca a sota: una vora horitzontal. On tot és igual de clar, el que suma i el que resta es compensen, i el valor és gairebé 0: el filtre no busca la claror, sinó els canvis. Per una finestra de 5 × 5 píxels només es veu una vora o un color. Ningú no va donar aquests filtres a la xarxa: els va trobar sola, entrenant, perquè li servien per distingir gossos, camions i esglésies.',
+ teach:'La majoria de canals de la capa 1 són detectors de vores: llocs on la foto canvia de clar a fosc. Cada un busca un tipus de vora o de línia (horitzontal, vertical, inclinada), i uns quants busquen colors. El filtre ho aconsegueix comparant: suma la claror d’una part del quadre i resta la de l’altra. On tot és igual, es compensen i el canal no respon; on hi ha la vora, respon molt. Ningú no va donar aquests filtres a la xarxa: els va trobar sola, entrenant, perquè les vores són el primer pas per reconèixer gossos, camions i esglésies.',
  rounds:[
- {view:'slide',story:'Aquest és el canal 5 de la capa 1, sobre la foto d’una església blanca. El seu filtre té 25 llocs, i a cada lloc un weight per al vermell, un per al verd i un per al blau. A «Els seus weights a cada lloc» hi ha els tres sumats: <span class="pos">vermell (+)</span> vol dir que, si aquell píxel és clar, el valor puja; <span class="neg">blau (−)</span>, que puja si el píxel és fosc. Per a cada lloc, el canal multiplica cada píxel pel seu weight, ho suma tot i hi afegeix el bias. Si surt negatiu, la ReLU el converteix en 0. El seu mapa, de moment, està amagat.',
-  init(){setRound({slHide:true,noMatch:true,tapOnly:true,slStart:[22,116]},12);SL.ch=5;SL.started=false;Q.r.max=S.res.stats[0].best[5];Q.r.thr=Q.r.max/2},
+ {view:'slide',story:'Aquest és el canal 5 de la capa 1. Mira els 8 fragments de foto que el fan respondre més: què tenen en comú? El seu filtre mira un quadre de 5 × 5 píxels: <span class="pos">suma (+)</span> la claror d’uns llocs i <span class="neg">resta (−)</span> la dels altres. El seu mapa, de moment, està amagat.',
+  init(){setRound({slHide:true,tapOnly:true,slStart:[22,116]},12);SL.ch=5;SL.started=false;Q.r.max=S.res.stats[0].best[5];Q.r.thr=Q.r.max/2},
   task:'Toca la foto per posar-hi el filtre. Amb les fletxes de sota el pots moure d’un píxel en un píxel. Aconsegueix, en aquest ordre:',target:6,
-  goals:[{t:'Posa’l on els 25 píxels siguin clars: al cel o a la paret blanca.',ok:()=>slAllLight(),win:()=>`Tot clar: el valor és ${fmt(slValue(),2)}, el ${r0(slValue()/Q.r.max)}% del valor més alt del mapa.`},
-         {t:()=>`Ara busca un lloc on el valor passi de ${fmt(Q.r.thr,2)}, la meitat del valor més alt del mapa.`,ok:()=>slValue()>=Q.r.thr,win:()=>`${fmt(slValue(),2)} al píxel (${SL.x}, ${SL.y}).`}],
-  hint:'Mira «Els seus weights a cada lloc»: a les dues files de dalt són sobretot vermells (+), i a les de sota, blaus (−). Busca un lloc on la foto sigui clara a dalt i fosca a sota.',
-  ask:{q:'Per què el valor és tan baix on tot és clar, i alt on la foto és clara a dalt i fosca a sota?',
-   choices:['Perquè els píxels clars valen 0','Perquè el filtre suma els píxels de dalt i resta els de sota: si són iguals, es compensen','Perquè el filtre busca el vermell de la teulada'],right:1,
-   no:i=>i===0?'Torna a posar el filtre al cel i mira «Els productes a cada lloc»: a dalt són vermells (+) i a sota blaus (−). Els píxels clars no valen 0: és la suma la que queda petita.':'Ara ja veus el mapa: també brilla a la vora de dalt dels núvols i de la teulada verda, que no són vermells.'},
-  win:()=>{const m=S.res.maps[0].subarray(5*N0,6*N0),a=S.res.stats[0].arg[5];let z=0;for(const v of m)if(v===0)z++;
-   return`El valor més alt del mapa és ${fmt(Q.r.max,2)}, al píxel (${a%128}, ${(a/128)|0}), on la foto passa de clara a fosca de dalt a baix. Al ${Math.round(100*z/N0)}% de la foto el valor és 0. On tot és igual, el filtre resta tant com suma, i la ReLU converteix en 0 el poc que queda. Prem «Llisca des de dalt» per veure com es fa el mapa, valor a valor.`}},
- {view:'paint',story:'Ara fes tu un filtre. A «El mapa del canal 8 de la xarxa» hi ha el mapa d’un altre canal de la capa 1 sobre la mateixa foto; els seus weights estan amagats. El teu filtre té un weight a cada lloc, el mateix per als tres colors, i no té bias. Després hi ha la ReLU, com a la xarxa.',
-  init(){setRound({goalR:.8},12);PT.ch=8;PT.w.fill(0);PT.brush=1},
-  task:'Tria un pinzell i pinta els 25 llocs del teu filtre, tocant-los o arrossegant, fins que el teu mapa s’assembli al del canal 8.',target:10,
-  goals:[{t:'Una semblança de 0.8 o més.',ok:()=>PT.r>=.8,win:()=>`Semblança ${sg2(PT.r)}.`}],
-  hint:'Mira on brilla el mapa del canal 8: a les vores de sota de les coses fosques, com la de sota de la teulada. Què hi ha a sobre d’aquestes vores, i què a sota? I posa tants + com −: si n’hi ha més d’un tipus, el teu filtre també respon a les zones clares, o fosques, senceres.',
-  win:()=>{const[k,r]=MATCH[8];return`El teu mapa s’assembla al del canal 8 en ${sg2(PT.r)} (1 vol dir iguals). A sota tens els weights de debò del canal 8: més blaus (−) a dalt i més vermells (+) a sota, una vora horitzontal fosca a dalt i clara a sota, com la que has fet tu. En 100 fotos de validació, el seu mapa i el del filtre fet a mà de ${HAND[k][0]} s’assemblen en ${sg2(r)}. La xarxa no l’ha copiat de ningú: va començar amb weights a l’atzar i els va anar ajustant per encertar més fotos.`}}]},
-{name:'Cada capa veu més',
- teach:'Després de la capa 1, cada filtre és de 3 × 3, però no mira píxels: mira 3 × 3 valors de la capa d’abans, i cadascun d’aquests ja veu un tros de foto. Els trossos s’ajunten. A més, el max pooling redueix cada mapa a la meitat, i per això dos valors veïns de la capa següent queden el doble de lluny a la foto. Així cada capa veu el doble: 5, 10, 20, 40 i 80 píxels. Mentrestant, els mapes es fan petits, de 128 × 128 a 8 × 8. La xarxa canvia «on» per «què»: la capa 1 sap exactament on és cada vora, i la capa 5 només sap més o menys on, però respon a caps de gos, camions i esglésies sencers.',
+  goals:[{t:'Posa’l on tot el quadre sigui clar: al cel o a la paret blanca.',ok:()=>slAllLight(),win:()=>`Tot clar: el canal respon ${fmt(slValue(),2)}, molt poc.`},
+         {t:()=>`Ara busca un lloc on respongui més de ${fmt(Q.r.thr,2)}.`,ok:()=>slValue()>=Q.r.thr,win:()=>{const[a,z]=slLight();return`Respon ${fmt(slValue(),2)}: a dalt la claror és del ${r0(a)}%, i a baix, del ${r0(z)}%.`}}],
+  hint:'Busca a la foto un lloc que s’assembli als 8 fragments: clar a dalt i fosc a baix.',
+  ask:{q:'Què detecta aquest canal?',
+   choices:['Zones clares, com el cel','Vores horitzontals: clar a dalt i fosc a baix','El vermell de la teulada'],right:1,
+   no:i=>i===0?'Torna a posar el filtre al cel: tot és clar, i gairebé no respon.':'Mira els 8 fragments: gairebé cap no té vermell. Tots són clars a dalt i foscos a baix.'},
+  win:()=>'Aquest filtre ajuda la xarxa a detectar <b>línies horitzontals</b>. Ho fa comparant la part de dalt i la de baix del quadre: suma la claror de dalt i resta la de baix. Si són iguals, es compensen i el canal gairebé no respon. Si dalt és clar i baix és fosc, hi ha contrast i respon molt. Ara ja veus el seu mapa: les línies que brillen són les vores horitzontals de l’església, clares a dalt i fosques a baix.'},
+ {view:'paint',story:'Cada canal de la capa 1 busca una vora o una línia diferent. Els seus fragments et diuen com és el filtre: <span class="pos">+</span> on són clars i <span class="neg">−</span> on són foscos. Mira els dos exemples, els canals 4 i 13. Després, fes tu el filtre del canal 9.',
+  init(){setRound({goalFit:.7},12);PT.ch=9;PT.w.fill(0);PT.brush=1},
+  task:'Mira els 8 fragments del canal 9 i pinta el teu filtre: + on són clars, − on són foscos.',target:40,
+  goals:[{t:'El teu filtre encaixa amb els 8 fragments en un 70% o més.',ok:()=>fit()>=.7,win:()=>`Encaixa en un ${r0(fit())}%.`}],
+  hint:'Als 8 fragments hi ha una línia fosca que puja cap a la dreta, com una /. Pinta − al llarg de la línia: a dalt a la dreta, al mig i a l’esquerra de la tercera i la quarta fila. Pinta + a les dues cantonades que queden clares: a dalt a l’esquerra i a baix a la dreta.',
+  win:()=>`Has fet un detector de <b>línies fosques inclinades</b>, com una /. Encaixa en un ${r0(fit())}% amb els 8 fragments. A sota, compara el mapa del teu filtre amb el del canal 9 de la xarxa: brillen en llocs semblants. El filtre de debò és menys net que el teu, perquè ningú no l’ha dibuixat: la xarxa va començar amb weights a l’atzar i els va anar ajustant per encertar més fotos.`}]},
+{name:'De vores a cares',
+ teach:'Després de la capa 1, els filtres ja no miren els píxels: miren els mapes de la capa anterior. Per això cada capa pot combinar les figures que l’anterior ha trobat i fer-ne una de més complexa: amb vores fa creus i arcs, amb arcs i taques fa rodes i cares, i amb cares i pelatge, gossos sencers. A cada capa, a més, el canal veu un fragment més gran de la foto, i hi cap una figura més gran. Aquesta és la idea d’una xarxa profunda: moltes capes senzilles, una darrere l’altra, arriben a reconèixer coses complicades.',
  rounds:[
- {view:'order',story:'Aquí tens cinc canals, un de cada capa. De cada un, les 4 peces de foto, de 4050 fotos, que el fan respondre més. Les peces es mostren totes a la mateixa mida, però a la foto no ho són.',
+ {view:'order',story:'Aquí tens cinc canals, un de cada capa. De cada un, els 4 fragments de foto, de 4050 fotos, que el fan respondre més. Els fragments es mostren tots a la mateixa mida, però a la foto no ho són.',
   init(){setRound({},4);Q.r.got=[];Q.r.bad=null},
   task:'Toca els canals en ordre: primer el de la capa 1, després el de la capa 2, i així fins a la 5.',
   goals:[{t:()=>`Els cinc canals en ordre (${Q.r.got.length} de 5).`,ok:()=>Q.r.got.length===5,win:'Els cinc, en ordre.'}],
-  hint:'Una finestra de 5 × 5 píxels només hi cap una vora o un color. Com més amunt és la capa, més gran és el tros de foto que veu cada valor, i més sencera és la cosa que hi cap.',
-  win:()=>{const f=l=>`${FIELDS[l][0]} × ${FIELDS[l][0]}`;return`Cada peça és el tros de foto que veu un valor d’aquella capa: ${f(0)} píxels a la capa 1 (una vora), ${f(1)} a la 2 (una creu), ${f(2)} a la 3 (un arc), ${f(3)} a la 4 (una roda) i ${f(4)} a la 5, més de la meitat de la foto (un cap de gos sencer). Cada capa combina el que han trobat les de sota: vores, després creus i arcs, després rodes i cares.`}},
- {view:'field',story:'Un valor de la capa 1 veu un quadre de 5 × 5 píxels de la foto, i un de la capa 2, de 10 × 10. Els filtres de les capes 2 a 5 són de 3 × 3: cada valor mira 3 × 3 valors veïns de la capa d’abans. I entre capa i capa, el max pooling es queda el valor més gran de cada 2 × 2: el mapa queda a la meitat d’ample i d’alt.',
-  init(){setRound({},4);$('fsz').value=10;Q.r.fl=4;Q.r.checked=null},
-  task:'Quin tros de la foto veu un valor de la capa 5? Mou el selector fins a la mida del seu quadre i prem «Comprova».',
-  goals:[{t:'La mida del quadre d’un valor de la capa 5.',ok:()=>Q.r.checked!=null&&Math.abs(Q.r.checked-80)<=8,win:()=>`${Q.r.checked} × ${Q.r.checked} píxels. El de debò fa ${FIELDS[4][0]} × ${FIELDS[4][0]}.`}],
-  hint:'De la capa 1 a la 2, el quadre ha passat de 5 a 10 píxels, el doble, i el mapa de 128 × 128 a 64 × 64, la meitat. A cada capa passa el mateix.',
-  win:()=>`Un valor de la capa 5 veu ${FIELDS[4][0]} × ${FIELDS[4][0]} píxels, més de la meitat de la foto: ${FIELDS.map(f=>f[0]).join(', ')}, el doble a cada capa. Toca una capa a «Mostra el quadre i el mapa de la capa» per veure el seu quadre i el seu mapa més fort: els mapes es fan petits, de ${SIZES[0]} × ${SIZES[0]} a ${SIZES[4]} × ${SIZES[4]}. La capa 1 sap exactament on és cada vora; la capa 5 només sap més o menys on, però hi cap un gos sencer.`}]},
+  hint:'Una finestra de 5 × 5 píxels només hi cap una vora o un color. Com més profunda és la capa, més gran és el fragment de foto que veu, i més sencera és la cosa que hi cap.',
+  win:()=>{const f=l=>`${FIELDS[l][0]} × ${FIELDS[l][0]}`;return`Els fragments són cada cop més grans: ${f(0)} píxels a la capa 1 (una vora), ${f(1)} a la 2 (una creu), ${f(2)} a la 3 (un arc), ${f(3)} a la 4 (una roda) i ${f(4)} a la 5, més de la meitat de la foto (un cap de gos sencer). Cada capa combina el que han trobat les anteriors: vores, després creus i arcs, després rodes i cares. Com més profunda és la capa, més sofisticades són les figures que detecta.`}},
+ {view:'comb',story:'El canal 93 de la capa 4 detecta cares de spaniel. Però no mira els píxels: mira els mapes de la capa 3, on cada canal ja ha trobat una figura més senzilla. De cada canal de la capa 3, aquí tens els 4 fragments que el fan respondre més.',
+  init(){setRound({},3,3,93);Q.r.got=[];Q.r.bad=new Set();Q.r.parts=parts()},
+  task:'Quines tres figures senzilles, combinades, fan una cara de spaniel? Toca els tres canals de la capa 3 que hi ajuden.',
+  goals:[{t:()=>`Les tres figures d’una cara (${Q.r.got.length} de 3).`,ok:()=>Q.r.got.length===3,win:'Les tres figures, combinades, fan una cara.'}],
+  hint:'Mira una cara dels fragments del canal 93: una ratlla blanca al mig, una taca fosca a cada costat i el musell blanc. Quins canals troben cada una d’aquestes parts?',
+  win:()=>{const P=Q.r.parts,v=c=>sg2(P[c].sum);return`Una ratlla blanca entre dues taques fosques (aporta ${v(3)}), fosc a l’esquerra del musell (${v(11)}) i fosc a la dreta (${v(18)}). Cap d’aquests tres canals no sap què és una cara. El canal 93 suma les seves respostes i, quan totes tres són al seu lloc, respon molt: ha trobat una cara. També hi ajuden altres canals de la capa 3, però el blau, les barres i l’ombra no hi aporten gairebé res.`}}]},
 {name:'Una pista, no una resposta',
  teach:'Ningú no ha dit mai a la xarxa què és un ull, una cara o una roda: només si cada foto d’entrenament era un gos, un camió o una església. Entrenant, els weights van canviar a poc a poc per encertar més, i alguns canals es van convertir en detectors de coses útils, com cares de spaniel o rodes. Però cap canal no és perfecte: el de rodes també s’encén amb un gos, i el de cares, amb una església. I si tapes la cara del gos, la xarxa encara hi veu un gos, perquè decideix amb tots els canals de la capa 5 alhora, i hi ha evidència de gos per tota la foto. Un canal sol és una pista, no una resposta.',
  rounds:[
- {view:'exp',story:'La foto d’un spaniel blanc i negre, i els 128 mapes de la capa 4, els més forts primer. Cada valor de la capa 4 veu 40 × 40 píxels. Toca un mapa per obrir el seu canal: a «A què respon més» hi ha les 8 peces de foto, de 4050, que el fan respondre més.',
+ {view:'exp',story:'La foto d’un spaniel blanc i negre, i els 128 mapes de la capa 4, els més forts primer. Cada valor de la capa 4 veu 40 × 40 píxels. Toca un mapa per obrir el seu canal: a «A què respon més» hi ha els 8 fragments de foto, de 4050 fotos, que el fan respondre més. I a «Què aporta» hi ha quant fa pujar o baixar la puntuació de gos.',
   init(){setRound({maps:true,chan:true,show:['ch','no']},3,3,21);Q.r.found=new Set()},
-  onCh(c){if(FACE.has(c)){Q.r.found.add(c);Q.fb=null}else Q.fb=['',`Mira les 8 peces del canal ${c}: no són cares de spaniel.`,`Canal ${c}`]},
+  onCh(c){if(FACE.has(c)){Q.r.found.add(c);Q.fb=null}else Q.fb=['',`Mira els 8 fragments del canal ${c}: no són cares de spaniel.`,`Canal ${c}`]},
   task:'Troba tres canals de la capa 4 que responguin a cares de spaniel: els ulls i el nas.',target:6,
   goals:[{t:()=>`Tres canals de cares (${Q.r.found.size} de 3).`,ok:()=>Q.r.found.size>=3,win:()=>`Canals ${list([...Q.r.found])}.`}],
-  hint:'Toca els primers mapes, els més forts, i mira les 8 peces de cada canal: totes han de ser cares de spaniel.',
+  hint:'Toca els primers mapes, els més forts, i mira els 8 fragments de cada canal: tots han de ser cares de spaniel.',
   ask:{q:'Ningú no li ha mostrat mai un ull ni un nas. Com ha après a trobar cares?',
-   choices:['Algú li va marcar els ulls i el nas a les fotos d’entrenament','Entrenant: un canal que troba cares ajuda a dir «gos», i els weights hi van anar a parar','Ja els tenia d’entrada: els filtres de cares es fan a mà'],right:1,
+   choices:['Algú li va marcar els ulls i el nas a les fotos d’entrenament','Entrenant: un canal que troba cares ajuda a dir «gos», i els filtres s’entrenen per detectar cares de gos','Ja els tenia d’entrada: els filtres de cares es fan a mà'],right:1,
    no:i=>i===0?'De cada foto d’entrenament només sabia si era un gos, un camió o una església: res més.':'Abans d’entrenar, tots els weights eren números a l’atzar. I els filtres fets a mà de la capa 1 només eren vores.'},
-  win:()=>{const r3=resOf(3),r12=resOf(12);return`Els canals ${list([...Q.r.found])} responen a cares de spaniel: gairebé totes les seves 8 peces, de fotos diferents, ho són. El canal 20, per exemple, respon a la cara d’aquesta foto al ${r0(ratio(r3,3,20))}% del seu màxim. La xarxa només sabia «gos», «camió» o «església» de cada foto. Entrenant, tots els weights van canviar a poc a poc per encertar més, i un canal que troba cares ajuda molt a dir «gos»: per això n’hi ha uns quants. Però no són perfectes: el canal 20 també arriba al ${r0(ratio(r12,3,20))}% amb l’església blanca de la teulada vermella.`}},
- {view:'exp',story:'La mateixa foto. Ara pots tapar trossos de la foto amb quadrats grisos: la xarxa hi veu el color mitjà de totes les fotos, com si allà no hi hagués res. A «Els canals de cares de la capa 4», cinc canals que responen a cares de spaniel.',
+  win:()=>{const f=[...Q.r.found],g=f.map(c=>given(3,c)[0]);return`Els canals ${list(f)} responen a cares de spaniel, i per això ajuden a dir «gos»: aporten ${list(g.map(sg2))} a la puntuació de gos, que és ${sg2(S.res.logits[0])}. La xarxa només sabia «gos», «camió» o «església» de cada foto. Entrenant, els filtres van canviar a poc a poc per encertar més, i detectar cares hi ajuda molt.`}},
+ {view:'exp',story:'La mateixa foto. Ara pots tapar parts de la foto amb quadrats grisos: la xarxa hi veu el color mitjà de totes les fotos, com si allà no hi hagués res. A «Els canals de cares de la capa 4», cinc canals que responen a cares de spaniel.',
   init(){setRound({cover:true,faceBox:true,faces:true,show:['ch','0','1','2','no']},3,3,20,'no');Q.r.face0=Object.fromEntries(FACE5.map(c=>[c,ratio(S.res,3,c)]))},
   pre:{q:'Si tapem tota la cara (els ulls i el nas), què dirà la xarxa?',choices:['Encara gos, i molt segura','Ja no ho sabrà: més o menys un 33% per a cada cosa','Una altra cosa: camió o església'],right:0,
    fb:ok=>ok?'Comprova-ho.':'Comprova-ho: tapa-li la cara.'},
@@ -1266,33 +1350,34 @@ const LV=[
    choices:['Perquè els canals de cares encara veuen la cara','Perquè hi ha evidència de gos per tota la foto, no només a la cara: les orelles, el pelatge blanc i negre','Perquè els quadrats grisos s’assemblen a un gos'],right:1,
    no:i=>{const f=face1();return i===0?`Mira «Els canals de cares»: ara són entre el ${r0(Math.min(...f))}% i el ${r0(Math.max(...f))}% del seu màxim, i responen a dalt del cap, on no hi ha la cara.`:'Prem «Evidència: gos»: sobre els quadrats grisos gairebé no n’hi ha.'}},
   win:()=>{const{a,p}=ans(),f0=FACE5.map(c=>Q.r.face0[c]),f=face1();
-   return`Amb la cara tapada, la xarxa diu ${SHORT[a]}, amb un ${pp(p)}. Els canals de cares han baixat d’entre el ${r0(Math.min(...f0))}% i el ${r0(Math.max(...f0))}% del seu màxim a entre el ${r0(Math.min(...f))}% i el ${r0(Math.max(...f))}%, i ara el seu valor més alt és a dalt del cap. La xarxa no busca una sola cosa: la capa 5 combina orelles, pelatge, cara i fons, i la mitjana de tot plegat encara diu «gos». Si vols, tapa més trossos i mira quan canvia d’opinió: els quadrats grisos també són una pista per a la xarxa.`}},
- {view:'exp',story:()=>`El canal 121 de la capa 4 respon a les rodes de camió: mira les seves 8 peces. A la foto del camió taronja hi respon al ${r0(Q.r.ref)}% del seu màxim.`,
-  init(){setRound({thumbs:true,chan:true,lockCh:true,show:['ch','no']},9,3,121);Q.r.ref=ratio(resOf(9),3,121)},
+   return`Amb la cara tapada, la xarxa diu ${SHORT[a]}, amb un ${pp(p)}. Els canals de cares han baixat d’entre el ${r0(Math.min(...f0))}% i el ${r0(Math.max(...f0))}% del seu màxim a entre el ${r0(Math.min(...f))}% i el ${r0(Math.max(...f))}%, i ara el seu valor més alt és a dalt del cap. La xarxa no busca una sola cosa: la capa 5 combina orelles, pelatge, cara i fons, i la mitjana de tot plegat encara diu «gos». Si vols, tapa més quadrats i mira quan canvia d’opinió: els quadrats grisos també són una pista per a la xarxa.`}},
+ {view:'exp',story:()=>`El canal 121 de la capa 4 respon a les rodes de camió: mira els seus 8 fragments. A la foto del camió taronja hi respon amb una força del ${r0(Q.r.ref)}%. El 100% seria la foto on respon més.`,
+  init(){setRound({thumbs:true,chan:true,lockCh:true,resp:true,show:['ch','no']},9,3,121);Q.r.ref=ratio(resOf(9),3,121)},
   task:'Troba una foto que no sigui un camió on el canal 121 respongui més que al camió taronja.',target:5,
   goals:[{t:()=>`No és un camió, i el canal 121 hi passa del ${r0(Q.r.ref)}%.`,ok:()=>S.src==='sample'&&D.samples[S.si].label!==1&&ratio(S.res,3,121)>Q.r.ref,win:()=>`${SNAME[S.si]}: ${r0(ratio(S.res,3,121))}%.`}],
   hint:'A les fotos d’entrenament, les rodes són formes fosques i rodones sobre un fons més clar. Prova els gossos, i mira on respon el canal (el quadre discontinu).',
   ask:{q:()=>`El canal de rodes s’encén amb un gos. Com pot ser que la xarxa encerti el ${fmt(100*D.valAcc)}% de les fotos de validació?`,
    choices:['Perquè en aquesta foto s’equivoca i diu camió','Perquè decideix amb molts canals alhora: un canal sol és una pista, no una resposta','Perquè el canal 121 en realitat busca gossos'],right:1,
-   no:i=>{const{a,p}=ans();return i===0?`Mira la resposta: ${SHORT[a]}, amb un ${pp(p)}.`:'Mira les seves 8 peces: totes són rodes de camió.'}},
-  win:()=>{const{a,p}=ans();return`${SNAME[S.si]}: el canal 121 hi respon al ${r0(ratio(S.res,3,121))}% del seu màxim, més que al camió taronja (${r0(Q.r.ref)}%), i tot i així la xarxa diu ${SHORT[a]}, amb un ${pp(p)}. El quadre discontinu mostra on: una forma fosca que, en un tros de 40 × 40 píxels, s’assembla una mica a una roda. La resposta surt de la capa 5, que combina tots els canals alhora: aquí, els de cares i de pelatge pesen molt més que el de rodes.`}}]},
+   no:i=>{const{a,p}=ans();return i===0?`Mira la resposta: ${SHORT[a]}, amb un ${pp(p)}.`:'Mira els seus 8 fragments: tots són rodes de camió.'}},
+  win:()=>{const{a,p}=ans();return`${SNAME[S.si]}: el canal 121 hi respon amb una força del ${r0(ratio(S.res,3,121))}%, més que al camió taronja (${r0(Q.r.ref)}%), i tot i així la xarxa diu ${SHORT[a]}, amb un ${pp(p)}. El quadre discontinu mostra on: una forma fosca que, en un fragment de 40 × 40 píxels, s’assembla una mica a una roda. La resposta surt de la capa 5, que combina tots els canals alhora: aquí, el de rodes només aporta ${sg2(given(3,121)[1])} a la puntuació de camió, que és ${sg2(S.res.logits[1])}.`}}]},
 {name:'Cap d’aquests',
- teach:'La xarxa té tres sortides, i el softmax sempre reparteix el 100% entre elles. No té cap resposta per a «cap d’aquests», i per això sempre tria gos, camió o església, sovint amb molta seguretat. Al green de golf, l’evidència de gos és per tota la gespa: la gespa s’ha convertit en una mica d’evidència de gos, probablement perquè molts gossos de les fotos d’entrenament eren sobre gespa. Una mica d’evidència de gos, i menys de les altres dues, n’hi ha prou per estar-ne segura en més d’un 99%. Segura no vol dir encertada. Per poder dir «cap d’aquests» cal feina extra, per exemple una quarta sortida entrenada amb fotos d’altres coses.',
+ teach:'La xarxa no busca «un gos»: suma pistes que, a les fotos d’entrenament, anaven amb els gossos. La gespa n’és una, probablement perquè molts gossos hi sortien sobre gespa. Això és una drecera: pot encertar sovint, però falla quan hi ha gespa i no hi ha gos. A més, la xarxa no té cap resposta per a «cap d’aquests». El softmax sempre reparteix el 100% entre gos, camió i església, i per això pot semblar molt segura d’una cosa que no ha vist mai. Segura no vol dir encertada. Per poder dir «cap d’aquests» cal feina extra, per exemple una quarta sortida entrenada amb fotos d’altres coses.',
  rounds:[
  {view:'exp',story:'Un green de golf: no és un gos, ni un camió, ni una església. La xarxa no n’ha vist mai cap.',
-  init(){setRound({hideAns:true},22,0,null,'no');Q.r.v5=new Set();Q.r.top8=strongest(S.res,4).slice(0,8)},
-  onCh(c){if(S.layer===4&&Q.r.top8.includes(c))Q.r.v5.add(c)},
+  init(){setRound({hideAns:true},22,4,null,'no');Q.r.seen=false},
+  onCh(c){if(S.layer===4&&c===59)Q.r.seen=true},
   pre:{q:'La xarxa només coneix gossos, camions i esglésies. Què dirà d’aquesta foto?',choices:['Que no ho sap: més o menys un 33% per a cada cosa','Una de les tres, i molt segura','Una de les tres, però poc segura'],right:1,
-   fb:()=>{const{a,p}=ans();return`Diu ${SHORT[a]}, amb un ${pp(p)}.`},after(){Object.assign(F,{hideAns:false,layers:true,maps:true,chan:true,show:['ch','0','1','2','no']})}},
-  task:'Busca per què. Aconsegueix:',anyOrder:true,
-  goals:[{t:'Mostra a la foto on és l’evidència de gos.',ok:()=>S.show==='0',win:'L’evidència de gos és per tota la gespa.'},
-         {t:'Obre la capa 5 i toca tres dels seus mapes més forts per veure com vota cada canal.',ok:()=>Q.r.v5.size>=3,win:()=>`Canals ${list([...Q.r.v5])} de la capa 5: tots voten per gos.`}],
-  hint:'«Evidència: gos» és a «Mostra a la foto». La capa 5 s’obre a «Capa» o al dibuix de la xarxa, a dalt. Els seus mapes més forts són els primers.',
-  ask:{q:'Per què n’està tan segura?',
-   choices:['Perquè hi ha un gos amagat a la foto','Perquè ha de triar una de les tres: el softmax reparteix el 100%, i la gespa li sembla una mica de gos','Perquè els canals de la capa 5 responen molt fort'],right:1,
-   no:i=>{if(i===0)return'Mira l’evidència de gos: està repartida per tota la gespa, no en un lloc concret.';const q=Q.r.top8.map(c=>ratio(S.res,4,c));return`Mira el mesurador de cada canal: els 8 més forts arriben a entre el ${r0(Math.min(...q))}% i el ${r0(Math.max(...q))}% del seu màxim.`}},
-  win:()=>{const{a,p}=ans(),q=Q.r.top8.map(c=>ratio(S.res,4,c)),dog=Q.r.top8.filter(c=>FW[c]>FW[128+c]&&FW[c]>FW[256+c]).length;
-   return`Diu ${SHORT[a]}, amb un ${pp(p)}. Els 8 canals de la capa 5 que més responen aquí arriben a entre el ${r0(Math.min(...q))}% i el ${r0(Math.max(...q))}% del seu màxim, i ${dog===8?'tots 8':dog} voten sobretot per gos. La gespa s’ha convertit en una mica d’evidència de gos, probablement perquè molts gossos de les fotos d’entrenament eren sobre gespa. Una mica d’evidència de gos, i menys de camió i d’església, n’hi ha prou: el softmax reparteix el 100% entre les tres, i no hi ha cap sortida per a «cap d’aquests». Segura no vol dir encertada.`}}]}
+   fb:()=>{const{a,p}=ans();Q.r.p0=S.res.p[0];return`Diu ${SHORT[a]}, amb un ${pp(p)}.`},after(){Object.assign(F,{hideAns:false,layers:true,maps:true,chan:true,off:true,mark:59,show:['ch','0','1','2','no']})}},
+  task:'Per què diu gos? Investiga-ho, en aquest ordre:',
+  goals:[{t:'On ho veu? Prem «Evidència: gos», a «Mostra a la foto».',ok:()=>S.show==='0',win:'L’evidència de gos és per tota la gespa.'},
+         {t:'Què hi veu? A la capa 5, toca el mapa del requadre verd, un dels que més responen, i mira els seus 8 fragments.',ok:()=>Q.r.seen,win:()=>`Canal 59: gossos, i uns quants sobre gespa. Aporta ${sg2(given(4,59)[0])} a la puntuació de gos.`},
+         {t:()=>`Comprova-ho: obre la capa 4, busca canals que responguin a la gespa o a textures semblants, i apaga’ls fins que la xarxa ja no digui gos.${S.off.size?` Apagats: ${S.off.size}. Gos: ${pp(S.res.p[0])}.`:''}`,ok:()=>S.off.size>0&&ans().a!==0,win:()=>`Amb ${S.off.size} canals de gespa apagats, gos baixa del ${pp(Q.r.p0)} al ${pp(S.res.p[0])}.`}],
+  hint:'La capa s’obre a «Capa» o al dibuix de la xarxa, a dalt. A la capa 4, els canals de gespa són entre els 7 primers mapes: als seus fragments hi ha herba, o textures fines i fosques. El botó «Apaga aquest canal» és sota els fragments. Cal apagar-ne 5.',
+  ask:{q:'Per què la xarxa deia gos?',
+   choices:['Perquè hi ha un gos amagat a la foto','Perquè la gespa és una pista de gos, i ha de triar una de les tres respostes','Perquè, quan no ho sap, sempre diu gos'],right:1,
+   no:i=>i===0?'L’evidència de gos era repartida per tota la gespa, no en un lloc concret.':`Ara tampoc no ho sap, i diu ${SHORT[ans().a]}.`},
+  win:()=>{const off=[...S.off],q=i=>forward(null,off,resOf(i).maps.slice(0,3)).p[0];
+   return`Sense ${off.length} dels 128 canals de la capa 4, els de gespa, gos baixa del ${pp(Q.r.p0)} al ${pp(S.res.p[0])}. Ara diu ${SHORT[ans().a]}, que tampoc no és veritat: ha de triar una de les tres. I els gossos? Amb els mateixos canals apagats, l’spaniel blanc i negre continua sent gos, amb un ${pp(q(3))}, perquè té cara i pelatge. En canvi, una església petita en un prat, que la xarxa confonia amb un gos (${pp(resOf(20).p[0])}), baixa al ${pp(q(20))}. En aquestes fotos sense gos, el «gos» era la gespa.`}}]}
 ];
 const R=()=>LV[Q.lv]?.rounds[Q.rd];
 const val=v=>typeof v==='function'?v():v||'';
@@ -1306,7 +1391,7 @@ function load(lv,rd){
   if(rd===0)Q.slips=0;
   Object.assign(Q,{lv,rd,moves:0,solved:false,tries:0,fb:null,showHint:false,st:[],r:{},phase:'main'});
   if(lv<LAB){const r=R();r.init();if(r.goals)Q.r.done=r.goals.map(()=>0);Q.phase=r.pre?'pre':'main';Q.story=val(r.story);showView(r.view)}
-  else{F=labF();S.covOn=false;S.cov.clear();if(S.src==='sample')setSample(S.si);else compute();SL.started=false;PT.ch=8;Q.story='';showView('exp')}
+  else{F=labF();S.covOn=false;S.cov.clear();S.off.clear();if(S.src==='sample')setSample(S.si);else compute();SL.started=false;PT.ch=8;Q.story='';showView('exp')}
   save.lv=lv;store();nav();mission();
 }
 function solve(title){
@@ -1342,7 +1427,7 @@ const goals=r=>`<ul class="goals" aria-live="polite">${r.goals.map((g,i)=>`<li c
 function mission(){
   const M=$('mis');
   if(Q.lv===LAB){
-    M.innerHTML=`<p class="mtop"><span>Sense objectius, tots els controls</span></p><h2>Laboratori lliure</h2><p>Tria una pestanya. A «Explora», tria una foto o puja’n una de teva, obre qualsevol capa i qualsevol canal, i mira on és l’evidència de cada classe. Marca «Tapa trossos» per tapar-ne amb quadrats grisos. A «Llisca el filtre» i a «Fes un filtre» hi ha els 16 canals de la capa 1, sobre la foto que hagis triat. A «Què ha après cada capa», sis canals de cada capa.</p>
+    M.innerHTML=`<p class="mtop"><span>Sense objectius, tots els controls</span></p><h2>Laboratori lliure</h2><p>Tria una pestanya. A «Explora», tria una foto o puja’n una de teva, obre qualsevol capa i qualsevol canal, i mira on és l’evidència de cada classe. Marca «Tapa parts de la foto» per tapar-ne amb quadrats grisos, o apaga un canal per veure què canvia. A «Llisca el filtre» i a «Fes un filtre» hi ha els 16 canals de la capa 1, sobre la foto que hagis triat. A «Què ha après cada capa», sis canals de cada capa.</p>
 <details><summary>Repte: la teva foto</summary><p>Puja una foto d’una cosa que no sigui un gos, un camió ni una església (el teu instrument, per exemple) i emmarca-la amb el zoom fins que la xarxa n’estigui segura en més d’un 90%. Per què pot estar tan segura d’una cosa que no ha vist mai?</p><details><summary>Explicació</summary><p>La xarxa té tres sortides, i el softmax sempre reparteix el 100% entre elles: ha de triar gos, camió o església. Si la teva foto té una mica més d’evidència d’una de les tres que de les altres (un color, una forma, un fons), aquella s’endú gairebé tot el 100%. Mira «Evidència» per veure on la troba. Segura no vol dir encertada.</p></details></details>`;
     return;
   }
@@ -1435,8 +1520,8 @@ const redraw=()=>{if(S.res)render()};
 new MutationObserver(redraw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redraw);
 Promise.all([sImg,...sprites].map(im=>im.decode())).then(()=>{
-  $('intro').innerHTML=`Una xarxa convolucional (CNN) petita ha après a distingir tres coses en fotos: <b>gossos</b> (spaniels), <b>camions d’escombraries</b> i <b>esglésies</b>. Cada foto és un quadrat de 128 × 128 píxels, i cada píxel són tres números: vermell, verd i blau. La xarxa té <b>5 capes</b>. Cada capa té uns quants filtres petits, els <b>canals</b>, que llisquen per tota la imatge: a cada lloc, un filtre mira un quadrat de valors veïns, multiplica cada valor pel seu weight i ho suma tot. Així cada canal fa un <b>mapa</b>, clar on troba el que busca. Entre capa i capa, el max pooling redueix els mapes a la meitat. Al final, la xarxa fa la mitjana de cada mapa de la capa 5 i en treu una sortida per a cada classe, i el softmax les converteix en probabilitats que sumen 100%. Ha après amb ${D.nTrain} fotos i el nom de cada una (gos, camió o església), i res més: ningú no li ha dit mai què és un ull o una roda. Encerta el ${fmt(100*D.valAcc)}% de ${D.nVal} fotos de validació, que no ha fet servir mai per aprendre.`;
-  buildThumbs();buildGallery();
+  $('intro').innerHTML=`Una xarxa convolucional (CNN) petita ha après a distingir tres coses en fotos: <b>gossos</b> (spaniels), <b>camions d’escombraries</b> i <b>esglésies</b>. Cada foto és un quadrat de 128 × 128 píxels, i cada píxel són tres números: vermell, verd i blau. La xarxa té <b>5 capes</b>. Cada capa té uns quants filtres petits, els <b>canals</b>, que llisquen per tota la imatge: a cada lloc, un filtre mira un quadrat de valors veïns, multiplica cada valor pel seu weight i ho suma tot. Així cada canal fa un <b>mapa</b>, clar on troba el que busca. Entre capa i capa, el max pooling redueix els mapes a la meitat. Al final, la xarxa fa la mitjana de cada mapa de la capa 5 i en treu una <b>puntuació</b> per a cada classe, i el softmax les converteix en probabilitats que sumen 100%. Ha après amb ${D.nTrain} fotos i el nom de cada una (gos, camió o església), i res més: ningú no li ha dit mai què és un ull o una roda. Encerta el ${fmt(100*D.valAcc)}% de ${D.nVal} fotos de validació, que no ha fet servir mai per aprendre.`;
+  buildThumbs();buildGallery();buildExamples();
   $('loading').remove();$('game').hidden=false;
   learnt();load(Math.min(save.lv||0,LAB),0);
 }).catch(e=>{const l=$('loading');if(l)l.textContent='No s’ha pogut carregar la xarxa en aquest navegador.';console.error(e)});

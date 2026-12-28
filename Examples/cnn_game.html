@@ -197,6 +197,9 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink);margin:0;fle
 
 .frags{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin:0 0 10px}
 .frags canvas{width:100%;aspect-ratio:1/1;display:block;border-radius:4px}
+.frags.four{grid-template-columns:repeat(4,minmax(0,1fr));max-width:420px}
+.frags button{padding:0;border:3px solid transparent;border-radius:7px;background:none}
+.frags button[aria-pressed=true]{border-color:var(--blue)}
 .slg.two{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);max-width:420px}
 .halves{display:grid;grid-template-columns:auto minmax(0,1fr) 3.4em;gap:6px 10px;align-items:center;font-size:14px;margin:12px 0 10px}
 .halves .meter{margin:0}
@@ -207,6 +210,8 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink);margin:0;fle
 .exs .fm{max-width:110px}
 .exrow{display:grid;grid-template-columns:minmax(0,1fr) auto 110px;gap:12px;align-items:center}
 .exrow .patches{gap:4px}
+.exmap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 0}
+.exmap canvas{width:100%;aspect-ratio:1/1;display:block;border-radius:4px;image-rendering:pixelated}
 .exrow>span{font-size:22px;color:var(--muted)}
 .fg.sg{font-weight:650;font-size:14px}
 .fg.sg i{font-style:normal;display:flex;align-items:center;justify-content:center}
@@ -439,8 +444,8 @@ h1{font-size:32px}
         </div>
         <div class="slmid">
           <h3 id="slFh"></h3>
-          <p class="cap" style="margin-top:0">A què respon més: els 8 fragments de foto, de 4050 fotos, que el fan respondre més.</p>
-          <div class="frags" id="slF"></div>
+          <p class="cap" style="margin-top:0">Els fragments d’aquesta foto que el fan respondre més. Toca’n un per anar-hi.</p>
+          <div class="frags four" id="slF"></div>
           <div class="slg" id="slG">
             <div><canvas id="slX" width="300" height="300" role="img" aria-label="Els 5 × 5 píxels sota el filtre"></canvas><p>Els píxels dins del quadre</p></div>
             <span>×</span>
@@ -815,7 +820,7 @@ function renderMaps(){
   $('mapsh').textContent=`Capa ${l+1}: els seus ${C} mapes per a aquesta foto`;
   $('mapsp').textContent=`Un mapa de ${w} × ${w} per canal, ${S.order==='s'?'els més forts primer':'per número de canal'}. Clar = valor alt, amb la mateixa escala per a tota la capa (arrel quadrada, perquè els valors febles també es vegin). Toca un mapa per veure el seu canal.`;
   for(const o of $('order').children)o.setAttribute('aria-pressed',o.dataset.v===S.order);
-  const got=l===4&&F.mark!=null?new Set([F.mark]):Q.r.found||new Set();
+  const got=l===4&&F.mark!=null?new Set([S.off.size?bestCh(4):F.mark]):Q.r.found||new Set();
   $('maps').innerHTML=order.map(c=>`<button data-c="${c}" aria-pressed="${c===S.ch}" class="${S.off.has(l*128+c)?'off':got.has(c)?'face':''}" aria-label="Canal ${c}${S.off.has(l*128+c)?', apagat':''}" title="Canal ${c}"><canvas width="${w}" height="${w}"></canvas></button>`).join('');
   const top=Math.max(st.top,1e-6);
   for(const b of $('maps').children)paintMap(b.firstChild.getContext('2d'),m,+b.dataset.c*w*w,w,top);
@@ -1074,7 +1079,7 @@ function renderSlide(){
   slGrid('slX',i=>{const y=SL.y+((i/5)|0)-2,x=SL.x+(i%5)-2;if(x<0||y<0||x>127||y>127)return`rgb(${GREY})`;const j=4*(y*128+x);return`rgb(${px[j]},${px[j+1]},${px[j+2]})`});
   const sw=summed(c),mw=Math.max(...sw.map(Math.abs));
   slGrid('slW',i=>tint(sw[i],mw),i=>F.lab?(sw[i]>=0?'+':'−')+fmt(Math.abs(sw[i]),2):sw[i]>=0?'+':'−',F.lab?17:26);
-  $('slFh').textContent=`Canal ${c} de la capa 1`;fragments($('slF'),0,c);
+  $('slFh').textContent=`Canal ${c} de la capa 1`;renderSlFrags();
   // a round shows only what the channel compares, the top and the bottom; the free lab shows the whole sum
   $('slG').classList.toggle('two',!F.lab);$('slArr').hidden=$('slMw').hidden=$('slEq').hidden=!F.lab;$('slHalf').hidden=!!F.lab;
   if(F.lab){
@@ -1092,6 +1097,24 @@ function renderSlide(){
   for(const bt of $('slCh').children)bt.setAttribute('aria-pressed',+bt.dataset.c===c);
   $('slP').classList.toggle('tap',!!F.tapOnly);
 }
+// the 8 fragments of this photo where the channel responds most, with no overlap, as [x, y] of their centres
+function slTop(){
+  const m=S.res.maps[0].subarray(SL.ch*N0,(SL.ch+1)*N0),out=[];
+  const idx=[...m.keys()].filter(i=>m[i]>0&&i%128>1&&i%128<126&&i>=256&&i<N0-256).sort((a,b)=>m[b]-m[a]);
+  for(const i of idx){const x=i%128,y=i>>7;if(out.every(([a,b])=>Math.abs(a-x)>4||Math.abs(b-y)>4)&&out.push([x,y])===8)break}
+  return out;
+}
+let slFor=null,slSpots=[];   // the map that the 8 fragments come from
+function renderSlFrags(){
+  const box=$('slF'),key=S.res.maps[0];
+  if(slFor?.[0]!==key||slFor[1]!==SL.ch){
+    slFor=[key,SL.ch];slSpots=slTop();
+    box.innerHTML=slSpots.map(([x,y],k)=>`<button data-k="${k}" aria-label="Fragment ${k+1}: vés al píxel (${x}, ${y})"><canvas class="px" width="96" height="96"></canvas></button>`).join('')||'<p class="note">Aquest canal no respon enlloc d’aquesta foto.</p>';
+    slSpots.forEach(([x,y],k)=>{const cx=box.children[k].firstChild.getContext('2d');cx.imageSmoothingEnabled=false;cx.drawImage(inC,x-2,y-2,5,5,0,0,96,96)});
+  }
+  slSpots.forEach(([x,y],k)=>box.children[k].setAttribute('aria-pressed',x===SL.x&&y===SL.y));
+}
+$('slF').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;slStop();slMove(...slSpots[+b.dataset.k]);recheck()});
 function slMove(x,y){SL.x=Math.min(127,Math.max(0,x));SL.y=Math.min(127,Math.max(0,y));if(!slHidden()&&SL.shown<N0)SL.shown=SL.y*128+SL.x+1;renderSlide()}
 function slStop(paused){cancelAnimationFrame(SL.play);SL.play=0;SL.paused=!!paused;$('slGo').textContent=paused?'Continua':'Llisca des de dalt'}
 function slStep(){const i=Math.min(N0-1,SL.y*128+SL.x+(SL.fast?256:1));SL.x=i%128;SL.y=(i/128)|0;SL.shown=i+1;renderSlide();if(i>=N0-1)slStop();else SL.play=requestAnimationFrame(slStep)}
@@ -1122,7 +1145,7 @@ function simple(c){   // + where the fragments are light on average, - where the
 }
 const fit=()=>PT.w.some(v=>v!==0)?greyFrags(PT.ch).reduce((s,f)=>s+corr(PT.w,f),0)/8:0;   // how well the painted filter fits the 8 fragments
 function buildExamples(){
-  $('ptExs').innerHTML=[[4,'una vora inclinada: clar a dalt a la dreta, fosc a baix a l’esquerra'],[13,'una línia fosca gairebé vertical, amb clar a banda i banda']].map(([c,t])=>`<div><p class="cap" style="margin-top:0"><b>Canal ${c}</b>: ${t}.</p><div class="exrow"><div class="patches" data-c="${c}"></div><span>→</span><div class="fm"><div class="fg sg">${simple(c).map(v=>`<i style="background:${v?`color-mix(in srgb,var(${v<0?'--blue':'--red'}) 45%,var(--card))`:'var(--card)'}">${v>0?'+':v<0?'−':''}</i>`).join('')}</div></div></div></div>`).join('');
+  $('ptExs').innerHTML=[[4,'una vora inclinada: clar a dalt a la dreta, fosc a baix a l’esquerra'],[13,'una línia fosca gairebé vertical, amb clar a banda i banda']].map(([c,t])=>`<div><p class="cap" style="margin-top:0"><b>Canal ${c}</b>: ${t}.</p><div class="exrow"><div class="patches" data-c="${c}"></div><span>→</span><div class="fm"><div class="fg sg">${simple(c).map(v=>`<i style="background:${v?`color-mix(in srgb,var(${v<0?'--blue':'--red'}) 45%,var(--card))`:'var(--card)'}">${v>0?'+':v<0?'−':''}</i>`).join('')}</div></div></div><div class="exmap"><div><canvas width="128" height="128" role="img" aria-label="La foto"></canvas><p class="note">La foto</p></div><div><canvas data-m="${c}" width="128" height="128" role="img" aria-label="El mapa del canal ${c}"></canvas><p class="note">El mapa del canal ${c}</p></div></div></div>`).join('');
   for(const b of $('ptExs').querySelectorAll('.patches'))fragments(b,0,+b.dataset.c);
 }
 $('pgrid').innerHTML=Array.from({length:25},(_,i)=>`<button data-i="${i}" aria-label="Fila ${((i/5)|0)+1}, columna ${i%5+1}: 0"></button>`).join('');
@@ -1147,7 +1170,8 @@ function renderPaint(){
   [...$('pgrid').children].forEach((b,i)=>{const v=PT.w[i];b.className=v>0?'p':v<0?'n':'';b.textContent=v>0?'+':v<0?'−':'';b.setAttribute('aria-label',`Fila ${((i/5)|0)+1}, columna ${i%5+1}: ${v>0?'+':v<0?'−':'0'}`)});
   for(const b of $('brush').children)b.setAttribute('aria-pressed',+b.dataset.v===PT.brush);
   const any=PT.w.some(v=>v!==0),lab=Q.lv===LAB,q=lab?PT.r:fit();
-  $('ptEx').hidden=lab;fragments($('ptF'),0,c);$('ptFh').textContent=`Canal ${c}: els 8 fragments que el fan respondre més`;
+  $('ptEx').hidden=lab;for(const cv of $('ptExs').querySelectorAll('.exmap canvas'))cv.dataset.m?paintFree(cv,S.res.maps[0],cv.dataset.m*N0):cv.getContext('2d').drawImage(inC,0,0);
+  fragments($('ptF'),0,c);$('ptFh').textContent=`Canal ${c}: els 8 fragments que el fan respondre més`;
   $('psimh').textContent=lab?'S’assemblen els dos mapes?':'Encaixa amb els 8 fragments?';
   $('psim').textContent=!any?'–':lab?sg2(q):Math.max(0,r0(q))+'%';
   $('pmeter').style.width=Math.max(0,100*q)+'%';
@@ -1295,7 +1319,7 @@ const LV=[
 {name:'Vores i colors',
  teach:'La majoria de canals de la capa 1 són detectors de vores: llocs on la foto canvia de clar a fosc. Cada un busca un tipus de vora o de línia (horitzontal, vertical, inclinada), i uns quants busquen colors. El filtre ho aconsegueix comparant: suma la claror d’una part del quadre i resta la de l’altra. On tot és igual, es compensen i el canal no respon; on hi ha la vora, respon molt. Ningú no va donar aquests filtres a la xarxa: els va trobar sola, entrenant, perquè les vores són el primer pas per reconèixer gossos, camions i esglésies.',
  rounds:[
- {view:'slide',story:'Aquest és el canal 5 de la capa 1. Mira els 8 fragments de foto que el fan respondre més: què tenen en comú? El seu filtre mira un quadre de 5 × 5 píxels: <span class="pos">suma (+)</span> la claror d’uns llocs i <span class="neg">resta (−)</span> la dels altres. El seu mapa, de moment, està amagat.',
+ {view:'slide',story:'Aquest és el canal 5 de la capa 1. Mira els 8 fragments d’aquesta foto que el fan respondre més: què tenen en comú? Toca’n un per anar al seu lloc de la foto. El seu filtre mira un quadre de 5 × 5 píxels: <span class="pos">suma (+)</span> la claror d’uns llocs i <span class="neg">resta (−)</span> la dels altres (o suma la foscor). El seu mapa, de moment, està amagat.',
   init(){setRound({slHide:true,tapOnly:true,slStart:[22,116]},12);SL.ch=5;SL.started=false;Q.r.max=S.res.stats[0].best[5];Q.r.thr=Q.r.max/2},
   task:'Toca la foto per posar-hi el filtre. Amb les fletxes de sota el pots moure d’un píxel en un píxel. Aconsegueix, en aquest ordre:',target:6,
   goals:[{t:'Posa’l on tot el quadre sigui clar: al cel o a la paret blanca.',ok:()=>slAllLight(),win:()=>`Tot clar: el canal respon ${fmt(slValue(),2)}, molt poc.`},
@@ -1371,9 +1395,10 @@ const LV=[
   task:'Per què diu gos? Investiga-ho, en aquest ordre:',
   goals:[{t:'On ho veu? Prem «Evidència: gos», a «Mostra a la foto».',ok:()=>S.show==='0',win:'L’evidència de gos és per tota la gespa.'},
          {t:'Què hi veu? A la capa 5, toca el mapa del requadre verd, un dels que més responen, i mira els seus 8 fragments.',ok:()=>Q.r.seen,win:()=>`Canal 59: gossos, i uns quants sobre gespa. Aporta ${sg2(given(4,59)[0])} a la puntuació de gos.`},
-         {t:()=>`Comprova-ho: obre la capa 4, busca canals que responguin a la gespa o a textures semblants, i apaga’ls fins que la xarxa ja no digui gos.${S.off.size?` Apagats: ${S.off.size}. Gos: ${pp(S.res.p[0])}.`:''}`,ok:()=>S.off.size>0&&ans().a!==0,win:()=>`Amb ${S.off.size} canals de gespa apagats, gos baixa del ${pp(Q.r.p0)} al ${pp(S.res.p[0])}.`}],
+         {t:()=>`Comprova-ho: obre la capa 4, busca canals que responguin a la gespa o a textures semblants, i apaga’ls fins que la xarxa ja no digui gos.${S.off.size?` Apagats: ${S.off.size}. Gos: ${pp(S.res.p[0])}.`:''}`,ok:()=>S.off.size>0&&ans().a!==0,win:()=>`Amb ${S.off.size} canals de gespa apagats, gos baixa del ${pp(Q.r.p0)} al ${pp(S.res.p[0])}.`},
+         {t:'Torna a la capa 5 i obre el seu mapa més actiu, el primer: què hi veu ara?',ok:()=>S.off.size>0&&S.layer===4&&S.ch===bestCh(4),win:()=>`Canal ${S.ch}: camions verds.`}],
   hint:'La capa s’obre a «Capa» o al dibuix de la xarxa, a dalt. A la capa 4, els canals de gespa són entre els 7 primers mapes: als seus fragments hi ha herba, o textures fines i fosques. El botó «Apaga aquest canal» és sota els fragments. Cal apagar-ne 5.',
-  ask:{q:'Per què la xarxa deia gos?',
+  ask:{q:()=>`Fixa’t què veu ara el mapa més actiu de la capa 5, el del canal ${bestCh(4)}: camions verds. Ara diu ${SHORT[ans().a]}. I abans, per què deia gos?`,
    choices:['Perquè hi ha un gos amagat a la foto','Perquè la gespa és una pista de gos, i ha de triar una de les tres respostes','Perquè, quan no ho sap, sempre diu gos'],right:1,
    no:i=>i===0?'L’evidència de gos era repartida per tota la gespa, no en un lloc concret.':`Ara tampoc no ho sap, i diu ${SHORT[ans().a]}.`},
   win:()=>{const off=[...S.off],q=i=>forward(null,off,resOf(i).maps.slice(0,3)).p[0];

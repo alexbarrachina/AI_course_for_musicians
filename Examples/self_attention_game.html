@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>On mira?</title>
-<meta name="claude:search" content="Un joc de cinc nivells sobre la self-attention d’un GPT petit que escriu històries en anglès. Fletxes que van de la paraula que llegeix a les paraules on mira cada head. Els alumnes endevinen on ha de mirar «it» a «the dog was happy, so it», amaguen paraules per veure quines calen, troben quin head porta el nom, la botiga o la persona, canvien l’ordre de les paraules i apaguen les posicions, calculen un softmax i descobreixen per què només es mira enrere. Inclou un laboratori lliure. In Catalan: self-attention game, attention heads, masking words, positional embeddings, softmax, causal mask.">
+<meta name="claude:search" content="Un joc de quatre nivells sobre la self-attention d’un GPT petit que escriu històries en anglès. Fletxes que van de la paraula que llegeix a les paraules on mira cada head. Els alumnes endevinen on ha de mirar «it» a «the dog was happy, so it», amaguen paraules per veure quines calen, troben quin head porta el nom, la botiga o la persona, i giren la query d’un head per veure com el producte escalar amb cada key decideix on mira, i què porta el value. Inclou un laboratori lliure. In Catalan: self-attention game, attention heads, masking words, positional embeddings, softmax, causal mask.">
 <style>
 /* Same family as self_attention_explorer.html and the other games: same colour tokens, mission card, scoreboard.
    The explorer's picture (arrows from the reading word, bars below) is the centre of every round.
@@ -35,7 +35,7 @@ input[type=text]{font:inherit;font-size:16px;color:var(--ink);background:var(--c
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink);margin:0}
 .chk{display:flex;align-items:center;gap:8px;font-size:15px;cursor:pointer;min-height:44px}
 
-.levels{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:0 0 16px}
+.levels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 16px}
 .levels button{text-align:left;line-height:1.25;padding:8px 12px}
 .levels button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .levels b{display:block;font-weight:600}
@@ -169,9 +169,23 @@ table.t tr.sum td{border-bottom:0;padding-top:8px}
 .vec i{height:16px;border-radius:2px}
 .qline{font-size:15px;margin:0 0 10px}
 .inside{display:grid;grid-template-columns:240px minmax(0,1fr);gap:18px;align-items:start;margin-top:14px}
-.inside.nomat{grid-template-columns:minmax(0,1fr)}
 .mat{position:relative;width:100%;aspect-ratio:1/1}
 .mat canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;touch-action:manipulation}
+
+/* query, key and value as vectors */
+.plane{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:18px;align-items:center}
+.plane svg{display:block;width:100%;touch-action:none;cursor:grab}
+.plane input{width:100%;height:44px;margin:0;accent-color:var(--blue)}
+.plane text{font-size:15px;fill:var(--ink)}
+.plane .bar{grid-template-columns:56px 54px minmax(0,1fr) 48px;min-height:30px}
+.plane .bar .t i,.prod .att{background:var(--att)}
+.plane .bh{color:var(--muted);font-size:13px;min-height:0}
+.prod{display:grid;gap:4px;margin:12px 0 0}
+.prod p{margin:8px 0 0;font-size:15px}
+.v8{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;max-width:560px}
+.v8 span{border-radius:4px;padding:5px 0;text-align:center;font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.swaps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+@media (max-width:719px){.plane,.swaps{grid-template-columns:minmax(0,1fr)}.v8 span{font-size:11px}}
 
 .learnt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .learnt p{margin:0;font-size:15px}
@@ -237,16 +251,35 @@ h1{font-size:32px}
       <p class="legend" id="piclg"><span>Com més gruixuda és la fletxa, més atenció; discontínua, menys del 10%. Les barres donen la mateixa atenció en números, i sumen 100%.</span><span>Les paraules grises venen després: encara no es poden mirar.</span><span>&lt;s&gt; marca el principi del text.</span></p>
     </div>
 
+    <div class="card" id="planecard">
+      <h3>La query de «it» i la key de cada paraula: capa 1, head 1</h3>
+      <div class="plane">
+        <div>
+          <svg id="plane" viewBox="-220 -220 440 440" role="img" aria-label="La query de «it» i les keys de les paraules, dibuixades com a fletxes"></svg>
+          <label class="hint" for="ang">Gira la query</label>
+          <input type="range" id="ang" min="0" max="359" step="1">
+        </div>
+        <div class="bars" id="planebars"></div>
+      </div>
+      <p class="note">Cada vector té 8 números, i un dibuix només en pot mostrar 2 dimensions. Hem triat una vista en què el producte escalar surt exacte. L’atenció surt de passar els productes, dividits per √8, per <b>softmax</b>: els converteix en percentatges que sumen 100%.</p>
+    </div>
+
+    <div class="card" id="swapcard">
+      <h3>Els vectors de «dog»: capa 1, head 1</h3>
+      <div class="swaps" id="swaps"></div>
+      <div class="prod" id="prod"></div>
+    </div>
+
     <div class="card" id="insidecard">
       <h3 id="inh"></h3>
       <p class="qline" id="qline"></p>
       <div class="tw"><table class="t" id="itab"></table></div>
-      <div class="inside" id="insidegrid">
+      <div class="inside">
         <div class="mat" id="matbox"><canvas id="mat" role="img"></canvas></div>
         <div>
           <p class="note" style="margin-top:0">Cada paraula fa tres llistes de 8 números: una <b>query</b> q (què busca), una <b>key</b> k (com es deixa trobar) i un <b>value</b> v (què passa a qui la mira). Vermell és +, blau és −.</p>
           <p class="note">Puntuació = q · k / √8: com encaixa la query de la paraula que llegeix amb la key de cada paraula d’abans. <b>Softmax</b> converteix les puntuacions en atenció que suma 100%. La sortida del head és la suma dels values, cadascun multiplicat per la seva atenció.</p>
-          <p class="note" id="matnote">A l’esquerra, tot el head alhora: cada fila és una paraula que llegeix, i cada columna, una paraula on pot mirar.</p>
+          <p class="note">A l’esquerra, tot el head alhora: cada fila és una paraula que llegeix, i cada columna, una paraula on pot mirar.</p>
         </div>
       </div>
     </div>
@@ -310,6 +343,7 @@ function erf(x){const s=Math.sign(x);x=Math.abs(x);const t=1/(1+.3275911*x);retu
 const gelu=x=>.5*x*(1+erf(x/Math.SQRT2));
 const addv=(a,b)=>a.map((v,i)=>v+b[i]);
 // ids: token numbers (at most BS). opt.hide: positions the other words may not look at. opt.nopos: leave out the position vectors.
+// opt.swap: {k,v}, another key and value for word 2 in head 1 of layer 1.
 function forward(ids,opt={}){
   const T=ids.length,hide=opt.hide||new Set(),E=WT['tok_emb.weight'],Pe=WT['pos_emb.weight'];
   const rec={layers:[]};
@@ -322,6 +356,7 @@ function forward(ids,opt={}){
     const ys=Array.from({length:T},()=>new Float32Array(C));
     for(let h=0;h<NH;h++){
       q.push(part(0,h));k.push(part(C,h));v.push(part(2*C,h));
+      if(opt.swap&&l===0&&h===0){k[0][2]=opt.swap.k;v[0][2]=opt.swap.v}
       const Sc=[],A=[];
       for(let i=0;i<T;i++){
         const s=new Float32Array(i+1);let mx=-Infinity;
@@ -363,7 +398,6 @@ const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 function pct(p){if(p>=.9995)return'100%';if(p>=.0995)return(100*p).toFixed(0)+'%';if(p>=.001)return(100*p).toFixed(1)+'%';return p>0?'<0.1%':'0%'}
 const short=a=>a>=.995?'100%':a>=.005?Math.round(100*a)+'%':a>0?'<1%':'0%';
 const f2=x=>(x<0?'−':'')+Math.abs(x).toFixed(2);
-const r2=x=>Math.round(100*x)/100; // a score as the page shows it, so that sums by hand match the texts
 const q2=w=>`«${esc(w)}»`;
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const sp=s=>s.split(' ');
@@ -388,16 +422,19 @@ const TR={happy:'el gos estava content, així que…',tired:'el gos estava cansa
   his:'en Tom es va llevar; plovia, així que va agafar el seu…',evening:'al vespre, l’Emma va menjar…',bird:'l’ocell tenia gana, així que va menjar…'};
 
 // ===== the game's state: the words, the head and word looked from, hidden words, positions =====
-const LAB=5,KEY='on-mira';
-const S={words:sp(STORY.happy),L:0,H:0,q:null,hide:new Set(),nopos:false,story:0,sw:[],keys:[],tap:new Set(),hist:[]};
+const LAB=4,KEY='on-mira';
+const S={words:sp(STORY.happy),L:0,H:0,q:null,hide:new Set(),nopos:false,story:0,sw:[],keys:[],tap:new Set(),hist:[],ang:0,swap:null};
 const Q={lv:0,rd:0,moves:0,slips:0,solved:false,tries:0,fb:null,showHint:false,data:{},askq:'',st:[]};
-let save={stars:[0,0,0,0,0],lv:0};
+let save={stars:[0,0,0,0],lv:0};
 try{save=Object.assign(save,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+if(save.stars.length>LAB)save={stars:[...save.stars.slice(0,3),0],lv:Math.min(save.lv,3)}; // saved when the game had five levels
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
 
 let RUN=null,P=null; // the network's pass over the words, and its next-word probabilities
 const view=()=>S.words.slice(-BS);
-function run(){const v=view();RUN=v.length?forward(ids(v),{hide:S.hide,nopos:S.nopos}):null;P=RUN?softmax(RUN.logits):null}
+function run(){const v=view();RUN=v.length?forward(ids(v),{hide:S.hide,nopos:S.nopos,swap:S.swap&&{k:animal(S.swap.k).k,v:animal(S.swap.v).v}}):null;P=RUN?softmax(RUN.logits):null}
+// the key and the value of an animal in «the … was happy , so it», head 1 of layer 1
+const animal=w=>{const L=forward(ids(sp(STORY.happy.replace('dog',w)))).layers[0];return{k:L.k[0][2],v:L.v[0][2]}};
 const qpos=()=>{const T=view().length;return S.q===null||S.q>=T?T-1:S.q};
 const att=(l=S.L,h=S.H,qi=qpos())=>RUN.layers[l].att[h][qi];
 const most=a=>{let b=0;for(let j=1;j<a.length;j++)if(a[j]>a[b])b=j;return b};
@@ -528,80 +565,44 @@ const LV=[
     Q.fb=null;mission()},
   hint:()=>['Canvia el nom: per una noia, «she».','Canvia la botiga: on es compren flors?','Canvia la persona que es troba: per un noi, «him».'][S.story],
   win:()=>`${Q.data.ch.join('; ')}. Cada vegada has canviat la paraula on mirava un head, i la paraula següent ha canviat amb ella. Quan la xarxa no pot saber què triaria la persona, com a la floristeria, reparteix la probabilitat: «flowers» ${pct(pw('flowers',probs(sp(STORY.buy.replace('bakery','florist')))))} i «roses» ${pct(pw('roses',probs(sp(STORY.buy.replace('bakery','florist')))))}.`}]},
-{name:'L’ordre compta',
- teach:'L’atenció compara paraules pel que són, no per on són. Per això la xarxa suma a cada paraula un segon vector que diu la seva <b>posició</b>: primera, segona, tercera… Amb les posicions, el head 4 sap quin nom va just després de «met». Sense, «paul met sara» i «sara met paul» li semblen iguals. Quan n’hi ha prou de saber quines paraules hi ha, com quin animal és, l’ordre no cal.',
+{name:'Query, key i value',
+ teach:'Dins de cada head, cada paraula fa tres vectors. La <b>query</b> diu què busca, la <b>key</b> diu com es deixa trobar, i el <b>value</b> és la informació que dona a qui la mira. El <b>producte escalar</b> de la query amb cada key mesura com s’assemblen, i això decideix on va l’atenció. Després, el head suma els values: com més atenció rep una paraula, més hi compta el seu value.',
  rounds:[
- {cards:'words pic next',heads:'none',edit:true,editMoves:true,target:2,k3:'Canvis',
-  story:'«paul met sara at the park . he gave» (en Paul va trobar la Sara al parc i li va donar…). La xarxa escriu «her» (a ella). El head 4 de la capa 1 mira la persona que s’ha trobat.',
-  task:'Fes que la xarxa escrigui «him» (a ell).',
-  init(){setWords(STORY.gave);S.L=0;S.H=3;Q.data={done:[0]}},
-  goals:[{t:'No afegeixis ni treguis cap paraula: només en pots canviar l’ordre.'}],
-  edited(){const same=view().slice().sort().join(' ')===sp(STORY.gave).sort().join(' '),w=topw(),a=att(),b=most(a);
-    if(w==='him'&&same)return said(0,`«him», ${pct(pw('him'))}. La fletxa del head 4 ara va a «${esc(view()[b])}», amb el ${pct(a[b])}.`);
-    Q.fb=w==='him'?['bad','La xarxa ja diu «him», però ara hi ha paraules que no eren a la història. Fes servir «Desfés» i canvia només l’ordre.']:null;mission()},
-  ask:()=>Q.data.done[0]?{q:'Les paraules són les mateixes. Com sap el head 4 a qui ha de mirar?',
-    c:['Mira sempre el nom de noia','Cada paraula porta també la seva posició, i el head busca el nom que va just després de «met»','Mira el nom que té més lletres'],
-    pick(i){if(i===1)return solve();const a=att(),b=most(a);bad(i?'«paul» i «sara» tenen el mateix nombre de lletres: quatre.':`Mira la fletxa: ara va a «${esc(view()[b])}», amb el ${pct(a[b])}.`)}}:null,
-  hint:()=>Q.data.done[0]?'Compara les dues frases: on és cada nom respecte de «met»?':'Intercanvia els dos noms: toca «paul» i tria «sara»; després, toca la segona «sara» i tria «paul».',
-  win(){const a=att(),b=most(a);return`Amb «${esc(view().slice(1,4).join(' '))}», el head 4 posa el ${pct(a[b])} a «${esc(view()[b])}», i la xarxa escriu «him» (${pct(pw('him'))}). La frase sona estranya, perquè «he» hauria de ser «she», però la xarxa no s’hi fixa: busca el nom que va just després de «met». I ho pot fer perquè cada paraula porta la seva posició.`}},
- {cards:()=>Q.data.guess==null?'words next':'words pic next',heads:'none',stories:()=>Q.data.guess!=null,pos:()=>Q.data.guess!=null,edit:true,
-  story:'Cada paraula entra a la xarxa amb dos vectors sumats: el de la paraula i el de la seva <b>posició</b> (primera, segona, tercera…). L’interruptor «Posicions» treu el segon.',
-  task:()=>Q.data.guess==null?'':'Comprova-ho:',
-  init(){useStories(['gave','swap','happy']);S.L=0;S.H=3;Q.data={done:[0,0,0],guess:null}},
-  ask:()=>Q.data.guess==null?{q:'Si la xarxa no sabés on és cada paraula, què escriuria després de «paul met sara at the park . he gave»?',
-    c:['«her», com ara','No sabria qui ha trobat qui: s’equivocaria o dubtaria','Res: sense posicions no pot escriure'],pick(i){guess(i,1,'Ara comprova-ho: apaga les posicions.')}}
-   :Q.data.done.every(Boolean)?{q:'Per què la història del gos no nota que falten les posicions?',
-    c:['Per saber quin animal és, n’hi ha prou de saber quines paraules hi ha; per saber qui ha trobat qui, cal l’ordre','Perquè «dog» és més a prop de «it» que «sara» de «gave»','Perquè la xarxa s’ha après la frase del gos de memòria'],
-    pick(i){if(i===0)return solve();bad(i===1?'Gairebé igual: «dog» és 5 paraules abans de «it», i «sara», 6 abans de «gave».':`Canvia «dog» per «cat» amb les posicions apagades: la xarxa escriu «purred» amb el ${pct(pw('purred',probs(sp(STORY.happy.replace('dog','cat')),{nopos:true})))}.`)}}:null,
-  goals:[{t:'Apaga les posicions a la història 1.'},{t:'Sense posicions, mira la història 2, «sara met paul…».'},{t:'Sense posicions, prova la història 3, la del gos.'}],
-  storied(){S.H=S.story===2?0:3;this.check()},posed(){this.check()},edited(){this.check()},
-  check(){
-    if(!S.nopos){Q.fb=null;return mission()}
-    const k=S.story,v=view(),a=RUN.layers[0].att[3][v.length-1],n=w=>pct(a[v.indexOf(w)]);
-    if(S.words.join(' ')!==STORY[S.keys[k]]){Q.fb=['','Aquesta història està canviada. Fes servir «Desfés» o torna-la a triar.'];return mission()}
-    if(k===0&&!Q.data.done[0])return said(0,`Sense posicions: ${topList(2)}. El head 4 reparteix l’atenció: «paul» ${n('paul')} i «sara» ${n('sara')}.`);
-    if(k===1&&!Q.data.done[1])return said(1,`El mateix repartiment: «paul» ${n('paul')} i «sara» ${n('sara')}. Per al head 4, les dues frases són iguals.`);
-    if(k===2&&!Q.data.done[2])return said(2,`«barked» continua al ${pct(pw('barked'))}.`);
-    Q.fb=null;mission()},
-  hint:()=>Q.data.done.every(Boolean)?'Què cal saber per dir quin so fa l’animal? I per saber a qui li donen el regal?':'Treu la marca de «Posicions», a dalt del dibuix, i canvia d’història amb els botons de dalt.',
-  win(){const r=k=>{const v=sp(STORY[k]),f=forward(ids(v),{nopos:true});return{p:pct(softmax(f.logits)[W2I.him]),a:f.layers[0].att[3][v.length-1]}},x=r('gave'),y=r('swap'),v=sp(STORY.gave);
-    return`Sense posicions, l’atenció només veu quines paraules hi ha, no on són. Per al head 4, «paul met sara» i «sara met paul» són iguals: «paul» ${pct(x.a[v.indexOf('paul')])} i «sara» ${pct(x.a[v.indexOf('sara')])} en tots dos casos, i la xarxa escriu «him» en tots dos (${x.p} i ${y.p}). Per això cada paraula porta un vector de posició. Quan n’hi ha prou de saber quines paraules hi ha, com quin animal és, l’ordre no cal: «barked», ${pct(pw('barked',probs(sp(STORY.happy),{nopos:true})))}.`}}]},
-{name:'Dins d’un head',
- teach:'Dins de cada head, cada paraula fa tres llistes de números: la <b>query</b> (què busca), la <b>key</b> (com es deixa trobar) i el <b>value</b> (què passa a qui la mira). La puntuació d’una paraula d’abans és query · key / √8. <b>Softmax</b> converteix les puntuacions en atenció que suma 100%: cada punt de diferència multiplica l’atenció per 2.7, i per això la paraula amb la puntuació més alta s’ho sol endur gairebé tot. I una paraula només pot mirar enrere: quan la xarxa escriu una paraula, les següents encara no existeixen.',
- rounds:[
- {cards:()=>Q.solved?'pic inside':'inside',heads:'none',attn:()=>Q.solved,mat:false,
-  story:'Dins de cada head, cada paraula fa tres llistes de 8 números: la <b>query</b> (què busca), la <b>key</b> (com es deixa trobar) i el <b>value</b> (què passa a qui la mira). La paraula que llegeix compara la seva query amb la key de cada paraula d’abans, i query · key / √8 en dona la <b>puntuació</b>. Després, <b>softmax</b> dona a cada paraula e<sup>puntuació</sup> i ho divideix pel total, perquè sumi 100%.',
-  task:'',
-  init(){setWords(STORY.market);S.q=sp(STORY.market).indexOf('her');S.L=0;S.H=1;Q.data={done:[]}},
-  ask(){const v=view(),qi=qpos(),sc=RUN.layers[0].scores[1][qi],a=att(),t=v.indexOf('took'),c=v.indexOf('cold');
-    const rest=Math.max(...Array.from(sc).filter((_,j)=>j!==t&&j!==c));
-    return{q:`Des de «her», el head 2 de la capa 1 dona aquestes puntuacions: «took» ${f2(sc[t])}, «cold» ${f2(sc[c])}, i les altres paraules, ${f2(rest)} o menys. Quina part de l’atenció rep «cold»?`,
-    c:[`Gairebé la meitat: un ${Math.round(100*r2(sc[c])/(r2(sc[t])+r2(sc[c])))}%`,`Una quarta part, més o menys: un ${Math.round(100*a[c])}%`,'Res: el 0%, perquè no té la puntuació més alta'],
-    pick(i){if(i===1)return solve();bad(i?'Softmax no ho dona tot a la puntuació més alta: les altres també en reben, i més com més a prop és la seva puntuació.':`Això seria repartir en proporció a les puntuacions: ${f2(sc[c])} de ${f2(r2(sc[t])+r2(sc[c]))}. Softmax fa servir e<sup>puntuació</sup>, i aleshores importa la diferència.`)}}},
-  hint:()=>{const v=view(),sc=RUN.layers[0].scores[1][qpos()],d=r2(sc[v.indexOf('took')])-r2(sc[v.indexOf('cold')]);return`«took» té ${f2(d)} punts més que «cold», i per això rep e<sup>${f2(d)}</sup> ≈ ${Math.exp(d).toFixed(1)} vegades més atenció. Entre totes dues sumen gairebé el 100%.`},
-  win(){const v=view(),qi=qpos(),sc=RUN.layers[0].scores[1][qi],a=att(),t=v.indexOf('took'),c=v.indexOf('cold'),d=r2(sc[t])-r2(sc[c]);
-    return`Softmax: «took» rep e<sup>${f2(sc[t])}</sup> i «cold», e<sup>${f2(sc[c])}</sup>. La diferència de ${f2(d)} punts fa que «took» en rebi e<sup>${f2(d)}</sup> ≈ ${Math.exp(d).toFixed(1)} vegades més: ${pct(a[t])} i ${pct(a[c])}. Les altres paraules es reparteixen el ${pct(1-a[t]-a[c])} que queda. Cada punt de diferència multiplica l’atenció per 2.7; per això la paraula amb la puntuació més alta s’ho sol endur gairebé tot.`}},
- {cards:'pic inside',heads:'none',look:true,lookMoves:true,mat:true,target:8,k3:'Paraules provades',
-  story:'La història sencera: «anna went to the market . she bought some fish . it was cold , so she took her coat .» (l’Anna va anar al mercat i va comprar peix; feia fred, així que va agafar l’abric). La matriu, a sota, mostra tot el head 1 de la capa 1 alhora: cada fila és una paraula que llegeix, i cada columna, una paraula on pot mirar.',
-  task:()=>Q.data.done.every(Boolean)?'':'Toca paraules del dibuix o files de la matriu per mirar des d’elles:',
-  init(){setWords(STORY.market);S.L=0;S.H=0;Q.data={done:[0,0]}},
-  goals:[{t:'Troba la paraula des de la qual el head 1 mira «market».'},{t:'Troba la paraula des de la qual el head 1 mira «cold».'}],
-  looked(){const v=view(),qi=qpos(),a=att(),b=most(a);
-    if(v[b]==='market'&&a[b]>=.5&&!Q.data.done[0])return said(0,`Des de «${v[qi]}»: ${pct(a[b])} a «market». Per endevinar què va comprar, cal saber on era.`);
-    if(v[b]==='cold'&&a[b]>=.5&&!Q.data.done[1])return said(1,`Des de «${v[qi]}»: ${pct(a[b])} a «cold». Feia fred: per això l’abric.`);
-    Q.fb=null;mission()},
-  ask:()=>Q.data.done.every(Boolean)?{q:'Per què la meitat de dalt a la dreta de la matriu és buida?',
-    c:['Perquè l’atenció només arriba a les paraules properes','Perquè, quan la xarxa escriu una paraula, les següents encara no existeixen','Perquè cada head només pot mirar una paraula'],
-    pick(i){if(i===1)return solve();const v=view(),j=v.indexOf('it'),a=RUN.layers[0].att[0][j];bad(i?`Mira la fila de «it»: el head 1 reparteix l’atenció entre «fish» (${pct(a[v.indexOf('fish')])}) i «anna» (${pct(a[v.indexOf('anna')])}).`:`Des de «her», el head 1 mira «cold», ${v.lastIndexOf('her')-v.indexOf('cold')} paraules enrere. I al nivell 3, des de «so», el head 3 trobava «tom» 8 paraules enrere.`)}}:null,
-  hint:()=>Q.data.done.every(Boolean)?'Quan la xarxa tria la paraula que va després de «some», ja ha escrit «coat»?':'Quina paraula necessita saber on era l’Anna per endevinar la següent? I quina necessita saber que feia fred?',
-  win:()=>`La xarxa escriu una paraula darrere l’altra, i quan tria una paraula, les següents encara no hi són. Per això, quan s’entrena, cada paraula només pot mirar-se a ella mateixa i les d’abans: la puntuació de les paraules següents passa a −∞ abans de softmax, i la seva atenció és exactament 0. Aquesta màscara és el triangle buit de la matriu. Gràcies a ella, una sola lectura d’un text de 32 paraules entrena 32 endevinalles alhora, cadascuna només amb el seu passat.`}]}
+ {cards:'plane',heads:'none',
+  story:'Com sap un head on ha de mirar? Cada paraula fa <b>vectors</b>, llistes de números que podem dibuixar com a fletxes. La <b>query</b> de «it» diu què busca. La <b>key</b> de cada paraula diu com es deixa trobar. El head les compara amb el <b>producte escalar</b> (q · k): és gran si les dues fletxes apunten cap al mateix costat, i negatiu si apunten cap a costats oposats.',
+  task:'Arrossega la fletxa blava, la query de «it», i fes que «it» miri:',
+  init(){setWords(STORY.happy);S.L=0;S.H=0;S.ang=230;Q.data={done:[0,0]}},
+  goals:[{t:'«dog», amb el 90% de l’atenció o més.'},{t:'«happy», amb el 90% de l’atenció o més.'}],
+  turned(){const{dots,a}=turn(),v=view();
+    for(const[i,w]of['dog','happy'].entries()){const j=v.indexOf(w);if(a[j]>=.9&&!Q.data.done[i])return said(i,`«${w}»: q · k = ${dots[j].toFixed(1)}, i rep el ${pct(a[j])} de l’atenció.`)}},
+  ask:()=>Q.data.done.every(Boolean)?{q:'Quan rep molta atenció una paraula?',
+    c:['Quan la seva key és la fletxa més llarga','Quan la seva key s’assembla a la query: apunten cap al mateix costat','Quan és la paraula més propera a «it»'],
+    pick(i){if(i===1){S.ang=0;return solve()}bad(i?'La paraula just abans de «it» és «so», i no ha rebut l’atenció ni quan has trobat «dog» ni quan has trobat «happy».':'La key de «happy» és més llarga que la de «dog», però «dog» s’ha endut l’atenció quan la query apuntava cap a «dog».')}}:null,
+  hint:()=>Q.data.done.every(Boolean)?'Gira la query i mira quina fletxa té a prop cada vegada que una paraula s’endú l’atenció.':'Gira la query fins que apunti cap al mateix costat que la key de la paraula.',
+  win(){const{dots,a}=turn(),j=view().indexOf('dog');
+    return`Ara la fletxa blava és la query de veritat, la que la xarxa ha après. Apunta cap al costat de la key de «dog»: el producte escalar és ${dots[j].toFixed(1)}, i el de totes les altres paraules és negatiu. Per això «dog» rep el ${pct(a[j])} de l’atenció. Una query només busca una cosa; per trobar també «happy», la xarxa fa servir un altre head, amb una altra query.`}},
+ {cards:()=>Q.data.guess==null?'pic next':'swap next',heads:'none',
+  story:'El head 1 ja ha trobat «dog». Però què en treu, «it»? A més de la key, cada paraula té un tercer vector, el <b>value</b>: la informació que dona a qui la mira. Farem un experiment: canviarem un vector de «dog» pel de «cat», només en aquest head.',
+  task:()=>Q.data.guess==null?'':'Comprova-ho. Canvia un sol vector cada vegada:',
+  init(){setWords(STORY.happy);S.L=0;S.H=0;S.swap={k:'dog',v:'dog'};Q.data={done:[0,0],guess:null}},
+  ask:()=>Q.data.guess==null?{q:'Ara la xarxa escriu «barked» (va bordar). Quin vector de «dog» cal canviar pel de «cat» perquè escrigui «purred» (va ronronejar)?',
+    c:['La key','El value','Cal canviar tots dos alhora'],
+    pick(i){guess(i,1,'Ara comprova-ho amb els botons.')}}:null,
+  goals:[{t:'Posa la key de «cat» i deixa el value de «dog».'},{t:'Posa el value de «cat» i deixa la key de «dog».'}],
+  swapped(){const{k,v}=S.swap,w=topw(),t=`la xarxa escriu «${w}»${ca(w)}, ${pct(pw(w))}`;
+    if(k==='cat'&&v==='dog'&&!Q.data.done[0])return said(0,`Key de «cat»: «it» encara hi posa el ${pct(att()[2])} de l’atenció, i ${t}.`);
+    if(k==='dog'&&v==='cat'&&!Q.data.done[1])return said(1,`Value de «cat»: ${t}.`);
+    Q.fb=k!=='dog'&&v!=='dog'?['','Has canviat els dos vectors. Torna’n un a «dog» per veure què fa cadascun.']:null;mission()},
+  hint:'A «Key de», tria «cat», i deixa «Value de» a «dog». Després, fes-ho al revés.',
+  win(){const q=RUN.layers[0].q[0][qpos()],d=w=>dot(q,animal(w).k).toFixed(1),p=(k,v,w)=>pct(pw(w,probs(sp(STORY.happy),{swap:{k:animal(k).k,v:animal(v).v}})));
+    return`La key serveix per trobar la paraula. Les keys de «dog» i de «cat» encaixen totes dues amb la query (${d('dog')} i ${d('cat')}), perquè totes dues diuen «soc un animal». Per això, amb la key de «cat» no canvia res: «barked», ${p('cat','dog','barked')}. El value és el que arriba a «it», i diu quin animal és: amb el value de «cat», la xarxa escriu «purred», ${p('dog','cat','purred')}, encara que a la frase hi posi «dog».`}}]}
 ];
 
 function load(lv,rd){
   Picker.close();
   if(rd===0)Q.slips=0;
   Object.assign(Q,{lv,rd,moves:0,solved:false,tries:0,fb:null,showHint:false,askq:'',st:[],data:{}});
-  S.hide.clear();S.q=null;S.nopos=false;S.tap.clear();S.hist=[];S.keys=[];S.sw=[];S.story=0;
+  S.hide.clear();S.q=null;S.nopos=false;S.tap.clear();S.hist=[];S.keys=[];S.sw=[];S.story=0;S.swap=null;
   if(lv<LAB)R().init();else{S.L=0;S.H=0;setWords(STORY.happy)}
   save.lv=lv;store();nav();mission();layout();render();
 }
@@ -655,14 +656,12 @@ function learnt(){$('learnt').innerHTML=LV.map((l,i)=>`<div class="card"><h3>${i
 // ===== which cards and controls a round shows =====
 function layout(){
   const c=' '+val(F('cards'))+' ',on=k=>c.includes(' '+k+' ');
-  for(const k of['words','pic','inside','next','hide'])$(k+'card').hidden=!on(k);
+  for(const k of['words','pic','plane','swap','inside','next','hide'])$(k+'card').hidden=!on(k);
   if(!F('edit')&&!F('stories'))$('wordscard').hidden=true; // the picture already shows the words
   $('poslab').hidden=!F('pos');
   const cf=F('conf');$('confbox').hidden=!cf||Q.solved;if(cf)$('conf').textContent=cf;
   $('editbtns').hidden=!F('edit');$('exs').hidden=!F('examples');
   $('stories').hidden=!F('stories');
-  $('matbox').hidden=$('matnote').hidden=F('mat')===false;
-  $('insidegrid').classList.toggle('nomat',F('mat')===false);
 }
 
 // ===== the word picker: replace, insert or add one word of the vocabulary =====
@@ -729,14 +728,13 @@ $('heads').addEventListener('click',e=>{
   if(Q.lv<LAB&&!Q.solved){if(R().headMoves)Q.moves++;R().headSel?.()}
   render();
 });
-$('pos').addEventListener('change',e=>{S.nopos=!e.target.checked;run();if(Q.lv<LAB&&!Q.solved)R().posed?.();render()});
+$('pos').addEventListener('change',e=>{S.nopos=!e.target.checked;run();render()});
 $('conf').addEventListener('click',()=>{R().confirm();render()});
 // a word of the picture: chosen (prediction) or looked from
 function tapWord(j){
   if(F('tap')){if(S.tap.has(j))S.tap.delete(j);else if(S.tap.size<2)S.tap.add(j);if(Q.fb&&Q.fb[0]==='bad'){Q.fb=null}mission();render();return}
   if(!F('look')||j===qpos())return;
   S.q=j;
-  if(Q.lv<LAB&&!Q.solved){if(R().lookMoves)Q.moves++;R().looked?.()}
   render();
 }
 $('arw').addEventListener('click',e=>{const g=e.target.closest('[data-j]');if(g)tapWord(+g.dataset.j)});
@@ -753,11 +751,13 @@ function render(){
   const v=view(),lab=Q.lv===LAB,r=R(),tg=!lab&&r.target,showNext=!$('nextcard').hidden;
   // scoreboard
   if(P&&showNext){const w=topw();$('v1').textContent=w;$('s1').textContent=pct(pw(w))}else{$('v1').textContent='?';$('s1').textContent=P?'encara amagada':''}
-  const showsHead=(!$('piccard').hidden&&F('arrows')!==false&&!F('tap'))||!$('insidecard').hidden;
+  const showsHead=(!$('piccard').hidden&&F('arrows')!==false&&!F('tap'))||['inside','plane','swap'].some(k=>!$(k+'card').hidden);
   $('v2').textContent=showsHead?`Head ${S.H+1}`:'—';$('s2').textContent=showsHead?`de la capa ${S.L+1} (de ${NL})`:`${NL} capes × ${NH} heads`;
   $('k3').textContent=tg?r.k3:'Estrelles';$('v3').innerHTML=tg?Q.moves:lab?save.stars.reduce((a,b)=>a+b,0):star(starsNow());$('s3').textContent=tg?`màxim ${r.target} per a ★★★`:lab?`de ${3*LAB} estrelles`:'encara possibles';
   drawWords(v);
   if(!$('piccard').hidden)drawPicCard(v);
+  if(!$('planecard').hidden)drawPlane(v);
+  if(!$('swapcard').hidden)drawSwap();
   if(!$('insidecard').hidden)drawInside(v);
   if(!$('nextcard').hidden)drawNext(v);
   if(!$('hidecard').hidden)drawHide(v);
@@ -895,11 +895,60 @@ function picDown(v,qi,a,W,fam,show,tap){
 }
 new ResizeObserver(()=>{if(RUN&&!$('piccard').hidden&&$('arw').clientWidth!==picW)drawPicCard(view())}).observe($('arw'));
 
+// ===== query and keys as arrows: the student turns the query =====
+const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+// The plane holds the real query of the last word (angle 0) and the direction that separates «happy» from the other words.
+// The query stays in this plane, so q · k in 8 dimensions is the same as the product of the drawn arrows.
+function plane(){
+  const Ly=RUN.layers[0],T=view().length,q=Array.from(Ly.q[0][T-1]),K=Ly.k[0].map(k=>Array.from(k)),len=Math.sqrt(dot(q,q)),u=q.map(x=>x/len);
+  const rest=K.map(k=>k.map((x,c)=>x-dot(k,u)*u[c])),h=view().indexOf('happy');
+  const w=rest[h].map((x,c)=>x-rest.reduce((s,k,j)=>s+(j===h?0:k[c]),0)/(T-1)),n=Math.sqrt(dot(w,w));
+  return{len,pts:K.map(k=>[dot(k,u),dot(k,w)/n])};
+}
+function turn(){
+  const{len,pts}=plane(),t=S.ang*Math.PI/180,q=[len*Math.cos(t),len*Math.sin(t)],dots=pts.map(p=>dot(p,q));
+  return{pts,q,dots,a:softmax(dots.map(d=>d/Math.sqrt(HS)))};
+}
+function drawPlane(v){
+  const{pts,q,dots,a}=turn(),Z=35; // pixels for one unit
+  const arrow=([x,y],col,w,op)=>{const L=Math.hypot(x,y),ux=x/L,uy=-y/L,X=x*Z,Y=-y*Z,h=6+w;
+    return`<g opacity="${op}"><line x1="0" y1="0" x2="${X-ux*h}" y2="${Y-uy*h}" stroke="${col}" stroke-width="${w}"/><path d="M${X},${Y} L${X-ux*h-uy*h*.6},${Y-uy*h+ux*h*.6} L${X-ux*h+uy*h*.6},${Y-uy*h-ux*h*.6} Z" fill="${col}"/></g>`};
+  // the labels at the tips of the keys, moved down when two would overlap
+  const labs=pts.map(([x,y],j)=>({j,x:x*Z+(x<0?-6:6),y:-y*Z+(y<0?12:0),end:x<0})).sort((p,r)=>p.y-r.y);
+  labs.forEach((l,n)=>{for(const o of labs.slice(0,n))if(o.end===l.end&&Math.abs(o.x-l.x)<45&&l.y-o.y<17)l.y=o.y+17});
+  $('plane').innerHTML=`<circle r="${Math.hypot(...q)*Z}" fill="none" stroke="var(--grid)" stroke-width="2"/><circle r="3" fill="var(--axis)"/>`+
+    pts.map((p,j)=>arrow(p,'var(--att)',2+3*a[j],.35+.65*a[j])).join('')+arrow(q,'var(--blue)',6,1)+
+    labs.map(l=>`<text x="${l.x}" y="${l.y+4}" text-anchor="${l.end?'end':'start'}" style="font-weight:${a[l.j]>=.5?700:400};paint-order:stroke;stroke:var(--card);stroke-width:4px">${esc(v[l.j])}</text>`).join('')+
+    `<text x="${q[0]*Z*.85-q[1]*4}" y="${-q[1]*Z*.85-q[0]*3.5+5}" text-anchor="middle" style="fill:var(--bink);font-weight:700;paint-order:stroke;stroke:var(--card);stroke-width:4px">query</text>`;
+  $('ang').value=S.ang;
+  $('planebars').innerHTML='<div class="bar bh"><span>Paraula</span><span class="n">q · k</span><span>Atenció</span><span></span></div>'+
+    v.map((w,j)=>`<div class="bar"><span class="w">${esc(w)}</span><span class="n">${dots[j].toFixed(1).replace('-','−')}</span><span class="t"><i style="width:${(100*a[j]).toFixed(1)}%"></i></span><span class="n">${short(a[j])}</span></div>`).join('');
+}
+function turnTo(deg){S.ang=(Math.round(deg)+360)%360;if(Q.lv<LAB&&!Q.solved)R().turned();render()}
+$('ang').addEventListener('input',e=>turnTo(+e.target.value));
+{const el=$('plane'),to=e=>{const b=el.getBoundingClientRect();turnTo(Math.atan2(b.top+b.height/2-e.clientY,e.clientX-b.left-b.width/2)*180/Math.PI)};
+el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);to(e)});
+el.addEventListener('pointermove',e=>{if(el.hasPointerCapture(e.pointerId))to(e)})}
+
+// ===== the 8 numbers of q, k and v, and the key or the value of another animal =====
+function drawSwap(){
+  const Ly=RUN.layers[0],q=Ly.q[0][qpos()],k=Ly.k[0][2],v=Ly.v[0][2],m=Array.from(q,(x,i)=>x*k[i]);
+  const f1=x=>x.toFixed(1).replace('-','−').replace('−0.0','0.0'),row=(x,max)=>`<div class="v8">${Array.from(x,u=>`<span style="background:${signed(u*.6,max)}">${f1(u)}</span>`).join('')}</div>`;
+  $('swaps').innerHTML=[['k','Key de'],['v','Value de']].map(([z,t])=>`<div><p class="hint">${t}</p><div class="seg" role="group" aria-label="${t}">${['dog','cat','cow','bird'].map(w=>`<button data-z="${z}" data-w="${w}" aria-pressed="${S.swap[z]===w}">${w}</button>`).join('')}</div></div>`).join('');
+  $('prod').innerHTML=`<p><b>Query</b> de «it»: què busca</p>${row(q,4)}<p><b>Key</b> de «${S.swap.k}»: com es deixa trobar</p>${row(k,4)}<p>Query × key, número a número</p>${row(m,10)}<p>La suma és el producte escalar: <b>q · k = ${f1(dot(q,k))}</b>. «it» hi posa el <b>${pct(att(0,0)[2])}</b> de l’atenció.</p><p><b>Value</b> de «${S.swap.v}»: el que arriba a «it»</p>${row(v,1)}`;
+}
+$('swaps').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const{z,w}=b.dataset;
+  S.swap[z]=w;run();
+  if(!Q.solved)R().swapped();
+  render();$('swaps').querySelector(`[data-z="${z}"][data-w="${w}"]`).focus({preventScroll:true});
+});
+
 // ===== inside one head: query, keys, scores, attention, values, and the whole matrix =====
 function signed(v,max){const a=Math.min(1,Math.abs(v)/max);return`color-mix(in srgb, var(${v>=0?'--pos':'--neg'}) ${Math.round(a*100)}%, var(--card))`}
 const vec=(x,max)=>`<span class="vec" aria-hidden="true">${Array.from(x,u=>`<i style="background:${signed(u,max)}"></i>`).join('')}</span>`;
 function drawInside(v){
-  const qi=qpos(),Ly=RUN.layers[S.L],q=Ly.q[S.H][qi],K=Ly.k[S.H],Vv=Ly.v[S.H],sc=Ly.scores[S.H][qi],a=Ly.att[S.H][qi],showA=F('attn')!==false;
+  const qi=qpos(),Ly=RUN.layers[S.L],q=Ly.q[S.H][qi],K=Ly.k[S.H],Vv=Ly.v[S.H],sc=Ly.scores[S.H][qi],a=Ly.att[S.H][qi];
   $('inh').textContent=`Dins de la capa ${S.L+1}, head ${S.H+1}`;
   let mx=0,mv=0; // one colour scale for q and k, another for v
   for(const x of[q,...K.slice(0,qi+1)])for(const u of x)mx=Math.max(mx,Math.abs(u));
@@ -909,9 +958,9 @@ function drawInside(v){
   const best=most(a);
   $('itab').innerHTML=`<thead><tr><th class="l">Paraula</th><th class="l">Key k</th><th>Puntuació</th><th class="l">Atenció</th><th class="l">Value v</th></tr></thead><tbody>`+
     Array.from({length:qi+1},(_,j)=>{const hid=sc[j]===-Infinity;
-      return`<tr class="${j===best&&showA?'big':''}${hid?' hid':''}"><td class="l">${esc(v[j])}</td><td class="l">${vec(K[j],mx)}</td><td>${hid?'amagada':f2(sc[j])}</td><td class="wb">${showA?`<div style="display:flex;gap:6px;align-items:center"><div class="wbar" style="flex:1"><i style="width:${(100*a[j]).toFixed(1)}%"></i></div><span style="width:52px;text-align:right">${pct(a[j])}</span></div>`:'?'}</td><td class="l">${vec(Vv[j],mv)}</td></tr>`}).join('')+
+      return`<tr class="${j===best?'big':''}${hid?' hid':''}"><td class="l">${esc(v[j])}</td><td class="l">${vec(K[j],mx)}</td><td>${hid?'amagada':f2(sc[j])}</td><td class="wb"><div style="display:flex;gap:6px;align-items:center"><div class="wbar" style="flex:1"><i style="width:${(100*a[j]).toFixed(1)}%"></i></div><span style="width:52px;text-align:right">${pct(a[j])}</span></div></td><td class="l">${vec(Vv[j],mv)}</td></tr>`}).join('')+
     `<tr class="sum"><td class="l" colspan="4" style="font-family:inherit;text-align:right;color:var(--muted)">Sortida del head = Σ atenció × v</td><td class="l">${vec(out,mv)}</td></tr></tbody>`;
-  if(F('mat')!==false)drawMat(v,qi);
+  drawMat(v,qi);
 }
 let matRO=null;
 function drawMat(v,qi){
@@ -925,7 +974,7 @@ function drawMat(v,qi){
   for(let i=0;i<=T;i++){g.beginPath();g.moveTo(0,i*s);g.lineTo(i*s,i*s);g.lineTo(i*s,cv.height);g.stroke()}
   g.strokeStyle=ink;g.lineWidth=2*dpr;g.strokeRect(1,qi*s+1,(qi+1)*s-2,s-2);
   cv.setAttribute('aria-label',`Matriu d’atenció de la capa ${S.L+1}, head ${S.H+1}; la fila ${qi+1} és la de «${v[qi]}»`);
-  if(!matRO){matRO=new ResizeObserver(()=>{if(RUN&&!$('insidecard').hidden&&F('mat')!==false)drawMat(view(),qpos())});matRO.observe(cv)}
+  if(!matRO){matRO=new ResizeObserver(()=>{if(RUN&&!$('insidecard').hidden)drawMat(view(),qpos())});matRO.observe(cv)}
 }
 $('mat').addEventListener('click',e=>{if(!F('look'))return;const b=$('mat').getBoundingClientRect(),i=Math.floor((e.clientY-b.top)/b.height*view().length);if(i>=0&&i<view().length)tapWord(i)});
 
@@ -980,7 +1029,8 @@ ${v.slice(0,qi+1).map((w,j)=>`# ${w.padEnd(10)} ${a[j].toFixed(2)}`).join('\n')}
 #   att = F.softmax(scores, dim=-1)
 #   y = att @ v
 ${S.nopos?`
-# sense posicions: a TinyGPT.forward, x = self.tok_emb(idx) en comptes de self.tok_emb(idx) + self.pos_emb(pos)`:''}${hl.length?`
+# sense posicions: a TinyGPT.forward, x = self.tok_emb(idx) en comptes de self.tok_emb(idx) + self.pos_emb(pos)`:''}${S.swap?`
+# al head 1 de la capa 1, 'dog' fa servir la key de '${S.swap.k}' i el value de '${S.swap.v}'`:''}${hl.length?`
 # amagar paraules (${hl.map(j=>`'${v[j]}'`).join(', ')}) = tapar també les seves columnes per a les altres paraules:
 #   hide = torch.zeros(T, T, dtype=torch.bool); hide[:, [${hl.join(', ')}]] = True; hide.fill_diagonal_(False)
 #   scores = scores.masked_fill(hide, float('-inf'))`:''}`};

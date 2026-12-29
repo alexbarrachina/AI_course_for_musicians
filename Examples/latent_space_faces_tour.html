@@ -655,10 +655,10 @@ const STEPS=[
    win:()=>`Home: ${P(Q.r.w.a[12])}% → ${P(Q.r.w.b[12])}%. Pintallavis: ${P(Q.r.w.a[10])}% → ${P(Q.r.w.b[10])}%.`},
   {t:'Ara marca «Fixa les altres etiquetes».',ok:()=>S.hold},
   {t:'Porta el slider fins al final, a −4, i espera que acabi de buscar.',
-   ok:()=>{if(!S.hold||!path||S.t>-3.95)return false;Q.r.h={a:p0.slice(),b:p.slice(),pix:P(lastCh)};return true},
+   ok:()=>{if(!S.hold||!path||S.t>-3.95)return false;Q.r.h={a:p0.slice(),b:p.slice()};return true},
    win:()=>`Home: ${P(Q.r.h.a[12])}% → ${P(Q.r.h.b[12])}%. Pintallavis: ${P(Q.r.h.a[10])}% → ${P(Q.r.h.b[10])}%.`}],
- ask:{q:'Compara «Ara» amb el punt de partida. Quin canvi no surt a cap barra?',choices:['La barba','El to de la pell','Cap: les barres ho recullen tot'],right:1,
-  no:i=>i===0?`La barba sí que té una barra: ${P(Q.r.h.a[7])}% → ${P(Q.r.h.b[7])}%.`:`Ha canviat el ${Q.r.h.pix}% dels píxels. Mira les dues cares de costat i busca-hi un canvi gran que no sigui a la llista d’etiquetes.`},
+ ask:{q:'Compara «Ara» amb el punt de partida. Quin canvi no surt a cap barra?',choices:['El to de la pell','El somriure','La barba'],right:0,
+  no:i=>{const l=i===1?8:7;return `«${NAMES[l]}» sí que té una barra: ${P(Q.r.h.a[l])}% → ${P(Q.r.h.b[l])}%. Busca un canvi que no sigui a la llista d’etiquetes.`}},
  win:()=>`<p><b>El que no té etiqueta canvia sense avisar.</b> La pell s’ha enfosquit molt, i cap barra no ho diu. La pàgina només vigila les 13 etiquetes de la llista, i el to de la pell no hi és.</p><p><b>Les etiquetes tampoc no són neutres.</b> Sense fixar res, «menys home» ha volgut dir una dona molt concreta. Ho hem provat amb 1600 cares: el 94% de les dones que en surten són joves i porten pintallavis. És la dona normativa de les fotos i de qui les va etiquetar, no totes les dones. I qui no encaixa en un sí o un no, no té lloc en aquesta etiqueta.</p><p><b>Amb la música passa el mateix.</b> Imagina un model que separa altura, timbre i ritme. Sembla neutre, però depèn de com definim cada cosa:</p><p>• Si l’altura són 12 notes per octava, es perden els intervals del maqam àrab que cauen entre dues tecles del piano.</p><p>• Si altura i timbre han d’anar separats, no sabem on posar el cant difònic: la melodia es fa canviant els harmònics d’una nota que no es mou.</p><p>• Si el ritme són compassos regulars, una música sense pulsació fixa sembla un error.</p><p>Separar pot ser útil. Però abans pregunta’t qui ha fet la llista, amb quina música, i què hi falta.</p>`}];
 const LAB=STEPS.length;
 const LABF={face:1,strip:1,film:1,filmClick:1,z:'all',btns:['new','back','keep','zero'],reads:1,push:1,hold:1,plab:1,map:1,mapMode:1};

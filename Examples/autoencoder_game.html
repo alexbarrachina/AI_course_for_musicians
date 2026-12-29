@@ -373,6 +373,8 @@ h1{font-size:32px}
         <div class="col">
           <div class="card" id="mdecC"><h3>La imatge que genera el decoder</h3>
             <div class="dec"><div class="sq"><canvas id="mdec" role="img" aria-label="La imatge que genera el decoder amb els dos números de la creu"></canvas></div><p class="note mono" style="margin:0" id="mxy"></p></div></div>
+          <div class="card" id="msimC"><h3>La xifra de veritat més semblant</h3>
+            <div class="near"><canvas class="px" id="msim" width="28" height="28" role="img" aria-label="La xifra de veritat més semblant a la imatge generada"></canvas><p id="msimt"></p></div><p class="note" id="mread"></p></div>
           <div class="card lab">
             <div class="grp"><h3>Ressalta xifres</h3><div class="seg digs five" id="mhl" role="group" aria-label="Xifres ressaltades"></div></div>
             <div class="grp"><h3>Mostra</h3>
@@ -533,12 +535,12 @@ function read(y){   // the digit, and how sure the reader is (0 to 1)
 const READ={};   // digits read right after a trip through each code, in %, and with no trip at all (orig)
 for(const id of['orig',...SIZES]){let n=0;for(let k=0;k<NV;k++){const y=id==='orig'?img(k):decode(NETS[id],CODES[id].subarray(k*KOF[id],(k+1)*KOF[id]));if(read(y).d===VY[k])n++}READ[id]=Math.round(100*n/NV)}
 // What a drawing looks like. d: the digit that the reader sees; like: how much it looks like the most similar of the 1000 real digits, by the angle
-// between the two pictures, so that lighter ink does not count (1 = the same); clear: the reader is sure and the 20 darkest pixels are dark.
+// between the two pictures, so that lighter ink does not count (1 = the same); near: which one it is; p: how sure the reader is; clear: the reader is sure and the 20 darkest pixels are dark.
 const LIKE=.75,VN=new Float32Array(NV);for(let k=0;k<NV;k++)VN[k]=Math.sqrt(img(k).reduce((s,v)=>s+v*v,0));
 function look(y){
-  const yn=Math.sqrt(y.reduce((s,v)=>s+v*v,0)),r=read(y);let like=0;
-  for(let k=0;k<NV;k++){let s=0;const b=k*P1;for(let i=0;i<P1;i++)s+=y[i]*V[b+i];like=Math.max(like,s/yn/VN[k])}
-  return{d:r.d,like,clear:r.p>.6&&Float32Array.from(y).sort().slice(-20).reduce((s,v)=>s+v,0)/20>.75};
+  const yn=Math.sqrt(y.reduce((s,v)=>s+v*v,0)),r=read(y);let like=0,near=0;
+  for(let k=0;k<NV;k++){let s=0;const b=k*P1;for(let i=0;i<P1;i++)s+=y[i]*V[b+i];s/=yn*VN[k];if(s>like){like=s;near=k}}
+  return{d:r.d,p:r.p,like,near,clear:r.p>.6&&Float32Array.from(y).sort().slice(-20).reduce((s,v)=>s+v,0)/20>.75};
 }
 
 /* ---------------- the small network that the student trains: 784 → 64 → code → 64 → 784, mean squared error, Adam ---------------- */
@@ -881,9 +883,10 @@ const nstep=d=>{NZS.vi=(NZS.vi+d+NV)%NV;renderNoise()};
 $('nprev').addEventListener('click',()=>nstep(-1));$('nnext').addEventListener('click',()=>nstep(1));
 $('nrand').addEventListener('click',()=>{NZS.vi=Math.floor(randR()*NV);renderNoise()});
 
-/* ================= the 2-number map: round 3.1 ================= */
+/* ================= the 2-number map: level 3 ================= */
 const MNET=NETS.k2b,MC=CODES.k2b,NEAR_V=[-6,4,-4,6];   // the area with the vectors of the real digits
-const MP={view:NEAR_V.slice(),probe:[-1,1],hl:new Set(),cloud:true,tiles:false,input:false,stamps:[]};
+const MP={view:NEAR_V.slice(),probe:[-1,1],hl:new Set(),cloud:true,tiles:false,input:false,stamps:[],sim:null};   // sim: what the drawing at the cross looks like (round 3.2)
+const ODD=.7;   // below this likeness, a drawing looks like no digit
 function mapGeo(){const cv=$('map'),W=cv.clientWidth,H=cv.clientHeight,m={l:36,r:8,t:8,b:34},pw=W-m.l-m.r,ph=H-m.t-m.b,[x0,x1,y0,y1]=MP.view;
   return{m,pw,ph,sx:x=>m.l+(x-x0)/(x1-x0)*pw,sy:y=>m.t+(1-(y-y0)/(y1-y0))*ph,ix:px=>x0+(px-m.l)/pw*(x1-x0),iy:py=>y0+(1-(py-m.t)/ph)*(y1-y0)}}
 function ticks(a,b,n){const st=niceUp((b-a)/n),o=[];for(let v=Math.ceil(a/st)*st;v<=b+1e-9;v+=st)o.push(Math.round(v/st)*st);return o}
@@ -904,7 +907,7 @@ function spots(g,w){   // the real digits that fit on the map without covering e
   SPOT={key,a};return a;
 }
 function renderMap(){
-  const lab=Q.lv===LAB,tiles=lab&&MP.tiles,cloud=lab?MP.cloud:Q.solved||Q.phase==='ask';
+  const lab=Q.lv===LAB,tiles=lab&&MP.tiles,odd=!lab&&R()?.odd,cloud=lab?MP.cloud:odd||Q.solved||Q.phase==='ask';
   for(const b of $('mhl').children)b.setAttribute('aria-pressed',String(MP.hl.has(+b.dataset.k)));
   $('mcloud').checked=MP.cloud;$('mtiles').checked=MP.tiles;$('minput').checked=MP.input;
   $('map').setAttribute('aria-label','Mapa dels vectors de 2 números. Les fletxes del teclat mouen la creu; Retorn la deixa anar.');
@@ -920,7 +923,9 @@ function renderMap(){
     for(const p of spots(g,dw)){c.globalAlpha=hl&&!p.h?.3:1;c.drawImage(atlas(p.h?T.blue:T.ink),p.k%32*28,(p.k/32|0)*28,28,28,p.x-dw/2,p.y-dw/2,dw,dw)}
     c.globalAlpha=1;
   }
-  for(const p of MP.stamps){const w=Math.max(30,pw/14);c.drawImage(p.cv,sx(p.x)-w/2,sy(p.y)-w/2,w,w);c.strokeStyle=p.hit?T.green:T.axis;c.lineWidth=p.hit?2:1;c.strokeRect(sx(p.x)-w/2,sy(p.y)-w/2,w,w)}
+  for(const p of MP.stamps){   // whole, also next to the edge
+    const w=Math.max(30,pw/14),x=clampV(sx(p.x)-w/2,m.l+1,m.l+pw-w-1),y=clampV(sy(p.y)-w/2,m.t+1,m.t+ph-w-1);
+    c.drawImage(p.cv,x,y,w,w);c.strokeStyle=p.hit?T.green:T.axis;c.lineWidth=p.hit?2:1;c.strokeRect(x,y,w,w)}
   if(lab&&MP.input&&hasInk()){const ci=encode(MNET,SQ.src);c.lineWidth=3;c.strokeStyle=T.orange;c.beginPath();c.arc(sx(ci[0]),sy(ci[1]),10,0,7);c.stroke()}
   const px=sx(MP.probe[0]),py=sy(MP.probe[1]);
   c.strokeStyle=T.axis;c.lineWidth=1;c.setLineDash([4,4]);c.beginPath();c.moveTo(px,m.t);c.lineTo(px,m.t+ph);c.moveTo(m.l,py);c.lineTo(m.l+pw,py);c.stroke();c.setLineDash([]);
@@ -934,20 +939,30 @@ function renderMap(){
   c.font='13px '+FONT;c.textAlign='center';c.textBaseline='top';c.fillText('primer número del vector',m.l+pw/2,m.t+ph+18);
   c.save();c.translate(7,m.t+ph/2);c.rotate(-Math.PI/2);c.textBaseline='middle';c.fillText('segon número',0,0);c.restore();
   // what the decoder draws at the cross
-  drawBig($('mdec'),decode(MNET,MP.probe));$('mxy').innerHTML=`primer número: <b>${neg(MP.probe[0].toFixed(2))}</b><br>segon número: <b>${neg(MP.probe[1].toFixed(2))}</b>`;
+  const y=decode(MNET,MP.probe);drawBig($('mdec'),y);$('mxy').innerHTML=`primer número: <b>${neg(MP.probe[0].toFixed(2))}</b><br>segon número: <b>${neg(MP.probe[1].toFixed(2))}</b>`;
+  $('msimC').hidden=!odd;
+  if(odd){   // while the student searches, the most similar real digit is shown only when the cross is let go
+    if(Q.phase!=='main')MP.sim=look(y);
+    const q=MP.sim;paint($('msim'),q?img(q.near):new Float32Array(P1));
+    $('msimt').innerHTML=q?`Un ${VY[q.near]}. Semblança: <b>${q.like.toFixed(2)}</b><br>1 = iguals, 0 = cap traç en comú`:'Deixa anar la creu i la busquem entre les 1000.';
+    $('mread').textContent=Q.solved?`Una altra xarxa, entrenada per llegir xifres, hi veu un ${q.d}, amb ${sure(q.p)} de seguretat.`:'';
+  }
   if(lab){let b=0,bd=1e30;for(let k=0;k<NV;k++){const d=(MC[2*k]-MP.probe[0])**2+(MC[2*k+1]-MP.probe[1])**2;if(d<bd){bd=d;b=k}}
     paint($('mnear'),img(b));paint($('mnearr'),run(MNET,img(b)).y);$('mneart').textContent=`Un ${VY[b]}, i com torna després de passar per 2 números.`}
 }
-function drop(){   // the cross is let go: round 3.1 keeps the drawing on the map
+const sure=p=>p>.99?'més d’un 99%':`un ${Math.round(100*p)}%`;
+const away=(x,y,not=-1)=>{let m=1/0;for(let k=0;k<NV;k++)if(k!==not)m=Math.min(m,Math.hypot(MC[2*k]-x,MC[2*k+1]-y));return m};   // from a point of the map to the nearest real digit
+function drop(){   // the cross is let go: level 3 keeps the drawing on the map
   if(Q.lv===LAB||Q.solved||Q.phase!=='main')return;
   const y=decode(MNET,MP.probe),q=look(y),d=q.like>LIKE&&q.clear?q.d:null;
-  Q.r.now=d;const hit=[0,1,2,7].includes(d)&&!Q.r.done[[0,1,2,7].indexOf(d)];
+  Q.r.now=d;MP.sim=q;const odd=R().odd,hit=odd?q.like<ODD:[0,1,2,7].includes(d)&&!Q.r.done[[0,1,2,7].indexOf(d)];
+  if(odd&&hit)Q.r.found={at:`(${MP.probe.map(v=>neg(v.toFixed(2))).join(', ')})`,far:away(...MP.probe),q};
   MP.stamps.push({x:MP.probe[0],y:MP.probe[1],cv:thumb(y,''),hit});moved();renderMap();
 }
 const clampV=(v,a,b)=>Math.max(a,Math.min(b,v));
 let mdrag=false,rafM=0;const liveMap=()=>{if(!rafM)rafM=requestAnimationFrame(()=>{rafM=0;renderMap()})};
 const mapPos=e=>{const r=$('map').getBoundingClientRect(),g=mapGeo();return[g.ix(e.clientX-r.left),g.iy(e.clientY-r.top)]};
-function moveTo(x,y){const[x0,x1,y0,y1]=MP.view;x=clampV(x,x0,x1);y=clampV(y,y0,y1);MP.probe=[x,y];liveMap()}
+function moveTo(x,y){const[x0,x1,y0,y1]=MP.view;x=clampV(x,x0,x1);y=clampV(y,y0,y1);MP.probe=[x,y];if(Q.phase==='main')MP.sim=null;liveMap()}
 $('map').addEventListener('pointerdown',e=>{e.preventDefault();echo();$('map').focus({preventScroll:true});try{$('map').setPointerCapture(e.pointerId)}catch(_){}
   mdrag=true;moveTo(...mapPos(e))});
 $('map').addEventListener('pointermove',e=>{if(mdrag)moveTo(...mapPos(e))});
@@ -1131,16 +1146,27 @@ const LV=[
    no:i=>i===0?'Totes dues xarxes reben la mateixa imatge, i l’altra només en treu taques.':'No les havia vist mai: cap de les 1000 xifres del joc no és a l’entrenament.'},
   win:()=>`Les imatges amb soroll tenen una diferència de ${f3(nAvg())} amb les originals. La xarxa entrenada amb soroll la deixa en ${f3(nAvg('d50'))}, i l’altra, en ${f3(nAvg('k50'))}. Totes dues tenen la mateixa mida: només canvia el que van veure entrenant. Ara puja el soroll: com menys es veu, més traços s’ha d’inventar la xarxa, i més vegades s’equivoca.`}]},
 {name:'Només el decoder',
- teach:'El decoder sol ja és un <b>generador</b>: li dones un vector latent i en fa una imatge. Vectors propers donen imatges semblants, i d’una xifra a l’altra es passa a poc a poc. Però no serveix qualsevol vector. Els de les dades de veritat no omplen tot el latent space: es reparteixen d’una manera concreta, la seva <b>distribució</b>. El decoder només ha practicat allà, i només allà en pots esperar bones imatges.',
+ teach:'El decoder sol ja és un <b>generador</b>: li dones un vector latent i en fa una imatge. Vectors propers donen imatges semblants. Però el decoder només és de fiar on ha practicat, és a dir, dins de la distribució de les dades. Un vector de fora és <b>out of distribution</b> (fora de la distribució): la xarxa respon igualment, sense avisar, i el que genera pot no existir. Passa amb qualsevol xarxa neuronal quan rep dades molt diferents de les de l’entrenament.',
  rounds:[
  {view:'map',story:'Traiem l’encoder i ens quedem només el decoder. Ja no hi entra cap imatge: el vector latent el tries tu. Fem servir la xarxa amb un latent space de 2 números, perquè així cada vector és un punt d’un mapa.',
   init(){F={};Object.assign(MP,{view:NEAR_V.slice(),probe:[-1,1],stamps:[]});MP.hl.clear()},
   task:'Mou la creu i mira què genera el decoder. Deixa-la anar quan hagis trobat cada una d’aquestes xifres:',target:14,anyOrder:true,
   goals:[0,1,2,7].map(d=>({t:`Un ${d}`,ok:()=>Q.r.now===d,win:()=>`Un ${d}: vector (${neg(MP.probe[0].toFixed(1))}, ${neg(MP.probe[1].toFixed(1))})`})),
   hint:'Al mig del mapa les xifres es barregen. Prova a prop de les vores: a dalt, a baix, a l’esquerra i a la dreta.',hintAt:6,
-  ask:{q:'Ara el mapa mostra xifres de veritat, cada una al punt on la posa l’encoder. Porta la creu a la cantonada de dalt a la dreta: la imatge hi surt trencada, a trossos. Per què?',choices:['Perquè hi cauen moltes xifres diferents, i es barregen','Perquè el decoder no ha practicat mai en aquell lloc','Perquè 2 números són massa pocs per generar una xifra clara'],right:1,
-   no:i=>i===0?'Mira la cantonada: no hi ha cap xifra. On es barregen és al mig, i allà les imatges surten borroses, però no trencades.':'Les quatre xifres que has trobat també surten de 2 números.'},
-  win:()=>`Has trobat les quatre xifres en ${Q.moves} parades. A la cantonada de dalt a la dreta no hi cau cap de les 1000 xifres de veritat. On gairebé tot són 1, la imatge surt nítida; al mig, on es barregen xifres diferents, surt borrosa. Continua movent la creu i compara cada imatge amb les xifres que té a prop.`}]},
+  ask:{q:'Ara el mapa mostra xifres de veritat, cada una al punt on la posa l’encoder. Porta la creu cap a (−1, −1.5): la imatge hi surt borrosa. Per què?',choices:['Perquè les xifres de veritat d’aquella zona també són borroses','Perquè hi cauen xifres diferents, i el decoder en fa una barreja','Perquè aquell punt és lluny d’on cauen les xifres de veritat'],right:1,
+   no:i=>i===0?'Mira-les al mapa: els traços són nets.':'Mira el mapa: n’hi ha per tots els costats.'},
+  win:()=>{const c=new Set;let n=0;for(let k=0;k<NV;k++)if(Math.hypot(MC[2*k]+1,MC[2*k+1]+1.5)<.5){n++;c.add(VY[k])}
+   return`Has trobat les quatre xifres en ${Q.moves} parades. Al voltant de (−1, −1.5), a menys de 0.5, hi cauen ${n} xifres de veritat: ${[...c].sort().join(', ').replace(/, (\d)$/,' i $1')} barrejats. On gairebé tot són 1, en canvi, la imatge surt nítida. Continua movent la creu i compara cada imatge amb les xifres que té a prop.`}},
+ {view:'map',odd:true,story:'Continuem amb el mateix mapa. La manera com s’hi reparteixen les xifres de veritat és la seva <b>distribució</b>. El decoder accepta qualsevol vector i sempre genera una imatge. Però, sempre surt una xifra?',
+  init(){F={};Object.assign(MP,{view:NEAR_V.slice(),probe:[-1,1],stamps:[],sim:null});MP.hl.clear()},
+  task:'Troba un punt on la imatge no s’assembli a cap xifra. Abans de moure la creu, mira el mapa i pensa on pot ser.',target:4,
+  goals:[{t:`Una semblança de menys de ${ODD} amb totes les 1000 xifres de veritat.`,ok:()=>MP.sim?.like<ODD,win:()=>`Al punt ${Q.r.found.at}, la semblança més alta és ${MP.sim.like.toFixed(2)}.`}],
+  miss:()=>`Encara s’assembla a un ${VY[MP.sim.near]} de veritat: semblança ${MP.sim.like.toFixed(2)}.`,
+  hint:'El decoder ha practicat amb xifres com les del mapa. On no n’hi cau cap? Hi ha més d’una zona així: prova-les.',
+  ask:{q:()=>`Al punt ${Q.r.found.at} surt una cosa que no és cap xifra. Per què?`,choices:['Perquè hi cauen moltes xifres diferents, i es barregen','Perquè 2 números són massa pocs per generar una xifra','Perquè el decoder gairebé no ha practicat en aquell lloc'],right:2,
+   no:i=>i===0?'Mira quines xifres de veritat té a prop aquest punt. On es barregen és al mig del mapa.':'Les quatre xifres de la ronda anterior també surten de 2 números.'},
+  win:()=>{const f=Q.r.found,d=[...Array(NV).keys()].map(k=>away(MC[2*k],MC[2*k+1],k)).sort((a,b)=>a-b)[NV/2];
+   return`El punt ${f.at} és a ${f.far.toFixed(2)} de la xifra de veritat més propera. Les de veritat solen tenir-ne una altra a ${d.toFixed(2)}. El decoder no avisa. Una altra xarxa, entrenada per llegir xifres, tampoc: hi veu un ${f.q.d}, amb ${sure(f.q.p)} de seguretat. Prova altres zones buides: a vegades també hi surt una xifra ben feta.`}}]},
 {name:'Genera xifres noves',
  teach:'Si sumes una mica d’atzar al vector latent d’una imatge, el decoder en fa <b>variacions</b>. Igual es fan variacions d’una melodia o d’un so. Per a una imatge del tot nova cal un vector nou: a l’atzar, però amb la mateixa distribució que els de veritat. D’això se’n diu <b>sampling</b>. Un autoencoder normal no controla on cauen els vectors: cal mirar-ho després, com hem fet aquí. Una variant, el <b>VAE</b> (variational autoencoder), s’entrena perquè caiguin en una zona coneguda, i llavors n’hi ha prou amb triar números a l’atzar.',
  rounds:[
@@ -1233,7 +1259,7 @@ function mission(){
   if(end){M.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${l.teach}</p><div class="btns"><button class="primary" id="next">${Q.lv<MAIN-1?'Nivell següent':'Obre el laboratori lliure'}</button>${Q.lv===MAIN-1?'<button id="deep">Per aprofundir</button>':''}<button id="again">Torna a jugar aquest ${Q.lv<MAIN?'nivell':'repte'}</button></div>`;return}
   const choices=({choices:c,ord},st)=>`<div class="pick">${inOrder(c.map((t,i)=>`<button data-c="${i}" class="${st[i]||''}" ${st[i]?'disabled':''}>${t}</button>`),ord).join('')}</div>`;
   const body=Q.phase==='pre'?`<p class="task">${r.pre.q}</p>${choices(r.pre,[])}`
-    :Q.phase==='ask'?`<p class="task">${r.ask.q}</p>${Q.solved?'':choices(r.ask,Q.st)}`
+    :Q.phase==='ask'?`<p class="task">${val(r.ask.q)}</p>${Q.solved?'':choices(r.ask,Q.st)}`
     :`<p class="task">${val(r.task)}</p>${goals(r)}`;
   const canHint=r.hint&&!Q.solved&&!busy&&Q.phase==='main'&&(r.hintNow||Q.tries>=(r.hintAt||1));
   M.innerHTML=`${head}<div class="band">${band()}</div><p>${Q.story}</p>${body}${fb}${Q.showHint&&!Q.solved&&Q.phase==='main'?`<div class="fb"><b class="t">Pista</b>${val(r.hint)}</div>`:''}<div class="btns">${Q.solved?'<button class="primary" id="next">Ronda següent</button>':`${canHint&&!Q.showHint?'<button id="hintb">Mostra una pista</button>':''}<button id="redo" ${busy?'disabled':''}>Torna a començar la ronda</button>`}</div>`;

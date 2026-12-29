@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tot va lligat</title>
-<meta name="claude:search" content="Un recorregut guiat, pas a pas i en català, pel latent space d’un generador de cares. Un decoder dibuixa una cara inventada a partir de 16 números. L’estudiant mou un sol número i veu que canvien moltes coses alhora (entanglement), llegeix un mapa de sliders contra etiquetes, fabrica un slider d’ulleres i veu per què arrossega la barba i el gènere (biaix de les dades), i finalment troba un camí que afegeix ulleres i res més.">
+<meta name="claude:search" content="Un recorregut guiat, pas a pas i en català, pel latent space d’un generador de cares. Un decoder dibuixa una cara inventada a partir de 16 números. L’estudiant mou un sol número i veu que canvien moltes coses alhora (entanglement), llegeix un mapa de sliders contra etiquetes, fabrica un slider d’ulleres i veu per què arrossega la barba i el gènere (biaix de les dades), troba un camí que afegeix ulleres i res més, i acaba amb un avís: qui tria les etiquetes també hi posa el seu biaix, en les cares i en la música.">
 <style>
 /* Same family as latent_space_faces.html (the parts) and the course games (the mission card, the level buttons).
    A guided tour, not a game: one step at a time, only the controls that step needs, no stars.
@@ -62,7 +62,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .band i{font-style:normal}
 
 /* the steps and the mission card */
-.levels{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:0 0 16px}
+.levels{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin:0 0 16px}
 .levels button{text-align:left;line-height:1.25;padding:8px 12px}
 .levels button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .levels b{display:block;font-weight:600}
@@ -166,7 +166,7 @@ pre{overflow-x:auto;background:var(--neutral);border-radius:8px;padding:12px 14p
 
 @media (max-width:1199px){
 .game{grid-template-columns:minmax(0,1fr)}
-.levels{grid-template-columns:repeat(3,minmax(0,1fr))}
+.levels{grid-template-columns:repeat(4,minmax(0,1fr))}
 .map{grid-template-columns:36px repeat(13,minmax(44px,1fr)) 58px;min-width:694px;font-size:12px}.map button,.map .ct{font-size:12px}.map .h{padding:0 0 4px}
 }
 @media (max-width:899px){.head{grid-template-columns:minmax(0,1fr)}}
@@ -526,7 +526,8 @@ const PARTS=[
   {name:'Una cara de 16 números',teach:'Qualsevol combinació de 16 números és una cara, i números propers donen cares semblants. El latent space és un espai continu ple de cares.'},
   {name:'Un slider, moltes coses',teach:'Un sol número del latent code canvia moltes coses alhora: això és l’entanglement. I el que canvia depèn de la cara de què parteixes, perquè el decoder no és lineal.'},
   {name:'On són les ulleres?',teach:'Cap slider no és el de les ulleres: totes les files del mapa mouen diverses etiquetes. Ningú no va demanar a la xarxa un número per a cada cosa.'},
-  {name:'Un slider fet a mida',teach:'Una direcció fixa cap a les ulleres també arrossega el que les acompanya a les fotos d’entrenament, com home i barba: un model repeteix els hàbits de les seves dades. Buscant un camí per a cada cara, sí que es poden afegir ulleres i res més.'}];
+  {name:'Un slider fet a mida',teach:'Una direcció fixa cap a les ulleres també arrossega el que les acompanya a les fotos d’entrenament, com home i barba: un model repeteix els hàbits de les seves dades. Buscant un camí per a cada cara, sí que es poden afegir ulleres i res més.'},
+  {name:'Qui tria les etiquetes?',teach:'Per separar propietats, algú ha de decidir abans quines compten i on comença i acaba cadascuna. Aquesta tria també és un biaix: el que no és a la llista pot canviar o perdre’s sense que cap mesura ho digui. Passa amb les cares i passa amb la música.'}];
 
 const STEPS=[
 {part:0,title:'Què entra i què surt',
@@ -642,7 +643,23 @@ const STEPS=[
    win:()=>`Ulleres: ${P(Q.r.w.a[0])}% → ${P(Q.r.w.b[0])}%.`}],
  win:()=>{const{a,b,t,base,dz}=Q.r.w,c=changed(a,b,0),mv=dz.filter(v=>v>.024).length,mx=Math.ceil(10*Math.max(...dz))/10,yes=b[0]>=.5&&!c.length;
   const before=changed(a,read(decode(Float32Array.from(base,(v,k)=>clamp(v+t*META.dir[0][k])))),0).length;   // the fixed direction of the step before, pushed as far
-  return `<p>${said(yes?0:1,yes?', però sí que pot':'')}</p><p>Les ulleres passen de ${P(a[0])}% a ${P(b[0])}%, i ${c.length?`només ${list(c.map(chg))} ${c.length>1?'canvien':'canvia'}`:'cap altra etiqueta no canvia'} 10 punts o més. Amb la direcció fixa del pas anterior, empesa fins al mateix punt, en canvien ${before}. Igualment es mouen ${mv} dels 16 números, cadascun ${mx.toFixed(1)} o menys.</p><p>Així que el latent space sí que conté «aquesta cara amb ulleres». Només que no és al llarg de cap slider ni de cap direcció fixa. El camí només serveix des d’aquesta cara: per a una altra, la pàgina ha de tornar a buscar, i no sempre se’n surt. En 137 cares de prova va funcionar en 55, comprovat amb una altra xarxa que no havia participat en la cerca.</p><p>Alguns models, com el <b>β-VAE</b>, s’entrenen des del principi perquè cada slider faci una sola cosa.</p>`}}];
+  return `<p>${said(yes?0:1,yes?', però sí que pot':'')}</p><p>Les ulleres passen de ${P(a[0])}% a ${P(b[0])}%, i ${c.length?`només ${list(c.map(chg))} ${c.length>1?'canvien':'canvia'}`:'cap altra etiqueta no canvia'} 10 punts o més. Amb la direcció fixa del pas anterior, empesa fins al mateix punt, en canvien ${before}. Igualment es mouen ${mv} dels 16 números, cadascun ${mx.toFixed(1)} o menys.</p><p>Així que el latent space sí que conté «aquesta cara amb ulleres». Només que no és al llarg de cap slider ni de cap direcció fixa. El camí només serveix des d’aquesta cara: per a una altra, la pàgina ha de tornar a buscar, i no sempre se’n surt. En 137 cares de prova va funcionar en 55, comprovat amb una altra xarxa que no havia participat en la cerca.</p><p>Alguns models, com el <b>β-VAE</b>, s’entrenen des del principi perquè cada slider faci una sola cosa.</p>`}},
+
+{part:5,title:'I qui decideix què compta?',
+ init(){setStart([-.36,.7,1.35,.8,-.02,-.07,-.76,.17,.89,-.6,-.24,.73,.09,.61,1.43,-.37]);S.sel=-1;S.lab=12;$('plab').value=12},
+ F:()=>({face:1,strip:1,reads:1,push:1,hold:Q.r.done&&!!Q.r.done[0]}),
+ story:`<p>Per afegir «ulleres i res més», primer algú va haver de dir què era «res més»: una llista de 13 etiquetes. Aquesta llista no surt de la xarxa. La van triar persones.</p><p>També van decidir què vol dir cada etiqueta. Per a «Home», algú va mirar cada foto i va posar sí o no, sense cap altra opció. Ara el slider mou aquesta etiqueta.</p>`,
+ task:'Fes que la cara deixi de semblar d’home, i mira què entén el model per «dona».',
+ goals:[
+  {t:'Porta «Menys ← → Més» fins a −3 o més avall.',ok:()=>{if(S.hold||S.t>-2.95)return false;Q.r.w={a:p0.slice(),b:p.slice()};return true},
+   win:()=>`Home: ${P(Q.r.w.a[12])}% → ${P(Q.r.w.b[12])}%. Pintallavis: ${P(Q.r.w.a[10])}% → ${P(Q.r.w.b[10])}%.`},
+  {t:'Ara marca «Fixa les altres etiquetes».',ok:()=>S.hold},
+  {t:'Porta el slider fins al final, a −4, i espera que acabi de buscar.',
+   ok:()=>{if(!S.hold||!path||S.t>-3.95)return false;Q.r.h={a:p0.slice(),b:p.slice(),pix:P(lastCh)};return true},
+   win:()=>`Home: ${P(Q.r.h.a[12])}% → ${P(Q.r.h.b[12])}%. Pintallavis: ${P(Q.r.h.a[10])}% → ${P(Q.r.h.b[10])}%.`}],
+ ask:{q:'Compara «Ara» amb el punt de partida. Quin canvi no surt a cap barra?',choices:['La barba','El to de la pell','Cap: les barres ho recullen tot'],right:1,
+  no:i=>i===0?`La barba sí que té una barra: ${P(Q.r.h.a[7])}% → ${P(Q.r.h.b[7])}%.`:`Ha canviat el ${Q.r.h.pix}% dels píxels. Mira les dues cares de costat i busca-hi un canvi gran que no sigui a la llista d’etiquetes.`},
+ win:()=>`<p><b>El que no té etiqueta canvia sense avisar.</b> La pell s’ha enfosquit molt, i cap barra no ho diu. La pàgina només vigila les 13 etiquetes de la llista, i el to de la pell no hi és.</p><p><b>Les etiquetes tampoc no són neutres.</b> Sense fixar res, «menys home» ha volgut dir una dona molt concreta. Ho hem provat amb 1600 cares: el 94% de les dones que en surten són joves i porten pintallavis. És la dona normativa de les fotos i de qui les va etiquetar, no totes les dones. I qui no encaixa en un sí o un no, no té lloc en aquesta etiqueta.</p><p><b>Amb la música passa el mateix.</b> Imagina un model que separa altura, timbre i ritme. Sembla neutre, però depèn de com definim cada cosa:</p><p>• Si l’altura són 12 notes per octava, es perden els intervals del maqam àrab que cauen entre dues tecles del piano.</p><p>• Si altura i timbre han d’anar separats, no sabem on posar el cant difònic: la melodia es fa canviant els harmònics d’una nota que no es mou.</p><p>• Si el ritme són compassos regulars, una música sense pulsació fixa sembla un error.</p><p>Separar pot ser útil. Però abans pregunta’t qui ha fet la llista, amb quina música, i què hi falta.</p>`}];
 const LAB=STEPS.length;
 const LABF={face:1,strip:1,film:1,filmClick:1,z:'all',btns:['new','back','keep','zero'],reads:1,push:1,hold:1,plab:1,map:1,mapMode:1};
 const Q={i:0,phase:'main',solved:false,fb:null,guess:null,st:[],r:{}};

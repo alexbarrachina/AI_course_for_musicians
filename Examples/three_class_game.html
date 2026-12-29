@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Qui toca?</title>
-<meta name="claude:search" content="Un joc de tres nivells sobre una xarxa neuronal que classifica notes en tres classes: violoncel, flauta o guitarra. Els alumnes mouen les tres sortides i veuen què en fa softmax, reparteixen el pla en tres territoris, retallen la xarxa i col·loquen els plecs d’una hidden layer. Cada nivell dona fins a tres estrelles. Inclou dues situacions extra, un laboratori lliure amb confusion matrix i corbes, i so. In Catalan: three-class classifier game, softmax, hidden units, ReLU.">
+<meta name="claude:search" content="Un joc de tres nivells sobre una xarxa neuronal que classifica notes en tres classes: violoncel, flauta o guitarra. Els alumnes dibuixen la corba de softmax, reparteixen el pla en tres territoris, retallen la xarxa i col·loquen les línies d’una hidden layer. Cada nivell dona fins a tres estrelles. Inclou dues situacions extra, un laboratori lliure amb confusion matrix i corbes, i so. In Catalan: three-class classifier game, softmax, hidden units, ReLU.">
 <style>
 /* Same family as perceptron_game.html: same colour tokens, mission card, scoreboard, one big plane, readouts beside it.
-   New here: three instruments, a desk with the three outputs, labels that share out the plane, folds of a hidden layer.
+   New here: three instruments, the softmax curve, labels that share out the plane, a network drawn with what each unit sees.
    LAYOUT laptop: mission and controls | scoreboard and plane | network, softmax and curves; 720px: mission, then plane | controls; phone: one column */
-:root{color-scheme:light;--bg:#faf9f5;--card:#ffffff;--ink:#1a1a1a;--muted:#666666;--border:rgba(11,11,11,.12);--neutral:#f0eee6;--grid:#e6e3da;--axis:#b5b5b5;--blue:#257de0;--orange:#f47230;--violet:#7c4dcc;--bink:#1d64b8;--oink:#b9481a;--vink:#6a3dbb;--red:#c93a3b;--green:#008a17;--gold:#966300}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1f1e1d;--card:#262624;--ink:#efefef;--muted:#a3a3a3;--border:rgba(255,255,255,.12);--neutral:#30302e;--grid:#353533;--axis:#5a5a58;--blue:#4b9cf0;--orange:#ef7a3c;--violet:#a98bf0;--bink:#7ab6f5;--oink:#f39a66;--vink:#c0a6f5;--red:#eb6263;--green:#2fbf47;--gold:#f0b93a}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#1f1e1d;--card:#262624;--ink:#efefef;--muted:#a3a3a3;--border:rgba(255,255,255,.12);--neutral:#30302e;--grid:#353533;--axis:#5a5a58;--blue:#4b9cf0;--orange:#ef7a3c;--violet:#a98bf0;--bink:#7ab6f5;--oink:#f39a66;--vink:#c0a6f5;--red:#eb6263;--green:#2fbf47;--gold:#f0b93a}
+:root{color-scheme:light;--bg:#faf9f5;--card:#ffffff;--ink:#1a1a1a;--muted:#666666;--border:rgba(11,11,11,.12);--neutral:#f0eee6;--grid:#e6e3da;--axis:#b5b5b5;--blue:#257de0;--orange:#f47230;--violet:#7c4dcc;--bink:#1d64b8;--oink:#b9481a;--vink:#6a3dbb;--red:#c93a3b;--green:#008a17;--gold:#966300;--lit:#f5b800}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1f1e1d;--card:#262624;--ink:#efefef;--muted:#a3a3a3;--border:rgba(255,255,255,.12);--neutral:#30302e;--grid:#353533;--axis:#5a5a58;--blue:#4b9cf0;--orange:#ef7a3c;--violet:#a98bf0;--bink:#7ab6f5;--oink:#f39a66;--vink:#c0a6f5;--red:#eb6263;--green:#2fbf47;--gold:#f0b93a;--lit:#f0b93a}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1f1e1d;--card:#262624;--ink:#efefef;--muted:#a3a3a3;--border:rgba(255,255,255,.12);--neutral:#30302e;--grid:#353533;--axis:#5a5a58;--blue:#4b9cf0;--orange:#ef7a3c;--violet:#a98bf0;--bink:#7ab6f5;--oink:#f39a66;--vink:#c0a6f5;--red:#eb6263;--green:#2fbf47;--gold:#f0b93a;--lit:#f0b93a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
@@ -83,15 +83,21 @@ button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visi
 .ring{width:13px;height:13px;border-radius:50%;border:2px solid var(--red)}
 .sw{width:18px;border-top:2px dashed var(--ink)}
 
-.ch{padding:14px 0;border-bottom:1px solid var(--border)}
+.ch{padding:10px 0 4px;border-bottom:1px solid var(--border)}
 .ch:first-child{padding-top:0}
 .chh{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .chh b{font-size:18px;font-weight:600}
 .chh output{font-size:28px;font-weight:600;line-height:1.1}
-.vu{height:26px;border-radius:5px;background:var(--neutral);overflow:hidden;margin:6px 0 4px}
-.vu i{display:block;height:100%;border-radius:5px}
-.chz{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;align-items:center}
+.sgw{position:relative;height:320px}
+.sgw canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:ew-resize}
+.share{display:flex;height:30px;border-radius:5px;overflow:hidden;background:var(--neutral)}
+.share i{display:block;height:100%}
+.dgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:20px;align-items:start}
+.chz{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:12px;align-items:center}
 .chz span{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-align:right;white-space:nowrap}
+.chz input{height:44px}
+.off{opacity:.5}
+#nc{display:block;width:100%;max-width:460px;margin:0 auto}
 
 .grp{padding:4px 0 12px;border-bottom:1px solid var(--border)}
 .grp:last-child,.grp.end{border-bottom:0;padding-bottom:0}
@@ -173,8 +179,8 @@ h1{font-size:32px}
 .stat{padding:5px 10px}
 .stat .v{font-size:20px}
 .learnt,.sits{grid-template-columns:minmax(0,1fr)}
-.chz{grid-template-columns:minmax(0,1fr);gap:0}
-.chz span{text-align:left}
+.dgrid{grid-template-columns:minmax(0,1fr);gap:12px}
+.sgw{height:230px}
 .ohead .seg{min-width:0;width:100%}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -199,10 +205,25 @@ h1{font-size:32px}
       <p class="msg" id="msg" aria-live="polite"></p>
     </div>
     <div class="card" id="desk">
-      <div id="chs"></div>
-      <div class="fwd" id="dsum"></div>
-      <div class="btns" style="margin-top:12px"><button id="zup">+1 a totes tres</button><button id="zdn">−1 a totes tres</button><button id="hear">Escolta la barreja</button></div>
-      <p class="note">La barreja fa sonar el violoncel, la flauta i la guitarra, l’un rere l’altre. Cada instrument sona tan fort com la seva probabilitat.</p>
+      <h3 id="sgt"></h3>
+      <div class="dgrid">
+        <div>
+          <div class="sgw"><canvas id="sg" role="img"></canvas></div>
+          <p class="cap">Com es reparteix el 100% ara mateix</p>
+          <div class="share" id="share"></div>
+        </div>
+        <div>
+          <div id="chs"></div>
+          <div class="btns" style="margin-top:12px"><button id="hear">Escolta el repartiment</button></div>
+          <p class="note">Sonen els tres instruments, l’un rere l’altre: cadascun, tan fort com la seva probabilitat.</p>
+        </div>
+      </div>
+      <details><summary>Com ho calcula softmax</summary>
+        <p>Eleva e a cada z, i així tots els números són positius. Després divideix cada un per la suma de tots tres.</p>
+        <div class="fwd" id="dsum"></div>
+        <div class="btns" style="margin-top:12px"><button id="zup">+1 a totes tres</button><button id="zdn">−1 a totes tres</button></div>
+        <p class="note">Quan resolguis la ronda, prova aquests botons: si les tres z canvien igual, el repartiment no es mou.</p>
+      </details>
     </div>
     <div class="card pcard" id="pcard">
       <p class="hint"><b>x₁ = pitch, x₂ = loudness.</b> <span id="tip"></span></p>
@@ -212,7 +233,7 @@ h1{font-size:32px}
         <span><i class="sq"></i><span id="lg1"></span></span>
         <span><i class="tri"></i><span id="lg2"></span></span>
         <span><i class="ring"></i>Resposta incorrecta</span>
-        <span id="lgf"><i class="sw"></i>Plec d’un hidden unit</span>
+        <span id="lgf"><i class="sw"></i>Línia d’un hidden unit</span>
         <span>Color de fons: la resposta, més intens = més segura</span>
       </div>
     </div>
@@ -234,9 +255,9 @@ h1{font-size:32px}
       <table class="runs" id="runs"></table>
     </div>
     <div class="grp" id="gf">
-      <h3>Els teus plecs</h3>
-      <div class="btns"><button id="fadd">Afegeix un plec</button><button id="fdel">Treu un plec</button></div>
-      <p class="note">Cada plec és un hidden unit. La recta passa pel cercle amb número, i la fletxa apunta cap al costat on creix.</p>
+      <h3>Els teus hidden units</h3>
+      <div class="btns"><button id="fadd">Afegeix un hidden unit</button><button id="fdel">Treu un hidden unit</button></div>
+      <p class="note">Cada hidden unit té una línia, que passa pel cercle amb número. La fletxa apunta cap al costat on s’encén.</p>
     </div>
     <div class="grp" id="gt">
       <h3>Entrenament</h3>
@@ -258,6 +279,7 @@ h1{font-size:32px}
     <div class="card" id="cnet">
       <h3 id="neth">La xarxa</h3>
       <svg id="arch" viewBox="0 0 320 128" role="img" aria-label="Esquema de la xarxa: dues entrades, els hidden units i tres sortides"></svg>
+      <canvas id="nc" role="img"></canvas>
       <p class="note" id="archt"></p>
       <div class="fwd" id="lin"></div>
     </div>
@@ -505,22 +527,28 @@ function confirmSize(min){
   if(!S.epoch){bad('Encara no has entrenat aquesta xarxa. Prem «Entrena aquesta xarxa» i després confirma-la.',true);mission();return}
   const a=stats().acc;
   if(a<GOAL){bad(`Aquesta xarxa es queda al ${pct(a)}, i ha d’arribar al ${GOAL}%.`);mission()}
-  else if(S.H!==min){bad(`Arriba al ${GOAL}%, però hi ha una xarxa amb menys números que també hi arriba.`);mission()}
+  else if(S.H!==min){bad(`Arriba al ${GOAL}%, però hi ha una xarxa amb menys paràmetres que també hi arriba.`);mission()}
   else solve(val(R().win),'És la més petita');
 }
+const outer=()=>S.pts.findIndex(p=>p.c===2&&p.x>6); // a note that lights up a hidden unit from the start
+const ZM=8,mid=p=>p>=.45&&p<=.55; // the z sliders go from -ZM to ZM
 const inOrder=(h,o)=>o?o.map(i=>h[i]):h; // answers on screen in the order o; pick, right and no keep the index of the list
 const LV=[
 {name:'Tres sortides, un 100%',
- teach:'Softmax eleva e a cada z i reparteix el 100% en proporció. Com que l’exponencial creix molt de pressa, uns quants punts d’avantatge ja donen una probabilitat propera al 100%. Només compten les diferències: sumar el mateix número a les tres sortides no canvia res. Per això, al mig d’un territori una sortida guanya de molt i la xarxa està segura. A la frontera entre dos instruments hi ha dues sortides iguals, i cadascun rep al voltant del 50%. On es troben els tres territoris, les tres sortides són iguals i cada instrument rep al voltant del 33%.',
+ teach:'Softmax agafa tres números qualssevol i en fa un repartiment del 100%. La seva corba té forma de S: quan una z guanya de molt, s’acosta al 100%, i quan perd de molt, s’acosta al 0%. El que compta és l’avantatge sobre les altres dues. Per això, al mig d’un territori una sortida guanya de molt i la xarxa està segura. A la frontera entre dos instruments hi ha dues sortides iguals, i cadascun rep al voltant del 50%. On es troben els tres territoris, les tres sortides són iguals i cada instrument rep al voltant del 33%.',
  rounds:[
- {mode:'desk',story:'La xarxa escolta una nota i dona tres números, un per instrument: les sortides <b>z</b> (logits). Poden ser positives o negatives. <b>Softmax</b> les converteix en tres probabilitats que sumen 100%, i la més gran és la resposta.',
-  task:'Aquesta vegada la xarxa ets tu. Mou les tres z i aconsegueix, en l’ordre que vulguis:',
-  init(){base();S.z=[.4,.9,-.3];Q.data={done:[0,0,0]}},
+ {mode:'desk',story:'La xarxa escolta una nota i dona un número a cada instrument: la seva sortida, <b>z</b>. Una z alta vol dir «crec que és aquest». Però si la flauta té una z de 2, la xarxa n’està segura o no? Per saber-ho, <b>softmax</b> converteix les tres z en probabilitats.',
+  task:'Fes tu de xarxa i descobreix què fa softmax:',
+  init(){base();S.z=[0,-ZM,-1];S.ax=1;Q.data={done:[0,0,0],seen:[-ZM,-ZM]}},
   goals:[
-   {t:'La flauta, amb més del 99%.',ok:()=>soft(S.z)[1]>.99,win:()=>`<b>N’hi ha prou amb uns quants punts d’avantatge.</b> La z de la flauta supera la segona en ${num(S.z[1]-Math.max(S.z[0],S.z[2]),1)} punts, i softmax li dona el ${pp(soft(S.z)[1])}.`},
-   {t:'Dubte entre dos: violoncel i guitarra, tots dos entre el 45% i el 55%.',ok:()=>{const p=soft(S.z);return[p[0],p[2]].every(v=>v>=.45&&v<=.55)},win:()=>'<b>Dues z iguals, dues probabilitats iguals.</b> La z de la flauta és molt més baixa, i gairebé no rep res.'},
-   {t:'Les tres z negatives i, tot i així, més del 95% per a la guitarra.',ok:()=>S.z.every(v=>v<0)&&soft(S.z)[2]>.95,win:()=>'<b>Només compten les diferències.</b> Les tres z són negatives, però la de la guitarra és la que ho és menys.'}],
-  hint:'A partir d’uns 5 punts d’avantatge, softmax passa del 99%. Per al tercer objectiu, fes guanyar la guitarra i després prem «−1 a totes tres» unes quantes vegades: mira què fan els percentatges.'},
+   {t:'Dibuixa la corba: porta la z de la flauta d’un extrem a l’altre.',ok:()=>Q.data.seen[1]>=ZM-1,win:()=>'<b>La corba té forma de S, com la sigmoid.</b> Per molt que pugi la z, la probabilitat no passa mai del 100%; per molt que baixi, no és mai menys de 0%.'},
+   {t:'Ara fes dubtar la xarxa: deixa la flauta entre el 45% i el 55%.',ok:()=>Q.data.done[0]&&mid(soft(S.z)[1]),win:()=>{S.ax=0;Q.data.was=soft(S.z)[1];return`<b>La xarxa dubta al tram més dret de la S.</b> Aquí un petit canvi de z canvia molt la probabilitat. Als extrems, gairebé gens.`}},
+   {t:'Deixa quieta la flauta. Puja la z del violoncel fins que passi del 90%, i mira què li passa a la flauta.',ok:()=>Q.data.done[1]&&soft(S.z)[0]>.9,win:()=>`<b>El violoncel arriba al ${pp(soft(S.z)[0])}.</b> La flauta ha passat del ${pp(Q.data.was)} al ${pp(soft(S.z)[1])}.`}],
+  ask:()=>'No has tocat la z de la flauta. Per què ha baixat la seva probabilitat?',
+  choices:['Perquè la seva z baixa quan puja la del violoncel','Perquè softmax només té en compte la z més alta','Perquè les tres probabilitats es reparteixen un 100%'],ord:[0,2,1],
+  pick(i,c){if(i===2)solve();else{c.state='wrong';bad(i?'Si fos així, els altres dos instruments tindrien exactament un 0%. Mira els seus percentatges.':'Mira el control de la flauta: la seva z és la mateixa d’abans.')}},
+  hint:()=>Q.late?'Mira la barra de colors de sota la gràfica mentre mous la z del violoncel.':'Mou només el control que està actiu, o arrossega el dit per la gràfica. Els percentatges són al costat del nom de cada instrument.',
+  win:'Softmax fa un repartiment: si un instrument rep més, els altres reben menys. Per això una z de 2 no diu res tota sola. Cal comparar-la amb les altres dues.<br>Ara pots moure les tres z lliurement.'},
  {mode:'net',story:'Ara les tres z les calcula una xarxa de veritat, a partir del pitch (x₁) i el loudness (x₂). Encara no ha après res: els seus weights són a l’atzar. El color de fons és la seva resposta a cada lloc del pla, i el dibuix de la xarxa mostra tots els números del lloc on hi ha la creu.',
   task:'Entrena-la. Després arrossega la creu pel pla, mira les probabilitats i troba:',k3:'Intents',target:10,
   init(){base({sel:{i:-1,x:5.5,y:-3.5}});Q.data={done:[0,0,0],ready:false}},
@@ -540,14 +568,14 @@ const LV=[
   act:{t:'Aquest és el millor repartiment',run(){const n=stats().ok;if(n>=298)solve(val(R().win),'El millor no és perfecte');else{bad(`${n} de 300 no és el límit. Un altre repartiment encerta més notes.`);mission()}}},
   hint:'No persegueixis les dues guitarres encerclades. Posa cada etiqueta al mig del grup gran del seu instrument.',
   win:'298 de 300, o sigui el 99.3%: per encertar també aquelles dues guitarres caldria perdre unes quantes flautes. <b>Fixa’t en la forma:</b> tres fronteres rectes que es troben en un punt, com un pastís tallat en tres.'},
- {mode:'size',story:()=>`Ara s’entrena la màquina, amb notes més barrejades. Amb 16 hidden units arriba al ${pct(Q.data.first)}, però ha d’aprendre 99 números (weights i bias).`,
-  task:`Troba la xarxa amb menys números que encara arribi al ${GOAL}%. Tria els hidden units, entrena-la i confirma-la.`,k3:'Entrenaments',target:5,
+ {mode:'size',story:()=>`Ara s’entrena la màquina, amb notes més barrejades. Amb 16 hidden units arriba al ${pct(Q.data.first)}, però ha d’aprendre 99 paràmetres (weights i bias).`,
+  task:`Troba la xarxa amb menys paràmetres que encara arribi al ${GOAL}%. Tria els hidden units, entrena-la i confirma-la.`,k3:'Entrenaments',target:5,
   init(){base({H:16,wseed:10});Q.data={runs:[],n:2000};train(2000);Q.data.first=noteRun().acc},
   act:{t:'Aquesta és la més petita',run:()=>confirmSize(0)},
   hint:'No t’aturis a 1: el control també arriba a 0, que vol dir sense hidden layer.',
-  win:()=>`Sense hidden layer, 9 números arriben al ${pct(stats().acc)}. Amb 16 hidden units en calien 99 per arribar al ${pct(Q.data.first)}. Per separar aquests tres instruments n’hi ha prou amb fronteres rectes.`}]},
+  win:()=>`Sense hidden layer, 9 paràmetres arriben al ${pct(stats().acc)}. Amb 16 hidden units en calien 99 per arribar al ${pct(Q.data.first)}. Per separar aquests tres instruments n’hi ha prou amb fronteres rectes.`}]},
 {name:'Anells',
- teach:'Tres sectors de fronteres rectes no poden envoltar un grup amb un altre, i per això sense hidden layer la xarxa es queda encallada. Cada hidden unit amb ReLU afegeix un plec recte al pla, i les fronteres es dobleguen quan el travessen. Amb dos plecs, el territori del mig sempre queda obert per algun costat. Amb tres ja es pot tancar. Amb més hidden units, les fronteres tenen més costats i segueixen millor els anells.',
+ teach:'Sense hidden layer, les fronteres són rectes i no poden envoltar un grup. Cada hidden unit amb ReLU parteix el pla amb una línia: a un costat està apagat i a l’altre s’encén. La sortida combina aquestes zones. Amb dues línies sempre queda un costat obert. Amb tres ja es pot tancar un triangle al voltant del mig: a dins tots els hidden units estan apagats, i a fora sempre n’hi ha algun d’encès. Amb més hidden units, la figura té més costats i segueix millor els anells.',
  rounds:[
  {mode:'vor',story:'Pregunta nova. Canta una contralt, i les classes diuen quant li costa cada nota: <b>fàcil, difícil o extrema</b>. Al mig de la seva veu tot és fàcil. Com més se n’allunya, cap al greu o cap a l’agut, cap al fluix o cap al fort, més li costa. La xarxa torna a no tenir hidden layer.',
   task:'Arriba al 100% arrossegant les tres etiquetes. Si creus que és impossible, arriba tan lluny com puguis i digues-ho.',
@@ -563,21 +591,21 @@ const LV=[
   pick(i,c){if(i===1)solve();else{c.state='wrong';bad(i?'Amb qualsevol repartiment les fronteres continuen sent rectes. Fixa’t en la forma dels grups.':'Les notes noves caurien als mateixos tres anells.')}},
   hint:'Posa dues etiquetes ben separades, cadascuna a un costat dels anells, i prova on fa menys mal la tercera.',
   win:()=>`Amb fronteres rectes, el màxim aquí és més o menys el 63%. Entrenar no ho arregla: sense hidden layer, la màquina es queda al ${pct(Q.data.m)} i gairebé a tot arreu dubta entre les tres classes.`},
- {mode:'size',story:()=>`Donem una hidden layer a la màquina i deixem que s’entreni. Sense, es quedava al ${pct(Q.data.first)}. Les línies discontínues són els plecs: un per a cada hidden unit.`,
+ {mode:'size',story:()=>`Donem una hidden layer a la màquina i deixem que s’entreni. Sense, es quedava al ${pct(Q.data.first)}. Cada <b>hidden unit</b> parteix el pla amb una línia recta (discontínua): a un costat està apagat, dona 0, i a l’altre s’encén. Al dibuix de la xarxa, el groc mostra on s’encén cadascun.`,
   task:`Quants hidden units calen? Troba la xarxa més petita que arribi al ${GOAL}%, entrena-la i confirma-la.`,k3:'Entrenaments',target:5,
-  init(){base({data:'rings',H:0,lr:.1,wseed:10});Q.data={runs:[],n:3000};train(3000);Q.data.first=noteRun().acc},
+  init(){base({data:'rings',H:0,lr:.1,wseed:10});Q.data={runs:[],n:3000};train(3000);Q.data.first=noteRun().acc;S.sel={i:outer()}},
   act:{t:'Aquesta és la més petita',run:()=>confirmSize(3)},
   hint:'Prova primer un número alt, com 8, i després ves baixant fins que l’accuracy caigui.',
   win:()=>`Amb 3 hidden units arriba al ${pct(stats().acc)}; amb 2 es queda al ${pct(acc(2)||quiet(2,3000))}. Per què justament tres? A la ronda següent ho fas tu.`},
- {mode:'fold',story:'Ara la hidden layer ets tu. Un hidden unit amb ReLU és un <b>plec</b> del pla: a un costat dona 0 i a l’altre, cap on apunta la fletxa, creix a poc a poc. Les fronteres són rectes, però es dobleguen quan travessen un plec. La capa de sortida s’entrena sola cada vegada que en mous un.',
-  task:'Arrossega els plecs (els cercles amb número) i aconsegueix:',target:15,
-  say:()=>'Dins de tots els plecs, cada hidden unit dona 0: la xarxa hi té una sola resposta.',
-  init(){base({data:'rings',H:2,lr:.1,wseed:10});S.F=[[5.4,2],[5.2,-1.6]];foldNet();train(2400,true);Q.data={done:[0,0]}},
+ {mode:'fold',story:'Ara la hidden layer ets tu: decideixes on és la línia de cada hidden unit. La fletxa apunta cap al costat on s’encén, i com més lluny de la línia, més alt és el seu número. La sortida combina aquestes zones per triar la resposta, i s’entrena sola cada vegada que mous una línia.',
+  task:'Arrossega les línies pels cercles amb número i aconsegueix:',target:15,
+  say:()=>'Fes clic en una nota i mira, al dibuix de la xarxa, quins hidden units encén.',
+  init(){base({data:'rings',H:2,lr:.1,wseed:10});S.F=[[5.4,2],[5.2,-1.6]];foldNet();train(2400,true);S.sel={i:outer()};Q.data={done:[0,0]}},
   goals:[
-   {t:'Amb 2 plecs, passa del 60%.',ok:()=>S.F.length===2&&stats().acc>60,win:()=>'<b>Dos plecs no tanquen res.</b> El territori de les notes fàcils queda obert per algun costat.'},
-   {t:'Amb 3 plecs, passa del 90%.',ok:()=>S.F.length===3&&stats().acc>90,win:()=>'<b>Tres plecs ja envolten el mig,</b> i les fronteres es tanquen com un polígon.'}],
-  hint:'Acosta els plecs al centre dels anells, amb les fletxes cap enfora. Si en tens dos, en sentits contraris. Si en tens tres, ben repartits, com una estrella de tres puntes.',
-  win:()=>goals(R())+`La teva hidden layer de 3 units arriba al ${pct(stats().acc)}. La màquina, també amb 3, arriba al ${pct(quiet(3,3000))}: entrenant-se ha trobat sola on posar els plecs.`}]}
+   {t:'Amb 2 hidden units, passa del 60%.',ok:()=>S.F.length===2&&stats().acc>60,win:()=>'<b>Dues línies no poden envoltar el mig.</b> Sempre queda un costat obert.'},
+   {t:'Amb 3 hidden units, passa del 90%.',ok:()=>S.F.length===3&&stats().acc>90,win:()=>{Q.data.a3=stats().acc;return'<b>Tres línies ja envolten el mig.</b> Les notes fàcils queden a dins, on cap hidden unit no s’encén gaire.'}}],
+  hint:'Acosta les línies al centre dels anells. Si en tens dues, posa-les a costats oposats. Si en tens tres, fes un triangle ben ajustat al voltant de les notes fàcils.',
+  win:()=>goals(R())+`La teva hidden layer de 3 units arriba al ${pct(Q.data.a3)}. La màquina, també amb 3, arriba al ${pct(quiet(3,3000))}: entrenant-se ha trobat sola on posar les línies.`}]}
 ];
 // Extras: situations 1 and 3 of the classifier page, as they were. They load into the free lab.
 const EX=[
@@ -619,9 +647,9 @@ function solve(t,title){
 }
 // Ticks the goals that are true now; returns true when something changed.
 function goalsCheck(){
-  const r=R();if(!r?.goals||Q.solved||S.job||S.fit>0)return false; // with folds, wait until the output layer has settled
+  const r=R();if(!r?.goals||Q.solved||Q.late||S.job||S.fit>0)return false; // with folds, wait until the output layer has settled
   let hit=false;r.goals.forEach((g,i)=>{if(!Q.data.done[i]&&g.ok()){Q.data.done[i]=g.win();hit=true}});
-  if(hit){Q.fb=null;if(Q.data.done.every(Boolean))solve(val(r.win)||goals(r));else{mission();play([[2,72,0,.5,.25]])}}
+  if(hit){Q.fb=null;if(Q.data.done.every(Boolean)&&r.ask){Q.late=true;mission();play([[2,72,0,.5,.25]])}else if(Q.data.done.every(Boolean))solve(val(r.win)||goals(r));else{mission();play([[2,72,0,.5,.25]])}}
   return hit;
 }
 // One finished move: a slider, a drag, a training.
@@ -651,7 +679,7 @@ function mission(){
   }
   const ch=r.choices&&Q.late?`<div class="pick">${inOrder(r.choices.map((t,i)=>{const s=r.st[i]?.state||'';return`<button data-c="${i}" class="${s}" ${busy||Q.solved||s?'disabled':''}>${t}</button>`}),r.ord).join('')}</div>`:'';
   const act=r.act&&!Q.late&&(!r.act.on||r.act.on()),canHint=r.hint&&!Q.solved&&!busy&&(Q.tries||r.target&&Q.moves>=r.target);
-  M.innerHTML=`${head}<div class="band">${band()}</div><p>${Q.story}</p><p class="task">${Q.late?r.ask():val(r.task)}</p>${r.goals&&!Q.solved?goals(r):''}${ch}${fb}${Q.showHint&&!Q.solved?`<div class="fb"><b class="t">Pista</b>${r.hint}</div>`:''}<div class="btns">${Q.solved?'<button class="primary" id="next">Ronda següent</button>':`${act?`<button class="primary" id="actb" ${busy?'disabled':''}>${r.act.t}</button>`:''}${canHint&&!Q.showHint?'<button id="hintb">Mostra una pista</button>':''}<button id="redo" ${busy?'disabled':''}>Torna a començar la ronda</button>`}</div>${busy?'<p class="note">La xarxa s’està entrenant…</p>':''}`;
+  M.innerHTML=`${head}<div class="band">${band()}</div><p>${Q.story}</p>${r.goals&&Q.late?goals(r):''}<p class="task">${Q.late?r.ask():val(r.task)}</p>${r.goals&&!Q.solved&&!Q.late?goals(r):''}${ch}${fb}${Q.showHint&&!Q.solved?`<div class="fb"><b class="t">Pista</b>${val(r.hint)}</div>`:''}<div class="btns">${Q.solved?'<button class="primary" id="next">Ronda següent</button>':`${act?`<button class="primary" id="actb" ${busy?'disabled':''}>${r.act.t}</button>`:''}${canHint&&!Q.showHint?'<button id="hintb">Mostra una pista</button>':''}<button id="redo" ${busy?'disabled':''}>Torna a començar la ronda</button>`}</div>${busy?'<p class="note">La xarxa s’està entrenant…</p>':''}`;
 }
 $('mis').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const r=R();
@@ -678,24 +706,26 @@ $('sits').innerHTML=EX.map((e,i)=>`<div class="card sit"><h3>Extra ${i+1}. ${e.n
 $('sits').addEventListener('click',e=>{const x=e.target.closest('button')?.dataset.x;if(x!=null){load(LAB,0,+x);up($('lab'))}});
 
 // ---------- what a round shows ----------
-const free=()=>!S.job&&(S.mode==='lab'||!Q.solved); // may the player change things now?
+const free=()=>!S.job&&(S.mode==='lab'||!Q.solved);
+// Softmax round: one slider at a time, then all three.
+const canZ=k=>Q.solved||Q.late||k===(Q.data.done[1]?0:1); // may the player change things now?
 const spots=()=>['net','vor','fold','lab'].includes(S.mode); // clicking an empty place asks the network about it
 function layout(){
   const m=S.mode,show=(id,on)=>{$(id).hidden=!on},lab=m==='lab';
   show('desk',m==='desk');show('pcard',m!=='desk');show('conf',lab);show('outs',lab);
   show('ctl',lab||m==='size'||m==='fold');show('gh',lab||m==='size');show('gf',m==='fold');show('gt',lab);show('gd',lab);show('bsize',m==='size');show('bnew',lab);show('runs',m==='size');
   $('gh').classList.toggle('end',m==='size');$('gf').classList.toggle('end',true);
-  show('side',m!=='desk');show('cnet',m!=='net');show('lin',m==='vor');show('csoft',m!=='size');show('curves',lab||m==='net'||m==='size');
+  show('side',m!=='desk');show('cnet',m!=='net');show('lin',m==='vor');show('csoft',m!=='size'&&m!=='fold');$('arch').toggleAttribute('hidden',S.data==='rings');show('nc',S.data==='rings');show('curves',lab||m==='net'||m==='size');
   show('livew',m==='net');show('zw',m!=='net');show('pw',m!=='net');$('softh').textContent=m==='net'?'La xarxa per dins':'Què diu la xarxa';
-  $('lab').classList.toggle('wide',m==='net');$('lab').classList.toggle('noside',m==='desk');$('lab').classList.toggle('noctl',$('ctl').hidden);
+  $('lab').classList.toggle('wide',m==='net'||S.data==='rings'&&m!=='desk');$('lab').classList.toggle('noside',m==='desk');$('lab').classList.toggle('noctl',$('ctl').hidden);
   show('lgf',m==='fold'||m==='size'&&S.data==='rings');
   for(let k=0;k<3;k++){$('lg'+k).textContent=LEG[S.data][k];$('lo'+k).textContent='Sortida '+nm(k).toLowerCase()}
   $('tip').textContent={net:'Arrossega la creu pel pla, o fes clic en una nota per sentir-la.',vor:'Arrossega les etiquetes amb nom. Fes clic en una nota per sentir-la.',size:'Fes clic en una nota per sentir-la.',fold:'Arrossega els cercles amb número. Fes clic en una nota per sentir-la.',lab:S.data==='clusters'?'Fes clic on vulguis per veure què hi diu la xarxa. Arrossega els cercles V, F i G per moure els grups.':'Fes clic on vulguis per veure què hi diu la xarxa.'}[m]||'';
-  $('pc').setAttribute('aria-label','Pla amb un punt per nota: x₁, el pitch, va cap a la dreta i x₂, el loudness, cap amunt. El fons té el color de la classe que tria la xarxa a cada lloc. '+(m==='vor'||m==='fold'?`Les tecles 1 a ${m==='vor'?3:6} trien ${m==='vor'?'una etiqueta':'un plec'} i les tecles de fletxa el mouen.`:'Les tecles de fletxa mouen la creu.'));
+  $('pc').setAttribute('aria-label','Pla amb un punt per nota: x₁, el pitch, va cap a la dreta i x₂, el loudness, cap amunt. El fons té el color de la classe que tria la xarxa a cada lloc. '+(m==='vor'||m==='fold'?`Les tecles 1 a ${m==='vor'?3:6} trien ${m==='vor'?'una etiqueta':'una línia'} i les tecles de fletxa la mouen.`:'Les tecles de fletxa mouen la creu.'));
 }
 
 // ---------- drawing ----------
-function readTok(){const cs=getComputedStyle(document.documentElement);for(const k of['bg','card','ink','muted','border','grid','axis','blue','orange','violet','red','green'])T[k]=cs.getPropertyValue('--'+k).trim();T.cls=VARS.map(k=>T[k])}
+function readTok(){const cs=getComputedStyle(document.documentElement);for(const k of['bg','card','ink','muted','border','grid','axis','blue','orange','violet','red','green','lit'])T[k]=cs.getPropertyValue('--'+k).trim();T.cls=VARS.map(k=>T[k])}
 const hx=h=>{h=h.replace('#','');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16))};
 const off=document.createElement('canvas');off.width=off.height=GN;
 const octx=off.getContext('2d'),img=octx.createImageData(GN,GN);
@@ -770,6 +800,42 @@ function drawPlane(){
   }
   c.restore();
 }
+// The network of the rings: every hidden unit shows where on the plane it lights up, every output where it is likely.
+const NC=20,mix=(a,b,t)=>'rgb('+a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',')+')';
+function drawNet(){
+  const cv=$('nc');if(cv.hidden)return;
+  const H=net.H,s=H<5?60:H<9?40:20,gap=H<5?34:6,hh=Math.max(286,30+H*(s+gap));cv.style.height=hh+'px';
+  const q=fitCanvas(cv);if(!q)return;
+  const[c,W]=q,cy=(hh+24)/2,row=(n,i,d)=>cy+(i-(n-1)/2)*d,X=[34,Math.round(W*.5),W-40],oy=[0,1,2].map(k=>row(3,k,86)-6),hy=net.W1.map((_,j)=>row(H,j,s+gap)-(H<5?6:0)),iy=[row(2,0,86)-6,row(2,1,86)-6];
+  const cells=[];for(let j=0;j<NC;j++)for(let i=0;i<NC;i++)cells.push([V.x0+(i+.5)/NC*(V.x1-V.x0),V.y1-(j+.5)/NC*(V.y1-V.y0)]);
+  const lit=(j,x,y)=>Math.max(0,net.W1[j][0]*x+net.W1[j][1]*y+net.c1[j]),P=cells.map(([x,y])=>fwd(x,y).p),bg=hx(T.card),gold=hx(T.lit),pr=probe(),f=pr&&fwd(pr.x,pr.y);
+  // t: what the line adds to the next number for the chosen note, as a share of the largest one
+  const link=(x1,y1,x2,y2,t,col)=>{const b=Math.abs(t);c.strokeStyle=b<.02?T.axis:col;c.lineWidth=b<.02?1:1.2+3*b;c.setLineDash(t<0&&b>=.02?[5,4]:[]);c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();c.setLineDash([])};
+  const v0=pr?(H?net.W1.map((_,j)=>lit(j,pr.x,pr.y)):[pr.x,pr.y]):[],add=net.W2.map(w=>w.map((a,j)=>a*(v0[j]||0))),m2=Math.max(1e-6,...add.flat().map(Math.abs));
+  if(H)hy.forEach(y=>iy.forEach(a=>link(X[0]+14,a,X[1]-s/2,y,0)));
+  oy.forEach((y,k)=>(H?hy:iy).forEach((a,j)=>link(H?X[1]+s/2:X[0]+14,a,X[2]-30,y,add[k][j]/m2,T.cls[k])));
+  // one small plane: val(i) between 0 and 1 for every cell
+  const thumb=(x,y,z,val,col,edge,on)=>{
+    const u=z/NC,x0=Math.round(x-z/2),y0=Math.round(y-z/2);
+    for(let i=0;i<NC*NC;i++){c.fillStyle=mix(bg,col,val(i));c.fillRect(x0+i%NC*u,y0+Math.floor(i/NC)*u,u+.3,u+.3)}
+    c.strokeStyle=edge;c.lineWidth=on?3:1.5;c.strokeRect(x0,y0,z,z);
+    if(pr&&z>20){const px=x0+(pr.x-V.x0)/(V.x1-V.x0)*z,py=y0+(V.y1-pr.y)/(V.y1-V.y0)*z;c.beginPath();c.arc(px,py,3.5,0,7);c.fillStyle=T.ink;c.fill();c.strokeStyle=T.card;c.lineWidth=1.5;c.stroke()}
+  };
+  c.textAlign='center';c.textBaseline='middle';
+  iy.forEach((y,i)=>{c.beginPath();c.arc(X[0],y,14,0,7);c.fillStyle=T.card;c.fill();c.strokeStyle=T.ink;c.lineWidth=1.5;c.stroke();c.fillStyle=T.ink;c.font='600 13px '+FONT;c.fillText(['x₁','x₂'][i],X[0],y);c.font='13px '+FONT;c.fillText(['pitch','loudness'][i],X[0],y+26)});
+  hy.forEach((y,j)=>{
+    const v=cells.map(([a,b])=>lit(j,a,b)),mx=Math.max(1e-6,...v),n=pr?lit(j,pr.x,pr.y):0;
+    thumb(X[1],y,s,i=>v[i]>0?.3+.7*v[i]/mx:0,gold,n>0?T.lit:T.axis,n>0);
+    if(H<5){
+      c.fillStyle=n>0?T.ink:T.muted;c.font=(n>0?'600 ':'')+'13px '+FONT;c.fillText(n>0?`encès: ${num(n,1)}`:'apagat: 0',X[1],y+s/2+11);
+      c.beginPath();c.arc(X[1]-s/2,y-s/2,9,0,7);c.fillStyle=T.card;c.fill();c.strokeStyle=T.ink;c.lineWidth=1.5;c.stroke();c.fillStyle=T.ink;c.font='600 12px '+FONT;c.fillText(j+1,X[1]-s/2,y-s/2+.5);
+    }
+  });
+  const top=f?amax(f.p):-1;
+  oy.forEach((y,k)=>{thumb(X[2],y,60,i=>P[i][k]*.9,hx(T.cls[k]),T.cls[k],k===top);c.fillStyle=T.ink;c.font=(k===top?'600 ':'')+'13px '+FONT;c.fillText(nm(k)+(f?' '+Math.round(100*f.p[k])+'%':''),X[2]-4,y+41)});
+  c.fillStyle=T.muted;c.font='13px '+FONT;c.fillText('Entrades',X[0],9);if(H)c.fillText('Hidden layer',X[1],9);c.fillText('Sortides',X[2],9);
+  cv.setAttribute('aria-label',`Dibuix de la xarxa: dues entrades, ${H} hidden units i tres sortides. `+(pr?`Per a la nota triada: ${hy.map((_,j)=>`hidden unit ${j+1}, ${num(lit(j,pr.x,pr.y),1)}`).concat(f.p.map((p,k)=>`${nm(k).toLowerCase()}, ${pp(p)}`)).join('; ')}.`:''));
+}
 function drawArch(){
   const H=net.H,ins=[40,88],outs=[24,64,104],hy=H?[...Array(H)].map((_,j)=>H===1?64:H<5?64+(j-(H-1)/2)*30:10+j*108/(H-1)):[],r=H>10?3.4:H>6?5:H>4?7:9;
   let h='';const ln=(a,b,c,d)=>`<line class="w" x1="${a}" y1="${b}" x2="${c}" y2="${d}"/>`;
@@ -778,7 +844,8 @@ function drawArch(){
   hy.forEach((b,j)=>{h+=`<circle cx="150" cy="${b}" r="${r}" fill="var(--neutral)" stroke="var(--ink)" stroke-width="1.5"/>${H<5?`<text x="150" y="${b+4.5}" text-anchor="middle">${j+1}</text>`:''}`});
   outs.forEach((b,k)=>{h+=`<circle cx="232" cy="${b}" r="8" fill="var(--${VARS[k]})"/><text x="247" y="${b+4.5}">${nm(k)}</text>`});
   $('arch').innerHTML=h;
-  $('archt').textContent=`${H?`${H} hidden unit${H>1?'s':''} amb ReLU`:'Sense hidden layer'}: ${size(H)} números (weights i bias).`;
+  $('archt').textContent=`${H?`${H} hidden unit${H>1?'s':''} amb ReLU`:'Sense hidden layer'}: ${size(H)} paràmetres (weights i bias).`+(S.data!=='rings'?'':' Cada quadre és el pla en petit, i el punt és la nota triada. '+(H?'Groc: on s’encén el hidden unit. ':'')+'Color: on la classe té més probabilitat. Línia contínua: fa pujar la classe. Discontínua: la fa baixar.'+(H?' Gris: no hi aporta res.':''));
+  drawNet();
 }
 // The whole forward pass for one place: every circle holds its number, every line what it adds to the next circle.
 function drawLive(x,y,f){
@@ -801,7 +868,7 @@ function drawLive(x,y,f){
   g+=`<rect x="256" y="30" width="26" height="204" rx="6" fill="var(--ink)"/><text transform="translate(274 132) rotate(-90)" text-anchor="middle" style="fill:var(--bg);font-weight:600">softmax</text>`;
   $('live').innerHTML=g;
   $('live').setAttribute('aria-label',`La xarxa per dins. Entrades: pitch ${n1(x)}, loudness ${n1(y)}. Hidden units: ${h.map(n1).join(', ')}. `+f.z.map((v,k)=>`${nm(k)}: z ${n1(v)}, probabilitat ${pp(f.p[k])}`).join('. ')+'.');
-  $('livet').textContent=`Línia contínua: fa pujar el número següent. Discontínua: el fa baixar. Com més gruixuda, més hi pesa en aquest lloc. Cada hidden unit i cada z hi suma també el seu bias. En total, ${size(net.H)} weights i bias.`;
+  $('livet').textContent=`Línia contínua: fa pujar el número següent. Discontínua: el fa baixar. Com més gruixuda, més hi pesa en aquest lloc. Cada hidden unit i cada z hi suma també el seu bias. En total, ${size(net.H)} paràmetres (weights i bias).`;
 }
 function bars(vals,signed){
   const mx=signed?Math.max(1,...vals.map(Math.abs)):1;
@@ -822,13 +889,35 @@ function drawSoft(){
   if(pr.c>=0)t+=(k===pr.c?' <span class="ok">✓ correcte</span>':' <span class="bad">✗ incorrecte</span>')+`. Loss d’aquesta nota: −ln(${f.p[pr.c].toFixed(3)}) = ${(-Math.log(Math.max(f.p[pr.c],1e-12))).toFixed(3)}`;
   $('res').innerHTML=t+'.';
 }
-$('chs').innerHTML=NAME.clusters.map((n,k)=>`<div class="ch"><div class="chh"><b class="${CC[k]}">${n}</b><output id="zp${k}" for="z0 z1 z2"></output></div><div class="vu"><i id="zv${k}" style="background:var(--${VARS[k]})"></i></div><div class="chz"><input type="range" id="z${k}" min="-15" max="15" step="0.1" aria-label="z ${OF[k]}"><span id="zt${k}"></span></div></div>`).join('');
+$('chs').innerHTML=NAME.clusters.map((n,k)=>`<div class="ch" id="ch${k}"><div class="chh"><b class="${CC[k]}">${n}</b><output id="zp${k}" for="z0 z1 z2"></output></div><div class="chz"><input type="range" id="z${k}" min="${-ZM}" max="${ZM}" step="0.1" aria-label="z ${OF[k]}"><span id="zt${k}"></span></div></div>`).join('');
+// Softmax as a curve: the z of one instrument moves along the axis while the other two stay still.
+function drawSig(){
+  const q=fitCanvas($('sg'));if(!q)return;
+  const[c,W,H]=q,a=S.ax,m={l:46,r:14,t:16,b:44},pw=W-m.l-m.r,ph=H-m.t-m.b,sx=z=>m.l+(z+ZM)/(2*ZM)*pw,sy=p=>m.t+(1-p)*ph,p=soft(S.z),p1=z=>soft(S.z.map((v,k)=>k===a?z:v));
+  c.font='13px '+FONT;c.lineWidth=1;c.textAlign='right';c.textBaseline='middle';
+  for(const v of[0,.5,1]){const y=Math.round(sy(v))+.5;c.strokeStyle=v?T.grid:T.axis;c.beginPath();c.moveTo(m.l,y);c.lineTo(m.l+pw,y);c.stroke();c.fillStyle=T.muted;c.fillText(100*v+'%',m.l-6,y)}
+  c.textAlign='center';c.textBaseline='top';for(let z=-ZM;z<=ZM;z+=4)c.fillText(String(z).replace('-','−'),sx(z),m.t+ph+6);
+  c.fillStyle=T.ink;c.fillText(`z ${OF[a]} →`,m.l+pw/2,m.t+ph+25);
+  const[lo,hi]=Q.data.done[0]?[-ZM,ZM]:Q.data.seen,X=sx(S.z[a]);
+  c.strokeStyle=T.axis;c.setLineDash([4,4]);c.beginPath();c.moveTo(X,m.t);c.lineTo(X,m.t+ph);c.stroke();c.setLineDash([]);
+  c.lineJoin='round';
+  for(const k of[0,1,2].filter(k=>k!==a).concat(a)){
+    c.strokeStyle=T.cls[k];c.lineWidth=k===a?4:2;c.globalAlpha=k===a?1:.6;c.beginPath();for(let i=0;i<=160;i++){const z=lo+(hi-lo)*i/160;c.lineTo(sx(z),sy(p1(z)[k]))}c.stroke();c.globalAlpha=1;
+    shape(c,k,X,sy(p[k]),k===a?8:5);c.fillStyle=T.cls[k];c.fill();c.strokeStyle=T.card;c.lineWidth=2;c.stroke();
+  }
+  $('sg').setAttribute('aria-label',`Corba de softmax: la probabilitat de cada instrument segons la z ${OF[a]}. Ara: ${p.map((v,k)=>`${nm(k)} ${pp(v)}`).join(', ')}.`);
+}
 function drawDesk(){
   const p=soft(S.z),e=S.z.map(Math.exp),s=e[0]+e[1]+e[2],k=amax(p);
-  S.z.forEach((z,i)=>{$('z'+i).value=z;$('z'+i).disabled=!free();$('zp'+i).textContent=pp(p[i]);$('zv'+i).style.width=(100*p[i]).toFixed(2)+'%';$('zt'+i).textContent=`z = ${num(z,1)} → e^z = ${ez(e[i])}`});
-  for(const id of['zup','zdn'])$(id).disabled=!free();
-  $('dsum').innerHTML=`Suma: ${e.map(ez).join(' + ')} = ${ez(s)}<br>Probabilitat ${OF[k]}: ${ez(e[k])} ÷ ${ez(s)} = <span class="${CC[k]}">${pp(p[k])}</span>`;
+  S.z.forEach((z,i)=>{$('z'+i).value=z;$('z'+i).disabled=!canZ(i);$('ch'+i).classList.toggle('off',!canZ(i));$('zp'+i).textContent=pp(p[i]);$('zt'+i).textContent=`z = ${num(z,1)}`});
+  for(const id of['zup','zdn'])$(id).disabled=!Q.solved;
+  $('sgt').innerHTML=`Què fa softmax quan mous la z <span class="${CC[S.ax]}">${OF[S.ax]}</span>`;
+  $('share').innerHTML=p.map((v,i)=>`<i style="width:${(100*v).toFixed(2)}%;background:var(--${VARS[i]})"></i>`).join('');
+  $('dsum').innerHTML=S.z.map((z,i)=>`<span class="${CC[i]}">${nm(i)}</span>: e^${num(z,1)} = ${ez(e[i])}`).join('<br>')+`<br>Suma: ${ez(s)}<br>Probabilitat ${OF[k]}: ${ez(e[k])} ÷ ${ez(s)} = <span class="${CC[k]}">${pp(p[k])}</span>`;
+  drawSig();
 }
+// Moves one z, with its slider or on the graph.
+function setZ(k,z){S.ax=k;S.z[k]=Math.max(-ZM,Math.min(ZM,Math.round(10*z)/10));if(k===1&&!Q.data.done[0]){const n=Q.data.seen;n[0]=Math.min(n[0],S.z[k]);n[1]=Math.max(n[1],S.z[k])}S.msg='';render()}
 function drawCM(cm){
   const tot=cm.map(r=>r[0]+r[1]+r[2]),N=NAME[S.data];
   let h=`<tr><th></th><th colspan="3">La xarxa ha triat</th></tr><tr><th></th>${N.map((n,k)=>`<th class="${CC[k]}">${n}</th>`).join('')}</tr>`;
@@ -837,7 +926,7 @@ function drawCM(cm){
 }
 function drawRuns(){
   if($('runs').hidden)return;
-  $('runs').innerHTML=`<thead><tr><th>Hidden units</th><th>Números</th><th>Accuracy</th></tr></thead><tbody>${Q.data.runs.map(r=>`<tr class="${r.H===S.H&&S.epoch?'now':''}"><td>${r.H}</td><td>${size(r.H)}</td><td class="${r.acc>=GOAL?'ok':'bad'}">${pct(r.acc)} ${r.acc>=GOAL?'✓':'✗'}</td></tr>`).join('')}</tbody>`;
+  $('runs').innerHTML=`<thead><tr><th>Hidden units</th><th>Paràmetres</th><th>Accuracy</th></tr></thead><tbody>${Q.data.runs.map(r=>`<tr class="${r.H===S.H&&S.epoch?'now':''}"><td>${r.H}</td><td>${size(r.H)}</td><td class="${r.acc>=GOAL?'ok':'bad'}">${pct(r.acc)} ${r.acc>=GOAL?'✓':'✗'}</td></tr>`).join('')}</tbody>`;
 }
 function chart(cv,vals,o){
   const q=fitCanvas(cv);if(!q)return;
@@ -899,7 +988,7 @@ yHat        = ANNclassify(data)                       # sortides z: 300×3
 ${tail}`;
   const H=net.H,lr=String(+S.lr.toPrecision(2)),model=H?`ANNclassify = nn.Sequential(
 ${L(`nn.Linear(2, ${H}),`,`pitch i loudness -> ${H} hidden unit${H>1?'s':''}`)}
-${L('nn.ReLU(),','activation: cada hidden unit és un plec')}
+${L('nn.ReLU(),','activation: cada hidden unit s’encén a un costat de la seva línia')}
 ${L(`nn.Linear(${H}, 3),`,'una sortida per classe')}
 )`:'ANNclassify = nn.Linear(2, 3)   # sense hidden layer: una sortida per classe';
   const fold=S.mode==='fold';
@@ -908,7 +997,7 @@ import torch.nn as nn
 ${what}
 
 ${model}
-${fold?`with torch.no_grad():                 # els teus plecs
+${fold?`with torch.no_grad():                 # les teves línies
     ANNclassify[0].weight[:] = torch.tensor(${rows(net.W1,' '.repeat(45))})
     ANNclassify[0].bias[:]   = torch.tensor(${row(net.c1)})
 `:''}
@@ -992,11 +1081,15 @@ cv.addEventListener('keydown',e=>{
 // ---------- controls ----------
 const key=e=>e.target.closest('button')?.dataset.k;
 for(const k of[0,1,2]){
-  $('z'+k).addEventListener('input',e=>{S.z[k]=+e.target.value;S.msg='';render()});
+  $('z'+k).addEventListener('input',e=>setZ(k,+e.target.value));
   $('z'+k).addEventListener('change',()=>{if(sameKey('z'+k))Q.moves--;moved()});
 }
+{const g=$('sg'),z=e=>{const b=g.getBoundingClientRect();setZ(S.ax,-ZM+2*ZM*(e.clientX-b.left-46)/(b.width-60))};let on=false;
+g.addEventListener('pointerdown',e=>{if(!canZ(S.ax))return;on=true;try{g.setPointerCapture(e.pointerId)}catch(_){}z(e)});
+g.addEventListener('pointermove',e=>{if(on)z(e)});
+for(const t of['pointerup','pointercancel'])g.addEventListener(t,()=>{if(on){on=false;moved()}})}
 const shift=d=>{
-  if(S.z.some(v=>Math.abs(v+d)>15)){S.msg='Una de les z ja és al límit del control.';render();return}
+  if(S.z.some(v=>Math.abs(v+d)>ZM+1e-9)){S.msg='Una de les z ja és al límit del control.';render();return}
   S.z=S.z.map(v=>Math.round(10*(v+d))/10);S.msg=`Has sumat ${d>0?'+1':'−1'} a totes tres: cap probabilitat no ha canviat.`;render();if(sameKey('shift'))Q.moves--;moved();
 };
 $('zup').addEventListener('click',()=>shift(1));$('zdn').addEventListener('click',()=>shift(-1));
@@ -1022,7 +1115,7 @@ $('copy').addEventListener('click',()=>{const b=$('copy');navigator.clipboard.wr
 const ro=new ResizeObserver(()=>render());
 const mo=new MutationObserver(()=>{readTok();render()});
 readTok();learnt();load(save.lv<LAB?save.lv:0,0);
-for(const id of['pbox','ca','cl','oc'])ro.observe(id==='pbox'?$(id):$(id).parentElement);
+for(const id of['pbox','sg','ca','cl','oc'])ro.observe(id==='pbox'?$(id):$(id).parentElement);
 mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readTok();render()});
 })();

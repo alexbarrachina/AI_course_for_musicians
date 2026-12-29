@@ -484,6 +484,7 @@ const H0=()=>S.hist.at(-1);
 function goodAt(){const h=S.hist[S.at],mx=Math.max(...S.hist.map(h=>h.va));return h.vl<=S.best.vl*1.05||h.va>=mx-.5}
 function noteRun(){const r=runOf(S.H);Q.data.runs=Q.data.runs.filter(x=>x.k!==r.k).concat(r).sort((a,b)=>a.k-b.k);return r}
 const run=k=>Q.data.runs.find(r=>r.k===k);
+const inOrder=(h,o)=>o?o.map(i=>h[i]):h; // answers on screen in the order o; pick, right and no keep the index of the list
 const LV=[
 {name:'De memòria',
  teach:'La xarxa s’ha après els aspirants d’entrenament de memòria, errades incloses (<b>memorization</b>). Això és <b>overfitting</b>. El que volem és <b>generalization</b>: encertar aspirants que no ha vist mai. Per comprovar-ho, sempre es guarda una part dels aspirants per a la validació, i la xarxa no n’aprèn mai.',
@@ -501,7 +502,7 @@ const LV=[
   init(){base({mode:'train'});Q.data={}},
   act:{t:'Entrena 2000 epochs',on:()=>!S.epoch,run(){job(2000,4,()=>{Q.late=true;Q.fb=null;mission()})}},
   ask:()=>`Al final encerta el ${pct(H0().ta)} dels aspirants d’entrenament. Mira també els de validació, amb el botó de sobre del pla. Què ha passat amb els de validació mentre s’entrenava (mira la corba violeta)?`,
-  choices:['Han anat millorant tota l’estona, com els d’entrenament','Han millorat al principi i després han empitjorat','No han canviat gens'],
+  choices:['Han anat millorant tota l’estona, com els d’entrenament','Han millorat al principi i després han empitjorat','No han canviat gens, perquè no serveixen per aprendre'],ord:[0,2,1],
   pick(i,c){if(i===1){S.showBest=true;S.see='va';solve()}else{c.state='wrong';bad(i?'Mira la corba violeta de l’accuracy: a l’epoch 0 era molt més baixa que al final.':'Mira la corba violeta de la loss: on és més baixa, al principi o al final?')}},
   hint:'La corba negra és la dels aspirants d’entrenament, i la violeta, la dels aspirants de validació. Segueix la violeta d’esquerra a dreta.',
   win:()=>{const b=S.best,h=H0();return`Al principi baixen les dues loss. A l’epoch ${b.e} la validation loss és la més baixa (línia verda), i la xarxa encerta el ${pct(b.va)} dels aspirants de validació. Després, la training loss continua baixant fins a ${lf(h.tl)}, però la de validació puja fins a ${lf(h.vl)}, i la validation accuracy cau al ${pct(h.va)}. Ara el pla mostra els aspirants de validació: la frontera fa bosses per atrapar les errades del tribunal, i dins de les bosses la majoria són de l’altre color.`}}]},
@@ -532,7 +533,7 @@ const LV=[
   ghosts:()=>[Q.data.g],ghostName:'Validació amb 40 aspirants (nivell 1)',
   act:{t:'Entrena 2000 epochs',on:()=>!S.epoch,run(){job(2000,4,()=>{Q.late=true;Q.fb=null;mission()})}},
   ask:()=>`La corba violeta no torna a pujar: aquesta vegada la xarxa no s’aprèn els aspirants de memòria. Però és la mateixa xarxa, amb els mateixos ${size(S.H)} weights i bias i les mateixes 2000 epochs. Per què?`,
-  choices:['Perquè els aspirants de validació ara són més fàcils','Perquè tenir més aspirants d’entrenament evita l’overfitting','Perquè ara la xarxa té més weights i bias per a cada aspirant'],
+  choices:['Perquè els aspirants de validació ara són més fàcils d’encertar','Perquè tenir més aspirants d’entrenament evita l’overfitting','Perquè ara la xarxa té més weights i bias per a cada aspirant'],
   pick(i,c){if(i===1){S.showBest=true;solve()}else{c.state='wrong';bad(i?`Té els mateixos ${size(S.H)} weights i bias, i per a cada aspirant en té molts menys: amb 40 aspirants, més de 6, i ara, un quart.`:'Són els mateixos 100 aspirants de validació de tot el joc.')}},
   hint:'Compara aquesta ronda amb el nivell 1. La xarxa, els weights, les epochs i els aspirants de validació són els mateixos. Què ha canviat?',
   win:()=>{const g=Q.data.g,h=H0();return`Amb 40 aspirants, la xarxa era massa gran per a tan poques dades: a partir de l’epoch ${g.be} se’ls aprenia de memòria, i al final encertava el ${pct(g.va)} dels aspirants de validació. Amb 1000, això és molt més difícil: al voltant de cada errada del tribunal hi ha molts aspirants ben apuntats, i una bossa per atrapar-la en faria fallar uns quants. Per això la validation loss continua baixant gairebé fins al final (la més baixa és a l’epoch ${S.best.e}, línia verda), i la xarxa encerta el ${pct(h.va)} dels aspirants de validació. No arriba al 100% perquè el tribunal també s’equivoca amb ells: fins i tot el límit real n’encerta el ${pct(trueAcc(VA))}.`}}]},
@@ -544,7 +545,7 @@ const LV=[
   init(){base({mode:'train',nT:640,H:1});Q.data={}},
   act:{t:'Entrena 2000 epochs',on:()=>!S.epoch,run(){job(2000,3,()=>{Q.late=true;Q.fb=null;mission()})}},
   ask:()=>`Entrenament ${pct(H0().ta)} i validació ${pct(H0().va)}: gairebé iguals, i lluny del ${pct(trueAcc(VA))} que encerta el límit real. És overfitting?`,
-  choices:['Sí, perquè encerta pocs aspirants de validació','No: és al revés, la xarxa és massa petita per generalitzar bé','No: li falten aspirants d’entrenament'],
+  choices:['Sí, perquè encerta massa pocs aspirants de validació','No: la xarxa és massa petita per generalitzar bé','No: li falten aspirants d’entrenament per aprendre bé'],ord:[0,2,1],
   pick(i,c){if(i===1)solve();else{c.state='wrong';bad(i?'En té 640. Amb aquests mateixos aspirants, una xarxa de 64 hidden units encerta el 92% dels de validació.':'Amb overfitting, l’entrenament va molt millor que la validació. Aquí van gairebé igual.')}},
   hint:'Mira la frontera i el límit real (discontinu). Pot una recta tenir la forma d’aquella corba?',
   win:()=>`Això és underfitting: la xarxa és massa petita per generalitzar bé. La seva frontera només pot ser una recta, però el límit real és una corba, i per això falla aspirants a totes dues bandes. Més epochs no ho arreglen, perquè les corbes ja són planes: cal una xarxa més gran.`},
@@ -624,7 +625,7 @@ function mission(){
   if(end){
     M.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${l.teach}</p><div class="btns"><button class="primary" id="next">${Q.lv<LAB-1?'Nivell següent':'Obre el laboratori lliure'}</button><button id="again">Torna a jugar aquest nivell</button></div>`;return;
   }
-  const ch=r.choices&&Q.late?`<div class="pick">${r.choices.map((t,i)=>{const s=r.st[i]?.state||'';return`<button data-c="${i}" class="${s}" ${busy||Q.solved||s?'disabled':''}>${t}</button>`}).join('')}</div>`:'';
+  const ch=r.choices&&Q.late?`<div class="pick">${inOrder(r.choices.map((t,i)=>{const s=r.st[i]?.state||'';return`<button data-c="${i}" class="${s}" ${busy||Q.solved||s?'disabled':''}>${t}</button>`}),r.ord).join('')}</div>`:'';
   const act=r.act&&!Q.late&&(!r.act.on||r.act.on()),canHint=r.hint&&!Q.solved&&!busy&&(Q.tries||r.target&&Q.moves>=r.target);
   M.innerHTML=`${head}<div class="band">${band()}</div><p>${Q.story}</p><p class="task">${Q.late?r.ask():val(r.task)}</p>${r.goals&&!Q.solved?goals(r):''}${ch}${fb}${Q.showHint&&!Q.solved?`<div class="fb"><b class="t">Pista</b>${r.hint}</div>`:''}<div class="btns">${Q.solved?'<button class="primary" id="next">Ronda següent</button>':`${act?`<button class="primary" id="actb" ${busy?'disabled':''}>${r.act.t}</button>`:''}${canHint&&!Q.showHint?'<button id="hintb">Mostra una pista</button>':''}<button id="redo" ${busy?'disabled':''}>Torna a començar la ronda</button>`}</div>${busy?'<p class="note">La xarxa s’està entrenant…</p>':''}`;
 }

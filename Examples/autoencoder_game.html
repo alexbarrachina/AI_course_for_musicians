@@ -1075,6 +1075,7 @@ const store=()=>{try{localStorage.setItem('amb-pocs-numeros',JSON.stringify(save
 const VMIN=.02;   // round 1 of the challenge: from this difference on, the strokes have clearly changed
 const misread=()=>list(SL.idx.map((k,i)=>[k,SL.read[i]]).filter(([k,v])=>v!==VY[k]).map(([k,v])=>`un ${VY[k]} que has llegit com un ${v}`));
 const nAvg=id=>SL.idx.reduce((s,k)=>s+mse(id?run(NETS[id],slIn(k)).y:slIn(k),img(k)),0)/SL.idx.length;
+const inOrder=(h,o)=>o?o.map(i=>h[i]):h; // answers on screen in the order o; pick, right and no keep the index of the list
 // A round has: view, story, init, task, and then, in this order, any of
 //   pre:   a prediction before the evidence (one try; a wrong one costs a star);
 //   goals: a list, solved when all are done (anyOrder or in order); miss: what to say after a move that reaches no goal;
@@ -1087,7 +1088,7 @@ const LV=[
   init(){F={};Object.assign(TR,{in:'c',tg:'same',k:15,seed:1,noise:false});TRY.length=0;newRun();Q.r.d0=RUN.diff},
   task:'Entrena la xarxa. Mira com baixa la loss i com canvien les imatges generades.',
   goals:[{t:'Les vuit imatges generades són gairebé iguals a les d’entrada.',ok:()=>RUN.tg==='same'&&RUN.diff<.04,win:()=>`Les imatges generades ja són gairebé com les d’entrada: loss ${f3(RUN.diff)}.`}],
-  ask:{q:'Qui ha dit a la xarxa quina era la resposta bona per a cada imatge?',choices:['Una persona, que ha escrit quina xifra és cada imatge','Ningú: la resposta bona és la mateixa imatge d’entrada','Ja coneixia les xifres abans d’entrenar-la'],right:1,
+  ask:{q:'Qui ha dit a la xarxa quina era la resposta bona per a cada imatge?',choices:['Una persona, que ha escrit quina xifra és cada imatge','Ningú: la resposta bona és la mateixa imatge d’entrada','Ningú: ja coneixia les xifres abans d’entrenar-la'],right:1,
    no:i=>i===0?'Mira l’exemple d’entrenament: només hi ha imatges. Enlloc no hi diu quina xifra és.':`Abans d’entrenar, de tot en sortia una boira grisa: la loss era ${f3(Q.r.d0)}.`},
   win:()=>`La loss ha baixat de ${f3(Q.r.d0)} a ${f3(RUN.diff)}, i cap persona no ha hagut d’escriure les respostes. Quan la resposta bona surt de les mateixes dades, se’n diu <b>self-supervised learning</b>. Ara també pots comparar la imatge generada amb una altra i tornar a entrenar: mira què en surt.`},
  {view:'slots',story:'Ara la xarxa ja està entrenada, amb 20&#8239;000 xifres. N’hi ha quatre versions, amb un latent space de 2, 5, 15 i 50 números. Les imatges d’entrada estan tapades: només veus el vector latent i la imatge que en genera el decoder.',
@@ -1101,14 +1102,14 @@ const LV=[
   win:()=>`Amb 15 números en tens prou: ${Math.round(P1/15)} vegades menys que els 784 de l’entrada. Una altra xarxa, una que reconeix xifres, ha llegit 1000 imatges generades amb cada mida. Amb 2 números n’encerta el ${READ.k2b}%, amb 5 el ${READ.k5}%, amb 15 el ${READ.k15}% i amb 50 el ${READ.k50}%. De les imatges originals n’encerta el ${READ.orig}%. Ara canvia la mida i compara les mateixes quatre xifres.`},
  {view:'big',story:'Aquestes xarxes només han vist xifres. Què faran amb una imatge que no ho és?',
   init(){F={veil:true};SQ.net='k15';$('slet').value='A';sqLetter('A')},
-  pre:{q:'Donem una A a la xarxa que té un latent space de 15 números. Què creus que en sortirà?',choices:['La mateixa A, una mica borrosa','Una cosa que s’assembla a una xifra','Un full en blanc'],right:1,
+  pre:{q:'Donem una A a la xarxa que té un latent space de 15 números. Què creus que en sortirà?',choices:['La mateixa A, però una mica borrosa','Una cosa que s’assembla a una xifra','Un full en blanc, perquè no és una xifra'],ord:[0,2,1],right:1,
    after(){F.veil=false},fb:()=>{const y=run(NETS.k15,SQ.src).y;Q.r.d15=mse(y,SQ.src);return`Hi ha entrat una A, i n’ha sortit una taca que recorda més un ${look(y).d} que una A. La diferència és ${f3(Q.r.d15)}; amb xifres, la mitjana és ${f3(META.mse.k15)}.`}},
   task:'Ara canvia la mida del latent space fins que la A surti com una A.',
   goals:[{t:'La A surt com una A.',ok:()=>SQ.kind==='letter'&&SQ.letter==='A'&&mse(run(NETS[SQ.net],SQ.src).y,SQ.src)<.025,win:()=>{Q.r.d50=mse(run(NETS[SQ.net],SQ.src).y,SQ.src);return`Amb ${KOF[SQ.net]} números, la A surt com una A.`}}],
-  ask:{q:'Per què amb 15 números no torna una A, i amb 50 sí?',choices:['Perquè una A té més tinta que qualsevol xifra','Perquè en 15 números només hi cap el que distingeix unes xifres de les altres; en 50 hi cap gairebé qualsevol imatge','Perquè 15 números són massa pocs per a qualsevol imatge'],right:1,
+  ask:{q:'Per què amb 15 números no torna una A, i amb 50 sí?',choices:['Perquè una A té més tinta que qualsevol xifra, i no hi cap','Perquè en 15 números només hi cap el que distingeix les xifres','Perquè 15 números són massa pocs per resumir qualsevol imatge'],ord:[1,0,2],right:1,
    no:i=>{const s=a=>a.reduce((x,y)=>x+y,0),A=s(letterImage('A'));let n=0,e=0;for(let k=0;k<NV;k++)if(s(img(k))>=A){n++;e+=mse(run(NETS.k15,img(k)).y,img(k))}
     return i===0?`De les 1000 xifres, ${n} tenen tanta tinta com la A o més. Amb 15 números tornen molt millor que la A: la seva diferència mitjana és ${f3(e/n)}, i la de la A, ${f3(Q.r.d15)}.`:'A la ronda anterior, amb 15 números has llegit bé les quatre xifres.'}},
-  win:()=>`Amb 15 números la diferència era ${f3(Q.r.d15)}, i amb ${KOF[SQ.net]} és ${f3(Q.r.d50)}. El latent space petit s’ha especialitzat: hi cap quina xifra és i com està escrita, i res més. A sota tens la A amb les quatre mides. Prova-ho amb una altra lletra, o esborra i dibuixa el que vulguis.`}]},
+  win:()=>`Amb 15 números la diferència era ${f3(Q.r.d15)}, i amb ${KOF[SQ.net]} és ${f3(Q.r.d50)}. El latent space petit s’ha especialitzat: hi cap quina xifra és i com està escrita, i res més. En un de 50 números hi cap gairebé qualsevol imatge. A sota tens la A amb les quatre mides. Prova-ho amb una altra lletra, o esborra i dibuixa el que vulguis.`}]},
 {name:'Treu el soroll',
  teach:'Un autoencoder aprèn el que li demanes amb les parelles d’entrada i resposta. Si hi entra soroll i la resposta és la imatge neta, aprèn a netejar: és un <b>denoising autoencoder</b>. El vector latent hi ajuda, perquè el soroll és diferent a cada píxel i no es pot resumir en pocs números, i els traços sí. La mateixa idea serveix per netejar fotos i gravacions. Els generadors d’imatges actuals (diffusion) també la fan servir: comencen amb soroll i el treuen a poc a poc.',
  rounds:[
@@ -1119,14 +1120,14 @@ const LV=[
   goals:[{t:'Les vuit xifres de la prova surten netes.',ok:()=>val(R().good),win:()=>`Les vuit xifres surten netes: diferència ${f3(RUN.diff)}.`}],
   miss:()=>(RUN.in==='c'&&RUN.tg==='same'?'Ha après a copiar xifres netes, i no havia vist mai soroll. Quan n’hi entra, surten taques.':RUN.in==='n'?'Ha après a tornar la imatge amb el soroll inclòs: el fons surt gris.':'Li has ensenyat a posar soroll, no a treure’l: el fons surt gris.')+` Diferència amb la xifra neta: ${f3(RUN.diff)}.`,
   hint:'Quan la facis servir, què hi entrarà? I què vols que en surti? Entrena-la amb aquesta parella.',
-  ask:{q:'Per entrenar-la calen moltes parelles: la mateixa xifra, amb soroll i neta. Com s’aconsegueixen?',choices:['Una persona neteja cada imatge a mà','S’agafen imatges netes i s’hi suma soroll a l’atzar','La xarxa ja sap netejar-los abans d’entrenar-la'],right:1,
+  ask:{q:'Per entrenar-la calen moltes parelles: la mateixa xifra, amb soroll i neta. Com s’aconsegueixen?',choices:['S’agafen imatges amb soroll i una persona les neteja a mà','S’agafen imatges netes i s’hi suma soroll a l’atzar','La xarxa mateixa en neteja unes quantes abans d’entrenar-la'],ord:[1,0,2],right:1,
    no:i=>i===0?'Mira l’exemple d’entrenament: la imatge amb soroll és la neta, amb un número a l’atzar sumat a cada píxel.':'Abans d’entrenar, de tot en sortia una boira grisa.'},
   win:()=>`Les xifres amb soroll tenien una diferència de ${f3(RUN.diffIn)} amb les netes. El que surt de la xarxa, només de ${f3(RUN.diff)}. És la mateixa xarxa de la ronda 1.1, amb la mateixa resposta bona: només has canviat el que hi entra. Tampoc aquí no ha calgut que ningú escrigués res.`},
  {view:'slots',story:'Aquesta altra xarxa ha après igual, però amb 20&#8239;000 xifres i un latent space de 50 números. Ara el soroll és el doble de fort. Què s’hi pot llegir encara?',
   init(){F={noise:true};Object.assign(SL,{net:'d50',idx:NSET,read:[null,null,null],sel:0,open:false,a:1,seed:1})},
   task:()=>SL.open?'Ara dona les mateixes imatges a la xarxa que només ha vist xifres netes, i compara què en surt.':'Escriu quina xifra llegeixes a cada imatge. Després destapa què en surt.',
   goals:[{t:'Llegeix les tres imatges i destapa què en surt.',ok:()=>SL.open,win:()=>{const n=slRight();return n===3?'Les has llegit bé totes tres.':`N’has llegit bé ${n} de 3.`}},{t:'Mira què en fa l’altra xarxa.',ok:()=>SL.net==='k50',win:'L’altra xarxa només en treu taques.'}],
-  ask:{q:'La primera xarxa ha tornat a dibuixar traços que el soroll gairebé tapava. D’on els treu?',choices:['De la imatge: el soroll no canvia els píxels de sota','Del que va aprendre entrenant: com solen ser els traços d’una xifra','De la memòria: ja havia vist aquestes tres imatges'],right:1,
+  ask:{q:'La primera xarxa ha tornat a dibuixar traços que el soroll gairebé tapava. D’on els treu?',choices:['De la imatge: el soroll no canvia els píxels de sota','De l’entrenament: hi va aprendre com solen ser els traços','De la memòria: ja havia vist aquestes tres imatges abans'],ord:[0,2,1],right:1,
    no:i=>i===0?'Totes dues xarxes reben la mateixa imatge, i l’altra només en treu taques.':'No les havia vist mai: cap de les 1000 xifres del joc no és a l’entrenament.'},
   win:()=>`Les imatges amb soroll tenen una diferència de ${f3(nAvg())} amb les originals. La xarxa entrenada amb soroll la deixa en ${f3(nAvg('d50'))}, i l’altra, en ${f3(nAvg('k50'))}. Totes dues tenen la mateixa mida: només canvia el que van veure entrenant. Ara puja el soroll: com menys es veu, més traços s’ha d’inventar la xarxa, i més vegades s’equivoca.`}]},
 {name:'Només el decoder',
@@ -1137,7 +1138,7 @@ const LV=[
   task:'Mou la creu i mira què genera el decoder. Deixa-la anar quan hagis trobat cada una d’aquestes xifres:',target:14,anyOrder:true,
   goals:[0,1,2,7].map(d=>({t:`Un ${d}`,ok:()=>Q.r.now===d,win:()=>`Un ${d}: vector (${neg(MP.probe[0].toFixed(1))}, ${neg(MP.probe[1].toFixed(1))})`})),
   hint:'Al mig del mapa les xifres es barregen. Prova a prop de les vores: a dalt, a baix, a l’esquerra i a la dreta.',hintAt:6,
-  ask:{q:'Ara el mapa mostra xifres de veritat, cada una al punt on la posa l’encoder. Porta la creu a la cantonada de dalt a la dreta: la imatge hi surt trencada, a trossos. Per què?',choices:['Perquè hi cauen moltes xifres diferents, i es barregen','Perquè no hi cau cap xifra de veritat, i el decoder no hi ha practicat mai','Perquè 2 números són massa pocs per generar una xifra clara'],right:1,
+  ask:{q:'Ara el mapa mostra xifres de veritat, cada una al punt on la posa l’encoder. Porta la creu a la cantonada de dalt a la dreta: la imatge hi surt trencada, a trossos. Per què?',choices:['Perquè hi cauen moltes xifres diferents, i es barregen','Perquè el decoder no ha practicat mai en aquell lloc','Perquè 2 números són massa pocs per generar una xifra clara'],right:1,
    no:i=>i===0?'Mira la cantonada: no hi ha cap xifra. On es barregen és al mig, i allà les imatges surten borroses, però no trencades.':'Les quatre xifres que has trobat també surten de 2 números.'},
   win:()=>`Has trobat les quatre xifres en ${Q.moves} parades. A la cantonada de dalt a la dreta no hi cau cap de les 1000 xifres de veritat. On gairebé tot són 1, la imatge surt nítida; al mig, on es barregen xifres diferents, surt borrosa. Continua movent la creu i compara cada imatge amb les xifres que té a prop.`}]},
 {name:'Genera xifres noves',
@@ -1149,17 +1150,17 @@ const LV=[
   goals:[{t:`Almenys 10 de les 12 encara són un 7, amb els traços canviats: una diferència de ${VMIN} o més, i sense soroll.`,ok:()=>VA.where==='z'&&VA.same>=10&&VA.diff>=VMIN,win:()=>`${VA.same} de 12 encara són un 7, i els traços han canviat.`}],
   miss:()=>VA.where==='px'?(VA.diff<.004?'Gairebé no ha canviat res.':'Tots els traços són al mateix lloc: és el mateix 7, amb soroll a sobre.'):VA.diff<VMIN?`Encara són gairebé còpies: la diferència és ${f3(VA.diff)}.`:`Massa atzar: ${12-VA.same} de 12 ja no es llegeixen com un 7.`,
   hint:'Prova-ho a tots dos llocs, a poc a poc. A quin canvien els traços?',
-  ask:{q:'Per què sumar atzar als píxels fa soroll, i sumar-ne al vector latent fa un altre 7?',choices:['Perquè als píxels n’hem sumat més quantitat','Perquè cada número del vector latent canvia molts píxels alhora, i així es mouen traços sencers','Perquè el decoder neteja el soroll que hem posat a la imatge'],right:1,
+  ask:{q:'Per què sumar atzar als píxels fa soroll, i sumar-ne al vector latent fa un altre 7?',choices:['Perquè als píxels n’hem sumat més quantitat que al vector','Perquè cada número del vector latent mou traços sencers','Perquè el decoder neteja el soroll que hem posat a la imatge'],ord:[1,0,2],right:1,
    no:i=>i===0?`Als píxels, amb una diferència igual de gran (${f3(VA.diff)}), els traços tampoc no es mouen: només hi ha soroll.`:'A la imatge no hi hem posat soroll: l’atzar era al vector, abans que el decoder generés res.'},
-  win:()=>`Amb una diferència de ${f3(VA.diff)}, ${VA.same} de les 12 imatges encara són un 7. Al voltant del vector d’un 7 hi ha altres 7. Ara puja el slider fins al final per veure què hi ha més lluny, o parteix d’una altra xifra.`},
+  win:()=>`Amb una diferència de ${f3(VA.diff)}, ${VA.same} de les 12 imatges encara són un 7. Cada número del vector latent canvia molts píxels alhora, i per això es mouen traços sencers. Al voltant del vector d’un 7 hi ha altres 7. Ara puja el slider fins al final per veure què hi ha més lluny, o parteix d’una altra xifra.`},
  {view:'make',story:'Ara volem xifres noves, sense partir de cap de veritat. El decoder només necessita un vector latent. Però d’on en traiem els números? Fem servir la xarxa amb un latent space de 5 números.',
   init(){F={};Object.assign(MK,{net:'k5',how:null,draw:0,set:[],old:[]})},
   task:'Tria d’on surten els números del vector i inventa 12 xifres. Les volem ben fetes i variades.',target:2,
   goals:[{t:'En una sola tirada: almenys 9 de 12 semblen una xifra, i n’hi ha almenys 4 de diferents.',ok:()=>goodOf(MK.set)>=9&&kindsOf(MK.set)>=4,win:()=>{Q.r.best=mkSum(MK.set);return Q.r.best+'.'}}],
   miss:()=>MK.how==='mean'?'La mitjana és un sol vector, i d’un sol vector surt sempre la mateixa imatge.':MK.how==='any'?`${12-goodOf(MK.set)} de 12 són taques o trossos solts; ${mkSum(MK.set).split('; ')[1]}.`:`Aquest cop no n’hi ha prou: ${mkSum(MK.set)}. Torna-hi.`,
-  ask:{q:`Ara mira on cauen els vectors, a sota de les imatges. Inventa també amb números entre −${zone('k5').max} i ${zone('k5').max}, i compara els punts blaus amb els taronja. Per què aquests donen tantes taques?`,choices:['Perquè amb números a l’atzar no pot sortir res de bo','Perquè gairebé cap vector no cau on hi ha els de les xifres de veritat, i el decoder només ha practicat allà','Perquè 5 números són massa pocs per inventar una xifra'],right:1,
+  ask:{q:`Ara mira on cauen els vectors, a sota de les imatges. Inventa també amb números entre −${zone('k5').max} i ${zone('k5').max}, i compara els punts blaus amb els taronja. Per què aquests donen tantes taques?`,choices:['Perquè amb números a l’atzar no pot sortir cap xifra ben feta','Perquè gairebé cap no cau on hi ha els de les xifres de veritat','Perquè 5 números són massa pocs per inventar una xifra ben feta'],ord:[0,2,1],right:1,
    no:i=>`La teva tirada bona també era de 5 números a l’atzar${i===0?'':', i en va sortir això'}: ${Q.r.best}.`},
-  win:()=>`De cada 1000 vectors amb números entre −${zone('k5').max} i ${zone('k5').max}, només ${rareAny()} cauen on hi ha el 95% de les xifres de veritat. Els repartits com els seus sí que hi cauen, i per això en surten xifres. Continua inventant: cada tirada és diferent.`}]}
+  win:()=>`De cada 1000 vectors amb números entre −${zone('k5').max} i ${zone('k5').max}, només ${rareAny()} cauen on hi ha el 95% de les xifres de veritat, que és on ha practicat el decoder. Els repartits com els seus sí que hi cauen, i per això en surten xifres. Continua inventant: cada tirada és diferent.`}]}
 ];
 const R=()=>LV[Q.lv]?.rounds[Q.rd];
 const over=()=>{const r=R();return(r?.target&&Q.moves>r.target?1:0)+(r?.target2&&Q.moves>r.target2?1:0)};   // stars lost for too many moves
@@ -1230,9 +1231,9 @@ function mission(){
   const head=`<p class="mtop"><span>${Q.lv<MAIN?`Nivell ${Q.lv+1}`:'Per aprofundir'}${n>1?`, ronda ${Q.rd+1} de ${n}`:''}</span>${end?'':`<span>${star(starsNow())} possibles</span>`}</p><h2>${l.name}</h2>`;
   const fb=Q.fb?`<div class="fb ${Q.fb[0]}" aria-live="polite"><b class="t">${Q.fb[2]||(Q.fb[0]==='ok'?'Sí':'Encara no')}</b>${Q.fb[1]}</div>`:'';
   if(end){M.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${l.teach}</p><div class="btns"><button class="primary" id="next">${Q.lv<MAIN-1?'Nivell següent':'Obre el laboratori lliure'}</button>${Q.lv===MAIN-1?'<button id="deep">Per aprofundir</button>':''}<button id="again">Torna a jugar aquest ${Q.lv<MAIN?'nivell':'repte'}</button></div>`;return}
-  const choices=(c,st)=>`<div class="pick">${c.map((t,i)=>`<button data-c="${i}" class="${st[i]||''}" ${st[i]?'disabled':''}>${t}</button>`).join('')}</div>`;
-  const body=Q.phase==='pre'?`<p class="task">${r.pre.q}</p>${choices(r.pre.choices,[])}`
-    :Q.phase==='ask'?`<p class="task">${r.ask.q}</p>${Q.solved?'':choices(r.ask.choices,Q.st)}`
+  const choices=({choices:c,ord},st)=>`<div class="pick">${inOrder(c.map((t,i)=>`<button data-c="${i}" class="${st[i]||''}" ${st[i]?'disabled':''}>${t}</button>`),ord).join('')}</div>`;
+  const body=Q.phase==='pre'?`<p class="task">${r.pre.q}</p>${choices(r.pre,[])}`
+    :Q.phase==='ask'?`<p class="task">${r.ask.q}</p>${Q.solved?'':choices(r.ask,Q.st)}`
     :`<p class="task">${val(r.task)}</p>${goals(r)}`;
   const canHint=r.hint&&!Q.solved&&!busy&&Q.phase==='main'&&(r.hintNow||Q.tries>=(r.hintAt||1));
   M.innerHTML=`${head}<div class="band">${band()}</div><p>${Q.story}</p>${body}${fb}${Q.showHint&&!Q.solved&&Q.phase==='main'?`<div class="fb"><b class="t">Pista</b>${val(r.hint)}</div>`:''}<div class="btns">${Q.solved?'<button class="primary" id="next">Ronda següent</button>':`${canHint&&!Q.showHint?'<button id="hintb">Mostra una pista</button>':''}<button id="redo" ${busy?'disabled':''}>Torna a començar la ronda</button>`}</div>`;

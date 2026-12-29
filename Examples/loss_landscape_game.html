@@ -488,6 +488,7 @@ function base(o){
   Object.assign(S,{lr:.1,dec:1,sel:-1,msg:''},o);
   useModel(o.model);resetTrail();
 }
+const inOrder=(h,o)=>o?o.map(i=>h[i]):h; // answers on screen in the order o; pick, right and no keep the index of the list
 const LV=[
 {name:'La loss i el pendent',
  teach:'La loss converteix «com d’equivocat va el model» en un sol número. Fer-la baixar és resoldre el problema: on la loss és més baixa, la recta encaixa millor amb els punts. Però la loss sola no diu cap a on has d’anar. Això ho diu el pendent: la bola va cap on baixa. I quan el pendent és gairebé pla, el fons és a prop i els passos han de ser curts. Entrenar un model amb gradient descent és repetir això moltes vegades: mirar el pendent i fer un pas cap avall.',
@@ -534,7 +535,7 @@ const LV=[
   },
   act:{t:()=>`Entrena amb η = ${TRY[missing()]}`,when:()=>!!missing(),run(){S.lr=TRY[missing()];train()}},
   ready:()=>Q.data.ask,
-  choices:['Falten epochs: amb més temps, un η petit hi acabaria arribant','Un η prou gran per sortir de la vall local també és massa gran per aturar-se al mínim global','No hi ha cap w que encaixi bé amb els punts'],
+  choices:['Falten epochs: amb més temps, un η petit hi acabaria arribant','Un η que pot sortir de la vall local és massa gran per aturar-se','El mínim global no existeix: cap w no encaixa bé amb els punts'],ord:[1,0,2],
   pick(i,c){
     if(i===1){solve();return}
     c.state='wrong';
@@ -628,7 +629,7 @@ function mission(){
   if(end){
     M.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${val(l.teach)}</p><div class="btns"><button class="primary" id="next">${Q.lv<MAIN-1?'Nivell següent':'Obre el laboratori lliure'}</button>${Q.lv===MAIN-1?'<button id="deep">Per aprofundir</button>':''}<button id="again">Torna a jugar aquest ${Q.lv<MAIN?'nivell':'repte'}</button></div>`;
   }else{
-    const act=r.act&&(!r.act.when||r.act.when()),ch=r.choices&&(!r.ready||r.ready())?`<div class="pick${r.choices.every(t=>t.length<5)?' num':''}">${r.choices.map((t,i)=>{const s=r.st[i]?.state||'';return`<button data-c="${i}" class="${s}" ${busy||Q.solved||s?'disabled':''}>${t}</button>`}).join('')}</div>`:'';
+    const act=r.act&&(!r.act.when||r.act.when()),ch=r.choices&&(!r.ready||r.ready())?`<div class="pick${r.choices.every(t=>t.length<5)?' num':''}">${inOrder(r.choices.map((t,i)=>{const s=r.st[i]?.state||'';return`<button data-c="${i}" class="${s}" ${busy||Q.solved||s?'disabled':''}>${t}</button>`}),r.ord).join('')}</div>`:'';
     const canHint=r.hint&&!Q.solved&&(Q.tries||r.target&&Q.moves>=r.target);
     M.innerHTML=`${head}<p>${Q.story}</p><p class="task">${val(r.task)}</p>${r.goals&&!Q.solved?goals(r):''}${Q.solved?'':ch}${fb}${Q.showHint&&!Q.solved?`<div class="fb"><b class="t">Pista</b>${r.hint}</div>`:''}<div class="btns">${Q.solved?`<button class="primary" id="next">Ronda següent</button>`:`${act?`<button class="primary" id="actb" ${busy?'disabled':''}>${val(r.act.t)}</button>`:''}${canHint&&!Q.showHint?'<button id="hintb">Mostra una pista</button>':''}`}</div>${busy?'<p class="note">S’està entrenant…</p>':''}`;
   }

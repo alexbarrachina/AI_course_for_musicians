@@ -528,6 +528,7 @@ const PARTS=[
   {name:'On són les ulleres?',teach:'Cap slider no és el de les ulleres: totes les files del mapa mouen diverses etiquetes. Ningú no va demanar a la xarxa un número per a cada cosa.'},
   {name:'Un slider fet a mida',teach:'Una direcció fixa cap a les ulleres també arrossega el que les acompanya a les fotos d’entrenament, com home i barba: un model repeteix els hàbits de les seves dades. Buscant un camí per a cada cara, sí que es poden afegir ulleres i res més.'}];
 
+const inOrder=(h,o)=>o?o.map(i=>h[i]):h; // answers on screen in the order o; pick, right and no keep the index of the list
 const STEPS=[
 {part:0,title:'Què entra i què surt',
  init(){face(0,-1)},
@@ -562,7 +563,7 @@ const STEPS=[
   let z;for(let t=0;t<40;t++){z=Float32Array.from({length:K},()=>clamp(normal()));z[15]=-2.5;if(read(decode(z))[12]>=.5)break}
   setStart(z);S.sel=15;Q.r.fresh=true},
  onRender(){if(Q.r.fresh&&S.z[15]>=2.49){Q.r.fresh=false;Q.r.tries.push({woman:p[12]<.5,n:changed(p0,p,12).length});if(!Q.solved)mission()}},
- ask:{q:'Què fa z16?',choices:['Canvia si la cara sembla d’home o de dona, i res més.','Canvia si la cara sembla d’home o de dona, i també altres coses.','A cada cara fa una cosa del tot diferent.'],right:1,
+ ask:{q:'Què fa z16?',choices:['Canvia si la cara sembla d’home o de dona, i cap altra cosa.','Canvia si la cara sembla d’home o de dona, i també altres coses.','A cada cara fa una cosa del tot diferent, sense cap regularitat.'],ord:[2,0,1],right:1,
   no:i=>i===0?`A la primera cara, a part de «Home», també han canviat aquestes etiquetes: ${few(changed(Q.r.w.a,Q.r.w.b,12),4)}.`
    :`Mira l’etiqueta «Home». A la primera cara ha passat de ${P(Q.r.w.a[12])}% a ${P(Q.r.w.b[12])}%, i ha baixat de la meitat en ${Q.r.tries.filter(t=>t.woman).length} de les teves 3 cares noves.`},
  win:()=>{const{a,b}=Q.r.w,t=Q.r.tries;
@@ -608,7 +609,7 @@ const STEPS=[
   if(!MT){Q.fb=['bad','Espera un moment: el mapa encara està mesurant aquesta cara.','Encara no'];mission();return}
   Q.r.row=k;
   if(k!==bestRow(MT)){Q.fb=['bad',`z${k+1} canvia les ulleres ${Math.abs(Math.round(MT[k][0]))} punts. Busca la casella més intensa de la columna Ulleres.`,'Encara no'];mission()}else check()},
- ask:{q:'Quin és, doncs, el slider de les ulleres?',choices:['z6','z15','Cap: cada fila canvia diverses etiquetes alhora'],right:2,
+ ask:{q:'Quin és, doncs, el slider de les ulleres?',choices:['z6','z15','Cap'],right:2,
   no:i=>{
    if(i===0)return `En aquesta cara, z6 canvia ${strong(MT[5])} de les 13 etiquetes 10 punts o més, no només les ulleres. En la mitjana de 500 cares, en canvia ${META.count[5].toFixed(1)}.`;
    const o=MT[14].map((v,l)=>({l,v:Math.abs(Math.round(v))})).filter(x=>x.l&&x.v>=10),g=Math.abs(Math.round(META.map[14][0])),
@@ -624,7 +625,7 @@ const STEPS=[
  task:'Posa ulleres a aquesta cara amb el nou slider.',
  goals:[{t:'Porta «Menys ← → Més» fins a 3 o més.',ok:()=>{if(S.hold||S.t<2.95)return false;Q.r.w={a:p0.slice(),b:p.slice(),mv:movedN()};return true},
   win:()=>`Ulleres: ${P(Q.r.w.a[0])}% → ${P(Q.r.w.b[0])}%, amb ${Q.r.w.mv} de 16 números moguts.`}],
- ask:{q:'Les ulleres hi són, però també han canviat altres coses. Per què?',choices:['El decoder no sap dibuixar ulleres sense barba.','La segona xarxa confon les ulleres amb la barba.','A les fotos d’entrenament, les ulleres solen anar amb homes, i la xarxa ho va aprendre tot junt.'],right:2,
+ ask:{q:'Les ulleres hi són, però també han canviat altres coses. Per què?',choices:['El decoder no sap dibuixar ulleres en una cara sense barba.','La segona xarxa, la de les etiquetes, confon ulleres i barba.','A les fotos d’entrenament, les ulleres solen anar amb homes.'],ord:[2,0,1],right:2,
   no:i=>['No. Al pas següent veuràs aquesta mateixa cara amb ulleres i sense barba.','No. La segona xarxa encerta les ulleres el 99% de les vegades en fotos que no havia vist, i la barba també la veus tu a la cara «Ara».'][i]},
  win:()=>{const{a,b}=Q.r.w,c=changed(a,b,0);
   return `<p>Les ulleres passen de ${P(a[0])}% a ${P(b[0])}%, però també canvien ${c.length} etiquetes més: ${few(c,4)}.</p><p>Part de la raó és a les fotos d’entrenament. De les fotos amb ulleres, el 79% tenen l’etiqueta home, contra el 39% de les fotos sense ulleres; el 8% tenen pintallavis, contra el 50%; i el 44% són joves, contra el 80%. La xarxa va aprendre que aquestes coses van juntes, i el camí directe cap a les ulleres passa per una altra persona.</p><p>Un model repeteix els hàbits de les seves dades.</p>`}},
@@ -701,10 +702,10 @@ function mission(){
   const r=STEPS[Q.i],pt=PARTS[r.part];
   const head=`<p class="mtop"><span>Pas ${Q.i+1} de ${LAB}</span><span>${r.part?r.part+'. ':''}${pt.name}</span></p><h2>${r.title}</h2>`;
   const fb=Q.fb?`<div class="fb ${Q.fb[0]}"><b class="t">${Q.fb[2]}</b>${Q.fb[1]}</div>`:'';
-  const choices=(list,st,right)=>`<div class="pick">${list.map((t,i)=>{const c=st[i]||(Q.solved&&i===right?'right':'');return `<button data-c="${i}" class="${c}" ${c||Q.solved?'disabled':''}>${t}</button>`}).join('')}</div>`;
+  const choices=({choices:list,ord},st,right)=>`<div class="pick">${inOrder(list.map((t,i)=>{const c=st[i]||(Q.solved&&i===right?'right':'');return `<button data-c="${i}" class="${c}" ${c||Q.solved?'disabled':''}>${t}</button>`}),ord).join('')}</div>`;
   let body='';
-  if(Q.phase==='pre')body=`<p class="task">${r.pre.q}</p>${choices(r.pre.choices,[])}`;
-  else if(Q.phase==='ask')body=`${goals(r)}<p class="task">${r.ask.q}</p>${choices(r.ask.choices,Q.st,r.ask.right)}`;
+  if(Q.phase==='pre')body=`<p class="task">${r.pre.q}</p>${choices(r.pre,[])}`;
+  else if(Q.phase==='ask')body=`${goals(r)}<p class="task">${r.ask.q}</p>${choices(r.ask,Q.st,r.ask.right)}`;
   else if(r.task)body=`<p class="task">${val(r.task)}</p>${goals(r)}`;
   const can=Q.solved||save.done[Q.i];
   M.innerHTML=`${head}<div class="story">${val(r.story)}</div>${body}${fb}<div class="btns">${Q.i?'<button id="prev">Enrere</button>':''}${r.goals?'<button id="redo">Torna a començar</button>':''}<button class="main" id="next" ${can?'':'disabled'}>${Q.i===0?'Comença':Q.i===LAB-1?'Obre el laboratori lliure':'Següent'}</button></div>`;

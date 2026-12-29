@@ -420,6 +420,7 @@ const base=(o,...w)=>{Object.assign(S,{act:'step',lr:.1,add:0,tall:1,ghost:null,
 const L1={data:'bs',dist:4,spread:.5,seed:56},L2={data:'bs',dist:4,spread:.7,seed:6,act:'sigmoid'},L3={data:'ta',dist:2,spread:1.2,seed:8,act:'sigmoid'},L4={data:'xor',dist:4,spread:.5,seed:4};
 const W3=[.3,.9,-1.2],W0=[-.4,.9,.3];
 const good=t=>{Q.fb=['ok',t]},bad=t=>{Q.slips++;Q.tries++;Q.fb=['bad',t]};
+const inOrder=(h,o)=>o?o.map(i=>h[i]):h; // answers on screen in the order o; pick, right and no keep the index of the list
 const LV=[
 {name:'Controls bloquejats',
  teach:'w₁ diu quant compta el pitch (x₁) i w₂ quant compta el loudness (x₂). Junts fixen la direcció de la recta que classifica sopranos o baixos. La fletxa (w₁, w₂) sempre és perpendicular a la recta i apunta cap al costat que la neurona anomena soprano. b és el bias: no depèn de cap entrada i només empeny la neurona cap a una resposta. Al pla, b desplaça la recta sense girar-la. No hi ha una única recta bona: entre els dos grups hi ha espai per a moltes rectes diferents, i totes arriben al 100%. Per això la teva solució pot ser diferent de la d’un company i ser igual de correcta.',
@@ -451,7 +452,7 @@ const LV=[
  {def:['Sigmoid','converteix z, el resultat de la suma w₁·x₁ + w₂·x₂ + b, en un número ŷ entre 0 i 1 (similar a una probabilitat).'],noloss:true,
   story:'Totes les respostes són correctes, però n’està segura, la neurona? Fins ara només deia «baix» o «soprano». Ara la seva sortida ŷ és un número entre 0 i 1. <b>Volem que ŷ sigui a prop d’1 per a cada soprano i a prop de 0 per a cada baix.</b> Entre les línies discontínues, ŷ és entre 0.1 i 0.9: la neurona encara dubta.',task:'Primer fes una predicció: què passa si w₁, w₂ i b es dupliquen?',
   init(){base(L2,[1,0,-3]);S.sel=S.pts.reduce((b,p,i)=>p.c&&Math.abs(p.x-4.4)<Math.abs(S.pts[b].x-4.4)?i:b,100)}, // a soprano with ŷ near 0.8
-  choices:['La recta es mou cap a les sopranos','La recta no es mou, i cada ŷ s’acosta més a 0 o a 1','La neurona encerta més respostes'],
+  choices:['La recta es mou cap a les sopranos, i cada ŷ s’acosta més a 1','La recta no es mou, i cada ŷ s’acosta més a 0 o a 1','La recta no es mou, però la neurona encerta més respostes'],ord:[1,2,0],
   pick(i){
     const p=S.pts[S.sel],y=()=>sig(zn(S.N[0],p)).toFixed(2),y0=y();setN([2,0,-6]);const s=stats();
     const t=`Has doblat w₁ i b (w₂ és zero), i cada z també s’ha doblat. Per a les sopranos, z és més positiva, perquè hi pesa més w₁·x₁. Per als baixos, z és més negativa, perquè hi pesa més b, que és negatiu. Per això la sigmoid allunya cada ŷ de 0.5 i l’acosta a 0 o a 1. La recta no s’ha mogut i l’accuracy continua al ${pct(s.acc)}. Per a la nota encerclada (${voice(p.c)}) l’objectiu és ${p.c}, i ŷ ha passat de ${y0} a ${y()}.`;
@@ -473,7 +474,7 @@ const LV=[
     const a=Q.data.a,s=stats();Q.late=true;
     Q.fb=['',`En ${S.epoch} epochs, l’accuracy ha passat del ${pct(a.acc)} al ${pct(s.acc)} i la loss ha baixat de ${lf(a.loss)} a ${lf(s.loss)}.`];mission();see('mis');
   })}},
-  choices:['Ha provat rectes a l’atzar fins que n’ha trobat una de bona','A cada epoch ha canviat una mica w₁, w₂ i b per fer baixar la loss','S’ha après de memòria la resposta de cada nota'],
+  choices:['Ha provat rectes a l’atzar fins que n’ha trobat una de prou bona','A cada epoch ha canviat una mica w₁, w₂ i b per fer baixar la loss','S’ha après de memòria la resposta de cada nota, epoch rere epoch'],ord:[0,2,1],
   pick(i,c){if(i===1)solve();else{c.state='wrong';bad(i?'La màquina només té tres números: w₁, w₂ i b. No hi caben les respostes de 200 notes.':'Mira la corba de la loss: baixa de manera contínua. Amb rectes a l’atzar, pujaria i baixaria.')}},
   win:'Això és entrenar: molts canvis petits, i cadascun fa baixar una mica la loss.'}]},
 {name:'El nivell impossible',
@@ -487,7 +488,7 @@ const LV=[
     else{Q.late=true;Q.fb=['','El teu rècord és del '+pct(Q.best)+', i aquest és el límit. Per què una recta no pot fer més?']}
     mission();
   }},
-  choices:['Hi ha massa poques notes per aprendre','Una sola recta no pot deixar mai els quatre grups al costat correcte','Els weights encara són massa petits'],
+  choices:['Hi ha massa poques notes per aprendre on ha d’anar la recta','Una recta no pot deixar els quatre grups al costat correcte','Els weights encara són massa petits per separar bé els grups'],
   pick(i,c){if(i===1)solve();else{c.state='wrong';bad(i?'Uns weights més grans només fan que la neurona estigui més segura. La recta no canvia.':'Les notes noves caurien als mateixos quatre grups.')}},
   hint:'Renuncia a un grup. Separa un grup taronja dels altres tres, amb la fletxa apuntant cap a ell.',
   win:'Tres dels quatre grups és el màxim per a una recta: el 75%. Cal més d’una neurona.'},
@@ -535,13 +536,13 @@ const LV=[
   hint:'El que funciona millor és una recta gairebé vertical, perquè el loudness no ajuda. Prova w₂ = 0 i posa la recta una mica per sobre del do central (Do4).'},
  {story:()=>`Mira els weights que ha trobat la màquina: w₁ = ${f(S.N[0].w1)} per al pitch (x₁) i w₂ = ${f(S.N[0].w2)} per al loudness (x₂).`,task:'Per què w₂ és gairebé zero?',
   show:'w',init(){base(L3,W3);setN(fit(W3,5000))},
-  choices:['La màquina ha parat massa aviat','Les notes fortes sempre són de contralt','El loudness no ajuda a distingir un tenor d’una contralt'],
+  choices:['La màquina ha parat massa aviat i no l’ha pogut ajustar','Les notes fortes sempre són de contralt, i les fluixes, de tenor','El loudness no ajuda a distingir un tenor d’una contralt'],ord:[2,0,1],
   pick(i,c){if(i===2)solve();else{c.state='wrong';bad(i?'Mira els punts: les notes fortes, a la part alta del pla, són blaves tan sovint com taronja.':'Entrenar més no ho canvia. Els weights ja s’han estabilitzat.')}},
   win:'Ningú no ha dit a la màquina que ignorés el loudness. Ho ha descobert a partir de les notes.'},
  {def:['Learning rate','com de gran és el canvi dels weights a cada epoch.'],
   story:()=>`La màquina s’atura al ${pct(stats().acc)}. Voldria arribar al 100%.`,task:'Dos d’aquests canvis fan possible el 100%. Troba’ls tots dos.',
   k3:'Epoch',init(){base(L3,W3);setN(fit(W3,5000));Q.data={n:0}},
-  choices:['Un learning rate deu vegades més alt','Veus separades tres octaves en lloc d’una','Deu vegades més epochs','Cada cantant es queda a prop de la seva nota central'],
+  choices:['Un learning rate deu vegades més alt, amb canvis més grans','Veus separades tres octaves en lloc d’una','Un entrenament deu vegades més llarg, amb més epochs','Cada cantant es queda a prop de la seva nota central'],ord:[1,0,2,3],
   pick(i,c){
     Object.assign(S,L3,{lr:i===0?1:.1,dist:i===1?6:2},i===3?{spread:.4,seed:67}:{});gen();setN(W3);
     job(i===2?50000:5000,i===2?4:2.5,()=>{
@@ -616,7 +617,7 @@ function mission(){
   if(end){
     M.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${l.teach}</p><div class="btns"><button class="primary" id="next">${Q.lv===MAIN-1||Q.lv===LAB-1?'Obre el laboratori lliure':Q.lv<MAIN?'Nivell següent':'Repte següent'}</button>${Q.lv===MAIN-1?'<button id="deep">Per aprofundir</button>':''}<button id="again">${Q.lv<MAIN?'Torna a jugar aquest nivell':'Torna a jugar aquest repte'}</button></div>`;
   }else{
-    const ch=r.choices&&(!r.act||Q.late)?`<div class="pick">${r.choices.map((t,i)=>{const s=r.st[i]?.state||'';return`<button data-c="${i}" class="${s}" ${busy||Q.solved||s?'disabled':''}>${t}</button>`}).join('')}</div>`:'';
+    const ch=r.choices&&(!r.act||Q.late)?`<div class="pick">${inOrder(r.choices.map((t,i)=>{const s=r.st[i]?.state||'';return`<button data-c="${i}" class="${s}" ${busy||Q.solved||s?'disabled':''}>${t}</button>`}),r.ord).join('')}</div>`:'';
     const canHint=r.hint&&!Q.solved&&(Q.tries||r.target&&Q.moves>=r.target);
     M.innerHTML=`${head}<div class="choir">${choir()}</div>${r.def?`<p class="def"><b>${r.def[0]}:</b> ${r.def[1]}</p>`:''}<p>${Q.story}</p><p class="task">${val(r.task)}</p>${r.goals?goals(r):''}${ch}${fb}${Q.showHint&&!Q.solved?`<div class="fb"><b class="t">Pista</b>${r.hint}</div>`:''}<div class="btns">${Q.solved?`<button class="primary" id="next">Ronda següent</button>`:`${r.act&&!Q.late?`<button class="primary" id="actb" ${busy?'disabled':''}>${r.act.t}</button>`:''}${canHint&&!Q.showHint?'<button id="hintb">Mostra una pista</button>':''}${r.show&&r.free||r.show==='s'?`<button id="redo" ${busy?'disabled':''}>Torna a començar la ronda</button>`:''}`}</div>${busy?'<p class="note">La màquina s’està entrenant…</p>':''}`;
   }

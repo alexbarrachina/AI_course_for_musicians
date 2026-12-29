@@ -1011,6 +1011,7 @@ const dirs=(dx,dy)=>{const a=[];if(dx)a.push(`${npx(dx)} a ${dx>0?'la dreta':'l�
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 const inkOf=a=>{let n=0;for(let p=0;p<P1;p++)if(a[p]>.1)n++;return n};
 const keeps=(cur,snap)=>{let s=0,k=0;for(let p=0;p<P1;p++){s+=snap[p];k+=Math.min(cur[p],snap[p])}return s>0&&k>=.95*s};
+const inOrder=(h,o)=>o?o.map(i=>h[i]):h; // answers on screen in the order o; pick, right and no keep the index of the list
 // A round has: view, story, init, and then, in this order, any of
 //   pre:  a prediction before the evidence (one try; a wrong one costs a star), with end:true if the round ends there;
 //   act:  a button that starts something (a training); goals: a list, solved when all are done (anyOrder or in order);
@@ -1021,7 +1022,7 @@ const LV=[
  rounds:[
  {view:'train',story:'Aquesta és una xarxa nova: 784 entrades (28 × 28 píxels), tres hidden layers de 64, 32 i 32 neurones, i 10 sortides. Encara no ha après res: els seus 53&#8239;706 weights i bias són números a l’atzar. L’entrenarem amb 2000 imatges d’entrenament i comprovarem quantes n’encerta de 2000 imatges de prova, que no fa servir mai per aprendre.',
   init(){GH=null;RUN=newRun({N:2000,mode:'normal',arch:'nb',lr:.05,bs:32,seed:1});F={veil:true,preds:true,E:30};Q.r.p0=sampleNow().p[TEY[SAMP]];Q.r.g0=predsOk()},
-  pre:{q:'Abans d’entrenar-la: quantes imatges de prova creus que encerta?',choices:['Cap','Més o menys 1 de cada 10','Més o menys la meitat'],right:1,
+  pre:{q:'Abans d’entrenar-la: quantes imatges de prova creus que encerta?',choices:['Cap de les 2000','Més o menys 1 de cada 10','Més o menys la meitat'],right:1,
    fb(){const P=RUN.te.P,c=new Array(10).fill(0);let mx=0;for(let k=0;k<NLIVE;k++){const p=P.subarray(k*10,k*10+10),a=argmax(p);c[a]++;mx=Math.max(mx,p[a])}const top=argmax(c);
      return`Encerta el ${pct(RUN.hist[0].va)}. Amb weights a l’atzar, diu que és un ${top} en ${c[top]} de les ${NLIVE} imatges, i cap probabilitat no passa del ${Math.round(100*mx)}%: endevina, i encerta quan la imatge és un ${top}.`},
    after(){F.veil=false}},
@@ -1054,7 +1055,7 @@ const LV=[
   task:()=>`Endevina, només mirant la forma, quins 7 confon així. Fes-ho amb tan pocs intents com puguis: el mínim és 3.${Q.solved?'':`<br>Intents: ${Q.moves}`}`,target:4,target2:7,
   goals:[{t:'Un 7 que confon amb un 1.',ok:()=>Q.r.got.has(1)},{t:'Un 7 que confon amb un 9.',ok:()=>Q.r.got.has(9)},{t:'Un 7 que confon amb un 2 o amb un 3.',ok:()=>Q.r.got.has(2)}],anyOrder:true,
   hint:'Un 7 que sembla un 1 és prim i dret. Un que sembla un 9 té el cap tancat o rodó.',
-  ask:{q:'Què tenen en comú els 7 que falla?',choices:['Tots semblen un 1','Res: cadascun s’allunya del 7 habitual a la seva manera','Que la xarxa no ha après el 7'],right:1,
+  ask:{q:'Què tenen en comú els 7 que falla?',choices:['Tots semblen un 1, perquè són prims i drets','Res: cadascun s’allunya del 7 habitual a la seva manera','Són 7 normals, però la xarxa no ha après què és un 7'],ord:[1,0,2],right:1,
    no:i=>{const{right,wr}=errLists(7);return i===0?'N’has trobat que confon amb un 9 i amb un 2 o un 3.':`Dels ${right.length+wr.length} 7, n’encerta ${right.length}: el ${pct(100*right.length/(right.length+wr.length))}.`}},
   win:()=>{const{wr}=errLists(7),R=res('A'),c=new Array(10).fill(0);for(const k of wr)c[predOf(R,k).a]++;const rest=wr.length-c[1]-c[9]-c[2]-c[3];
    return`Els has trobat amb ${Q.moves} intents${Q.moves===3?', el mínim possible':' (el mínim és 3)'}. De les ${wr.length} imatges amb un 7 que falla, en confon ${c[1]} amb un 1, ${c[9]} amb un 9, ${c[2]+c[3]} amb un 2 o un 3 i ${rest} amb altres xifres. Per això la mitjana de les que falla és una taca: cadascuna és diferent. Ara cada imatge té a sota la xifra amb què la confon.`}},
@@ -1063,7 +1064,7 @@ const LV=[
   task:'Dibuixa tres 7, d’un en un. Quan en tinguis un, prem «Compta aquest 7».',free:true,
   goals:['Un 7 com l’escrius sempre.','Un 7 petit, lluny del centre.','Un 7 amb una barra al mig.'].map((t,i)=>({t,ok:()=>Q.r.tally.length>i,win:()=>{const s=Q.r.tally[i];return`${t} ${s.k===s.a?'Totes dues hi veuen un 7.':`La CNN hi veu un ${s.k}; la fully connected, un ${s.a}.`}`}})),
   ask:{q:()=>{const n=k=>Q.r.tally.filter(s=>s[k]===7).length;return`Dels teus 7, la CNN n’ha reconegut ${n('k')} de 3, i la fully connected, ${n('a')} de 3. De les 5000 imatges de prova, la CNN n’encerta el ${pct(cnnAcc('K'))}, i la fully connected, el ${pct(res('A').acc)}. Per què la CNN reconeix millor les xifres?`},
-   choices:['Perquè té més weights','Perquè ha vist més maneres d’escriure un 7','Perquè busca traços petits i els troba a qualsevol lloc de la imatge'],right:2,
+   choices:['Perquè té més weights i hi caben més formes de cada xifra','Perquè ha après amb més maneres d’escriure un 7','Perquè busca traços petits a qualsevol lloc de la imatge'],right:2,
    no:i=>i===0?`En té menys: ${big(13642)} weights i bias, i la fully connected, ${big(nW(ARCH.nb))}.`:'Totes dues han après amb les mateixes 18&#8239;000 imatges.'},
   win:()=>`La CNN fa servir els mateixos filtres a tot arreu: un traç horitzontal a dalt i un d’inclinat a sota fan un 7, siguin on siguin. La fully connected té un weight diferent per a cada píxel, i si el 7 és més petit, més gran o en un altre lloc, la tinta cau on no l’espera. Amb ${big(13642)} weights i bias, la CNN en fa prou; la fully connected en té ${big(nW(ARCH.nb))}. Pots continuar dibuixant.`}]},
 {name:'Mai ha vist un 7',
@@ -1071,7 +1072,7 @@ const LV=[
  rounds:[
  {view:'m7',story:()=>{const s=m7stats();return`Una altra CNN, igual que la del nivell 3, ha après amb les mateixes imatges, però sense cap 7. Encara té 10 sortides, però la del 7 no ha estat mai la resposta bona. Reconeix bé les altres xifres: encerta el ${pct(s.other)} de les imatges de prova que no són 7. Ara li mostrem les ${s.n7} imatges de prova amb un 7.`},
   init(){F={m7hide:true};M7.sort='sure';M7.all=false},
-  pre:{q:'Abans de mirar-ho: què creus que hi dirà?',choices:['Que no ho sap: més o menys un 10% per a cada xifra','Una altra xifra: sempre en tria una, encara que no sigui la bona','Un 7 igualment, perquè s’assembla al que ja coneix'],right:1,end:true,
+  pre:{q:'Abans de mirar-ho: què creus que hi dirà?',choices:['Que no ho sap: més o menys un 10% per a cada xifra','Una altra xifra, encara que no sigui la bona','Un 7 igualment, perquè s’assembla al que ja coneix'],ord:[1,0,2],right:1,end:true,
    fb:()=>'',after(){F.m7hide=false}},
   win:()=>{const s=m7stats(),o=[...s.ans.keys()].filter(i=>s.ans[i]).sort((a,b)=>s.ans[b]-s.ans[a]);
    return`De les ${s.n7} imatges amb un 7, en confon ${s.ans[o[0]]} amb un ${o[0]}, ${s.ans[o[1]]} amb un ${o[1]} i ${s.ans[o[2]]} amb un ${o[2]}. ${s.ans[7]?`Com a 7 en reconeix ${s.ans[7]}.`:'Com a 7 no en reconeix cap.'} No diu mai que no ho sap: de mitjana, la seva resposta té un ${pp(s.mean)} de probabilitat, i en ${s.n90} imatges, més d’un 90%.`}},
@@ -1082,15 +1083,15 @@ const LV=[
   goals:[{t:'Dibuixa-li un 7 prou clar perquè la CNN normal hi vegi un 7. Quina xifra hi veu la CNN sense 7?',ok:()=>Q.r.ev==='up'&&inkOf(D.src)>=30&&predictArr('K',D.inp).a===7,win:()=>{Q.r.a1=PR.a;Q.r.p1=PR.p[PR.a];return`El teu 7: diu que és un ${PR.a}, amb un ${pp(PR.p[PR.a])}.`}},
          {t:'Esborra’l i dibuixa-li una cosa que no sigui cap xifra: una creu com un +, una estrella, el que vulguis, amb dos traços o més. Aconsegueix que digui que és una xifra amb més d’un 80%.',ok:()=>Q.r.cleared&&Q.r.ev==='up'&&Q.r.strokes>1&&PR.p[PR.a]>.8,win:()=>{Q.r.a2=PR.a;Q.r.p2=PR.p[PR.a];return`Diu que és un ${PR.a}, amb un ${pp(PR.p[PR.a])}.`}}],
   hint:()=>Q.r.done?.[0]?'Prova una creu com un +, gran i al mig.':'Fes el 7 dins del quadre discontinu, amb la ratlla de dalt ben recta.',
-  ask:{q:'Per què la xarxa no diu mai «no ho sé»?',choices:['Perquè està mal entrenada','Perquè el softmax sempre reparteix el 100% entre les 10 xifres, i no hi ha cap sortida per a «no ho sé»','Perquè els teus dibuixos s’assemblaven de debò a aquelles xifres'],right:1,
+  ask:{q:'Per què la xarxa no diu mai «no ho sé»?',choices:['Perquè està mal entrenada i confon gairebé totes les xifres','Perquè el softmax sempre reparteix el 100% entre les 10 xifres','Perquè els teus dibuixos s’assemblaven de debò a aquelles xifres'],right:1,
    no:i=>i===0?`Encerta el ${pct(m7stats().other)} de les imatges de prova que no són 7.`:`El teu darrer dibuix no era cap xifra, i ha dit que és un ${Q.r.a2}, amb un ${pp(Q.r.p2)}.`},
-  win:()=>`Les 10 barres sempre sumen 100%: el softmax reparteix tota la probabilitat entre les 10 xifres, i la resposta és la xifra amb la barra més alta. Del teu 7 ha dit que és un ${Q.r.a1}, amb un ${pp(Q.r.p1)}, i del teu dibuix, que és un ${Q.r.a2}, amb un ${pp(Q.r.p2)}. Una probabilitat alta només diu que el dibuix s’assembla més a aquella xifra que a les altres.`}]},
+  win:()=>`Les 10 barres sempre sumen 100%: el softmax reparteix tota la probabilitat entre les 10 xifres, i no hi ha cap sortida per a «no ho sé». La resposta és la xifra amb la barra més alta. Del teu 7 ha dit que és un ${Q.r.a1}, amb un ${pp(Q.r.p1)}, i del teu dibuix, que és un ${Q.r.a2}, amb un ${pp(Q.r.p2)}. Una probabilitat alta només diu que el dibuix s’assembla més a aquella xifra que a les altres.`}]},
 {name:'Píxels barrejats',
  teach:'Per a una fully connected, els píxels no tenen veïns: cada neurona multiplica cada píxel pel seu weight i ho suma tot, i una suma no depèn de l’ordre. Barrejar els píxels de totes les imatges igual només els canvia el lloc, i la xarxa aprèn igual de bé, encara que tu no hi reconeguis res. Les persones mirem quins píxels són veïns: un traç és una fila de píxels veïns amb tinta. Les xarxes convolucionals (CNN) també ho fan: fan lliscar detectors petits per tota la imatge, i cada detector mira un grup de píxels veïns. Per això una CNN reconeix un traç encara que estigui desplaçat, i en canvi perd aquest avantatge amb els píxels barrejats: ja no hi ha traços.',
  rounds:[
  {view:'train',story:'Ara barregem els píxels: cada píxel canvia de lloc, sempre de la mateixa manera (la mateixa barreja per a totes les imatges, també les de prova). A la dreta tens una imatge de prova barrejada. Hi reconeixes la xifra?',
   init(){RUN=newRun({N:2000,mode:'same',arch:'nb',lr:.05,bs:32,seed:1});GH=newRun({N:2000,mode:'normal',arch:'nb',lr:.05,bs:32,seed:1});F={veil:true,E:30,ghostName:'Imatges de prova normals (ronda 1.1)'}},
-  pre:{q:'Si entrenem la xarxa de la ronda 1.1 amb 2000 imatges barrejades, aprendrà a reconèixer-les?',choices:['No: ni una persona les pot reconèixer','Sí, gairebé tan bé com les imatges normals','Una mica, però molt pitjor que les normals'],right:1,
+  pre:{q:'Si entrenem la xarxa de la ronda 1.1 amb 2000 imatges barrejades, aprendrà a reconèixer-les?',choices:['No: ni una persona les pot reconèixer','Sí, gairebé tan bé com les imatges normals','Una mica, però molt pitjor que les normals'],ord:[0,2,1],right:1,
    fb:ok=>ok?'Comprova-ho.':'Comprova-ho: entrena-la.',after(){F.veil=false}},
   task:'Entrena-la 30 epochs. La corba grisa és la de les imatges de prova normals, amb la mateixa xarxa i les mateixes imatges sense barrejar.',
   act:{t:'Entrena 30 epochs',run(){trainTo(30,{done:mainDone})}},
@@ -1102,12 +1103,12 @@ const LV=[
   goals:[{t:'Marca «Desfés la barreja».',ok:()=>SC.unscr,win:'Barreja desfeta.'}],
   hint:'La casella és a sota de les imatges dels weights.',
   ask:{q:'Ara els seus weights s’assemblen als de la xarxa normal. Com pot aprendre unes imatges on ningú no reconeix res?',
-   choices:['Ha descobert com estaven barrejats els píxels','Cada neurona multiplica cada píxel pel seu weight i ho suma tot, i una suma no depèn de l’ordre dels píxels','Les imatges barrejades encara es poden reconèixer una mica'],right:1,
+   choices:['Ha descobert com estaven barrejats els píxels i els ha reordenat','Cada neurona fa una suma, i una suma no depèn de l’ordre dels píxels','Les imatges barrejades encara es poden reconèixer una mica, si t’hi fixes'],ord:[1,0,2],right:1,
    no:i=>i===0?'Mira els seus weights tal com els guarda (segona fila): continuen barrejats. La barreja l’has desfeta tu, no la xarxa.':`Mira-les. I la xarxa normal, amb imatges barrejades, només n’encerta el ${pct(res('As').acc)}.`},
   win:()=>`Per a la xarxa, una imatge és una llista de 784 números. La barreja només canvia l’ordre de la llista, i la xarxa aprèn un weight per a cada posició, sigui on sigui. Si tornes cada weight al lloc del seu píxel, surten dibuixos com els de la xarxa normal. Les persones, en canvi, reconeixem les xifres mirant quins píxels són veïns, i la barreja els separa. Per la mateixa raó, la xarxa del nivell 2 fallava les imatges mogudes: no sap quins píxels són veïns.`},
  {view:'scr',story:()=>`A la fully connected, la barreja no li fa res. I a una CNN? La del nivell 3 encerta el ${pct(cnnAcc('K'))} de les imatges de prova normals. N’hem entrenat una altra d’igual amb les mateixes 18&#8239;000 imatges, però barrejades.`,
   init(){F={scrCnn:true};SC.orig=false},
-  pre:{q:'Encertarà les imatges de prova barrejades tan bé com l’altra encerta les normals?',choices:['Sí, igual de bé, com la fully connected','No, en fallarà més: els traços ja no són píxels veïns','No n’encertarà gairebé cap'],right:1,end:true,fb:()=>''},
+  pre:{q:'Encertarà les imatges de prova barrejades tan bé com l’altra encerta les normals?',choices:['Sí, igual de bé: a la fully connected la barreja no li fa res','No, en fallarà més: els traços ja no són píxels veïns','No, no n’encertarà gairebé cap: ja no hi queda cap traç'],right:1,end:true,fb:()=>''},
   win:()=>`La CNN passa del ${pct(cnnAcc('K'))} al ${pct(cnnAcc('KS'))}: falla ${NTE-CNNOK.KS} imatges de ${NTE} en lloc de ${NTE-CNNOK.K}. La fully connected gairebé no canvia: ${pct(res('A').acc)} amb les normals i ${pct(res('C').acc)} amb les barrejades. Els filtres de la CNN miren 9 píxels veïns, i la barreja separa els píxels de cada traç. Encara n’encerta moltes, però ja no és millor que la fully connected.`}]}
 ];
 const R=()=>LV[Q.lv]?.rounds[Q.rd];
@@ -1172,9 +1173,9 @@ function mission(){
   const fb=Q.fb?`<div class="fb ${Q.fb[0]}" aria-live="polite"><b class="t">${Q.fb[2]||(Q.fb[0]==='ok'?'Sí':'Encara no')}</b>${Q.fb[1]}</div>`:'';
   if(end){M.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${l.teach}</p><div class="btns"><button class="primary" id="next">${Q.lv<MAIN-1?'Nivell següent':'Obre el laboratori lliure'}</button>${Q.lv===MAIN-1?'<button id="deep">Per aprofundir</button>':''}<button id="again">Torna a jugar aquest ${Q.lv<MAIN?'nivell':'repte'}</button></div>`;return}
   let body='';
-  const choices=(list,st,dis)=>`<div class="pick">${list.map((t,i)=>`<button data-c="${i}" class="${st[i]||''}" ${dis||st[i]?'disabled':''}>${t}</button>`).join('')}</div>`;
-  if(Q.phase==='pre')body=`<p class="task">${val(r.pre.q)}</p>${choices(r.pre.choices,Q.solved?r.pre.choices.map((_,i)=>i===r.pre.right?'right':i===Q.preI?'wrong':'off'):[],busy)}`;
-  else if(Q.phase==='ask')body=`<p class="task">${val(r.ask.q)}</p>${Q.solved?'':choices(r.ask.choices,Q.st,busy)}`;
+  const choices=({choices:list,ord},st,dis)=>`<div class="pick">${inOrder(list.map((t,i)=>`<button data-c="${i}" class="${st[i]||''}" ${dis||st[i]?'disabled':''}>${t}</button>`),ord).join('')}</div>`;
+  if(Q.phase==='pre')body=`<p class="task">${val(r.pre.q)}</p>${choices(r.pre,Q.solved?r.pre.choices.map((_,i)=>i===r.pre.right?'right':i===Q.preI?'wrong':'off'):[],busy)}`;
+  else if(Q.phase==='ask')body=`<p class="task">${val(r.ask.q)}</p>${Q.solved?'':choices(r.ask,Q.st,busy)}`;
   else body=`<p class="task">${val(r.task)}</p>${r.goals&&!(r.act&&!Q.r.trained)?goals(r):''}`;
   const act=Q.phase==='main'&&r.act&&!Q.r.acted&&!Q.solved;
   const canHint=r.hint&&!Q.solved&&!busy&&(Q.tries||r.target&&Q.moves>=r.target);

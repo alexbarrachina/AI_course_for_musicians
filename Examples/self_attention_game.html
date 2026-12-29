@@ -462,6 +462,7 @@ function advance(){const r=R();if(Q.data.done.every(Boolean)&&!r.ask?.())solve()
 function guess(i,right,t){Q.data.guess=i;if(i===right)Q.fb=['ok',t,'Sí'];else{bad(t);Q.fb[2]='No';Q.tries=0}mission();layout();render()}
 const LABR={cards:'words pic inside next hide',heads:'all',targets:true,look:true,edit:true,pos:true,nums:true,examples:true};
 
+const inOrder=(h,o)=>o?o.map(i=>h[i]):h; // answers on screen in the order o; pick, right and no keep the index of the list
 const LV=[
 {name:'Les fletxes',
  teach:'La <b>self-attention</b> deixa que cada paraula miri enrere i agafi informació de les paraules d’abans. Cada fletxa surt de la paraula que llegeix i va a una paraula d’abans: com més gruixuda, més atenció. Cada <b>head</b> busca una cosa diferent. En aquesta xarxa, el head 1 de la capa 1 busca l’animal, i el head 2, com està. Si canvies l’animal, la fletxa el segueix: el head no busca la paraula «dog», busca un animal. Ningú no li ho ha ensenyat: ho ha après perquè, a les històries, la paraula que ve després en depèn.',
@@ -493,7 +494,7 @@ const LV=[
     if(CAT[w]==='animal sounds'&&w!=='barked'&&p>=.9&&!f.some(x=>x.s===w)){f.push({s:w,an:v[b],p,a:a[b]});return said(f.length-1,`«${esc(v[b])}» → <b>«${w}»</b>${ca(w)}, ${pct(p)}. El head 1 hi posa el ${pct(a[b])}.`)}
     Q.fb=['',`Ara la xarxa escriu «${esc(w)}»${ca(w)}, amb el ${pct(p)}.${f.some(x=>x.s===w)?' Aquest so ja el tens.':' Prova amb un altre animal.'}`];mission()},
   ask:()=>Q.data.found.length===3?{q:'Per què la fletxa del head 1 sempre troba l’animal, sigui quin sigui?',
-    c:['Perquè l’animal és la paraula més propera a «it»','Perquè el head ha après a buscar animals, no la paraula «dog»','Perquè l’animal i «it» s’escriuen amb lletres semblants'],
+    c:['Perquè l’animal és la paraula més propera a «it»','Perquè el head ha après a buscar animals','Perquè l’animal i «it» s’escriuen amb lletres semblants'],ord:[0,2,1],
     pick(i){if(i===1)return solve();bad(i?'La xarxa no veu lletres: cada paraula li arriba com un número. I «it» no té cap lletra en comú amb «dog» ni amb «cow».':'Mira la frase: «happy», «,» i «so» són més a prop de «it», i la fletxa del head 1 se les salta.')}}:null,
   hint:()=>Q.data.found.length===3?'Compara on va la fletxa amb cada animal nou que has posat.':'Toca «dog» i prova «cat», «horse», «mouse», «cow», «bird» o «rabbit».',
   win(){const f=Q.data.found;return`${f.map(x=>`«${esc(x.an)}» → «${x.s}» (${pct(x.p)})`).join(', ')}. Tres animals, tres sons. Cada vegada, el head 1 posa com a mínim el ${pct(Math.min(...f.map(x=>x.a)))} de l’atenció de «it» a l’animal. Ningú no ha explicat a la xarxa què és un animal: a les històries, el so que ve després de «so it» depèn de l’animal, i el head ha après a buscar-lo.`}}]},
@@ -505,7 +506,7 @@ const LV=[
   task:()=>Q.data.guess==null?'':'Comprova-ho a «Amaga paraules»:',
   init(){setWords(STORY.happy);S.L=0;S.H=0;Q.data={done:[0,0],guess:null}},
   ask:()=>Q.data.guess==null?{q:'Amb «the dog was happy , so it», la xarxa escriu «barked». Si «it» no pot veure «dog», què escriurà?',
-    c:['«barked», com ara: ja sap que l’animal està content','El so d’un animal content, però sense saber de quin animal','Una paraula qualsevol, a l’atzar'],
+    c:['«barked», com ara: ja sap que l’animal està content','El so d’un animal content, però no sap de quin','Una paraula a l’atzar, perquè no sap de qui es parla'],
     pick(i){guess(i,1,'Ara comprova-ho: amaga «dog».')}}:null,
   goals:[{t:'Amaga «dog» i mira què escriu ara la xarxa.'},{t:'Torna a mostrar «dog» i amaga «happy».'}],
   hid(){const h=hiddenWords().join(' ');
@@ -522,7 +523,7 @@ const LV=[
     c:['Es quedarà a prop del 100%','Baixarà molt, perquè el head 1 mira «dog»','Canviarà pel so d’un altre animal'],
     pick(i){guess(i,0,'Ara comprova-ho: amaga «dog».')}}
    :Q.data.done.every(Boolean)?{q:'El head 1 mira «dog», però «slept» no en depèn. Per què hi mira?',
-    c:['Perquè després de «so it» sovint cal saber quin animal és, i el head hi mira sempre','Perquè «dog» és la paraula més important de la frase','Perquè el head 1 s’ha equivocat, i per això la resposta surt pitjor'],
+    c:['Perquè sovint cal saber quin animal és, i hi mira sempre','Perquè «dog» és la paraula més important de la frase','Perquè el head 1 s’ha equivocat, i per això la resposta surt pitjor'],ord:[1,2,0],
     pick(i){if(i===0)return solve();bad(i===1?`Acabes de veure-ho: sense «dog», «slept» continua al ${pct(Q.data.pDog)}.`:`La resposta és bona: un animal cansat dorm, i la xarxa escriu «slept» amb el ${pct(pw('slept',probs(view())))}.`)}}:null,
   goals:[{t:'Amaga «dog»: què li passa a «slept»?'},{t:'Troba l’única paraula sense la qual «slept» cau.'}],
   hid(){const h=hiddenWords(),p=pw('slept');
@@ -577,7 +578,7 @@ const LV=[
   turned(){const{dots,a}=turn(),v=view();
     for(const[i,w]of['dog','happy'].entries()){const j=v.indexOf(w);if(a[j]>=.9&&!Q.data.done[i])return said(i,`«${w}»: q · k = ${dots[j].toFixed(1)}, i rep el ${pct(a[j])} de l’atenció.`)}},
   ask:()=>Q.data.done.every(Boolean)?{q:'Quan rep molta atenció una paraula?',
-    c:['Quan la seva key és la fletxa més llarga','Quan la seva key s’assembla a la query: apunten cap al mateix costat','Quan és la paraula més propera a «it»'],
+    c:['Quan la seva key és la fletxa més llarga','Quan la seva key s’assembla a la query','Quan és la paraula més propera a «it»'],ord:[1,0,2],
     pick(i){if(i===1){S.ang=0;return solve()}bad(i?'La paraula just abans de «it» és «so», i no ha rebut l’atenció ni quan has trobat «dog» ni quan has trobat «happy».':'La key de «happy» és més llarga que la de «dog», però «dog» s’ha endut l’atenció quan la query apuntava cap a «dog».')}}:null,
   hint:()=>Q.data.done.every(Boolean)?'Gira la query i mira quina fletxa té a prop cada vegada que una paraula s’endú l’atenció.':'Gira la query fins que apunti cap al mateix costat que la key de la paraula.',
   win(){const{dots,a}=turn(),j=view().indexOf('dog');
@@ -630,7 +631,7 @@ function mission(){
   if(end){E.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${l.teach}</p><div class="btns"><button class="primary" id="next">${Q.lv<MAIN-1?'Nivell següent':'Obre el laboratori lliure'}</button>${Q.lv===MAIN-1?'<button id="deep">Per aprofundir</button>':''}<button id="again">Torna a jugar aquest ${Q.lv<MAIN?'nivell':'repte'}</button></div>`;return}
   const A=Q.solved?null:r.ask?.(),B=Q.solved?null:r.btn?.(),task=val(r.task);
   if(A&&A.q!==Q.askq){Q.askq=A.q;Q.st=[]}
-  const ask=A?`<p class="task">${A.q}</p><div class="pick">${A.c.map((t,i)=>`<button data-c="${i}" class="${Q.st[i]?'wrong':''}" ${Q.st[i]?'disabled':''}>${t}</button>`).join('')}</div>`:'';
+  const ask=A?`<p class="task">${A.q}</p><div class="pick">${inOrder(A.c.map((t,i)=>`<button data-c="${i}" class="${Q.st[i]?'wrong':''}" ${Q.st[i]?'disabled':''}>${t}</button>`),A.ord).join('')}</div>`:'';
   const showGoals=r.goals&&!Q.solved&&val(r.goalsShown)!==false&&!(A&&!Q.data.done.some(Boolean)); // not before the opening question of a round
   const canHint=r.hint&&!Q.solved&&(Q.tries||r.target&&Q.moves>=r.target);
   E.innerHTML=`${head}<p>${val(r.story)}</p>${task&&!Q.solved?`<p class="task">${task}</p>`:''}${showGoals?goals(r):''}${ask}${B?`<div class="btns" style="margin:0 0 10px"><button class="primary" id="rbtn" ${B.ok?'':'disabled'}>${B.label}</button></div>`:''}${fb}${Q.showHint&&!Q.solved?`<div class="fb"><b class="t">Pista</b>${val(r.hint)}</div>`:''}<div class="btns">${Q.solved?'<button class="primary" id="next">Ronda següent</button>':canHint&&!Q.showHint?'<button id="hintb">Mostra una pista</button>':''}</div>`;

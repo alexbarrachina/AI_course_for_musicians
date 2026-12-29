@@ -374,6 +374,7 @@ const base=(o,...w)=>{Object.assign(S,{act:'step',lr:.1,add:0,ghost:null,mark:[]
 const L1={data:'bs',dist:4,spread:.5,seed:56},L2={data:'bs',dist:4,spread:.7,seed:6,act:'sigmoid'},L3={data:'ta',dist:2,spread:1.2,seed:8,act:'sigmoid'},L4={data:'xor',dist:4,spread:.5,seed:4};
 const W3=[.3,.9,-1.2];
 const good=t=>{Q.fb=['ok',t]},bad=t=>{Q.slips++;Q.tries++;Q.fb=['bad',t]};
+const inOrder=(h,o)=>o?o.map(i=>h[i]):h; // answers on screen in the order o; pick, right and no keep the index of the list
 const LV=[
 {name:'Locked knobs',
  teach:'w₁ says how much pitch (x₁) counts and w₂ how much loudness (x₂) counts. Together they set the direction of the line. The arrow (w₁, w₂) always stands at right angles to the line and points to the side the neuron calls soprano. b slides the line along the arrow without turning it: it moves the dividing note. Many different lines reach 100%, so the notes alone do not pick one answer.',
@@ -394,7 +395,7 @@ const LV=[
  rounds:[
  {story:'All answers are right, but is the neuron sure? Its output ŷ is a number from 0 to 1. <b>We want ŷ close to 1 for every soprano and close to 0 for every bass.</b> Between the dashed lines ŷ is between 0.1 and 0.9, so the neuron is still in doubt.',task:'Predict first: what happens if w₁, w₂ and b all double?',
   init(){base(L2,[1,0,-3]);S.sel=S.pts.reduce((b,p,i)=>p.c&&Math.abs(p.x-4.4)<Math.abs(S.pts[b].x-4.4)?i:b,100)}, // a soprano with ŷ near 0.8
-  choices:['The line moves towards the sopranos','The line stays, and every ŷ gets closer to 0 or 1','The neuron gets more answers right'],
+  choices:['The line moves towards the sopranos, and every ŷ gets closer to 1','The line stays, and every ŷ gets closer to 0 or 1','The line stays, but the neuron gets more answers right'],ord:[1,2,0],
   pick(i){
     const p=S.pts[S.sel],y=()=>sig(zn(S.N[0],p)).toFixed(2),y0=y(),a=stats().loss;setN([2,0,-6]);const s=stats();
     const t=`The line did not move and accuracy stayed at ${pct(s.acc)}. Every ŷ came closer to its goal: for the circled ${voice(p.c)} the goal is ${p.c}, and ŷ went from ${y0} to ${y()}. The loss fell from ${lf(a)} to ${lf(s.loss)}.`;
@@ -438,12 +439,12 @@ const LV=[
   hint:'An almost vertical line works best, because loudness does not help. Try w₂ = 0 and put the line a little above middle C (C4).'},
  {story:()=>`Look at the weights the machine found: w₁ = ${f(S.N[0].w1)} for pitch (x₁) and w₂ = ${f(S.N[0].w2)} for loudness (x₂).`,task:'Why is w₂ almost zero?',
   show:'w',init(){base(L3,W3);setN(fit(W3,5000))},
-  choices:['The machine stopped too early','Loud notes are always altos','Loudness does not help to tell a tenor from an alto'],
+  choices:['The machine stopped too early and could not adjust it','Loud notes are always altos, and soft notes, tenors','Loudness does not help to tell a tenor from an alto'],ord:[2,0,1],
   pick(i,c){if(i===2)solve();else{c.state='wrong';bad(i?'Look at the points: loud notes, high in the plane, are blue as often as orange.':'More training does not change it. The weights have already settled.')}},
   win:'Nobody told the machine to ignore loudness. It found that out from the notes.'},
  {story:()=>`The machine stops at ${pct(stats().acc)}. It would like 100%.`,task:'Two of these changes make 100% possible. Find both.',
   k3:'Epoch',init(){base(L3,W3);setN(fit(W3,5000));Q.data={n:0}},
-  choices:['A learning rate ten times higher','Voices three octaves apart instead of one','Ten times more epochs','Every singer stays close to their centre note'],
+  choices:['A learning rate ten times higher, with bigger changes','Voices three octaves apart instead of one','Training that is ten times longer, with more epochs','Every singer stays close to their centre note'],ord:[1,0,2,3],
   pick(i,c){
     Object.assign(S,L3,{lr:i===0?1:.1,dist:i===1?6:2},i===3?{spread:.4,seed:67}:{});gen();setN(W3);
     job(i===2?50000:5000,i===2?4:2.5,()=>{
@@ -465,7 +466,7 @@ const LV=[
     else{Q.late=true;Q.fb=['','Your best is '+pct(Q.best)+', and that is the limit. Why can one line not do more?']}
     mission();
   }},
-  choices:['There are too few notes to learn from','One line can never put all four groups on their right sides','The weights are still too small'],
+  choices:['There are too few notes to learn where the line should go','One line can never put all four groups on their right sides','The weights are still too small to separate the groups well'],
   pick(i,c){if(i===1)solve();else{c.state='wrong';bad(i?'Bigger weights only make the neuron surer. The line stays the same.':'More notes would land in the same four groups.')}},
   hint:'Give up one group. Cut off one orange group from the other three, with the arrow pointing at it.',
   win:'Three of the four groups is the most one line can do: 75%. You need something more than one neuron.'},
@@ -530,7 +531,7 @@ function mission(){
   if(end){
     M.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${l.teach}</p><div class="btns"><button class="primary" id="next">${Q.lv<LAB-1?'Next level':'Open the free lab'}</button><button id="again">Play this level again</button></div>`;
   }else{
-    const ch=r.choices&&(!r.act||Q.late)?`<div class="pick">${r.choices.map((t,i)=>{const s=r.st[i]?.state||'';return`<button data-c="${i}" class="${s}" ${busy||Q.solved||s?'disabled':''}>${t}</button>`}).join('')}</div>`:'';
+    const ch=r.choices&&(!r.act||Q.late)?`<div class="pick">${inOrder(r.choices.map((t,i)=>{const s=r.st[i]?.state||'';return`<button data-c="${i}" class="${s}" ${busy||Q.solved||s?'disabled':''}>${t}</button>`}),r.ord).join('')}</div>`:'';
     const canHint=r.hint&&!Q.solved&&(Q.tries||r.target&&Q.moves>=r.target);
     M.innerHTML=`${head}<div class="choir">${choir()}</div><p>${Q.story}</p><p class="task">${val(r.task)}</p>${ch}${fb}${Q.showHint&&!Q.solved?`<div class="fb"><b class="t">Hint</b>${r.hint}</div>`:''}<div class="btns">${Q.solved?`<button class="primary" id="next">Next round</button>`:`${r.act&&!Q.late?`<button class="primary" id="actb" ${busy?'disabled':''}>${r.act.t}</button>`:''}${canHint&&!Q.showHint?'<button id="hintb">Show a hint</button>':''}${r.show&&r.free||r.show==='s'?`<button id="redo" ${busy?'disabled':''}>Start round again</button>`:''}`}</div>${busy?'<p class="note">The machine is training…</p>':''}`;
   }

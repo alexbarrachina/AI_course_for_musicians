@@ -1311,6 +1311,7 @@ function setRound(f,photo,layer,ch,show){
 const faceN=()=>FACECELLS.filter(c=>S.cov.has(c)).length;
 const ans=()=>{const p=S.res.p,a=argmax(p);return{a,p:p[a]}};
 const face1=()=>FACE5.map(c=>ratio(S.res,3,c));
+const inOrder=(h,o)=>o?o.map(i=>h[i]):h; // answers on screen in the order o; pick, right and no keep the index of the list
 // A round has: view, story, init, and then, in this order, any of
 //   pre:   a prediction before the evidence (one try; a wrong one costs a star);
 //   goals: a list, solved when all are done (anyOrder or in order); target: the moves that keep the third star;
@@ -1326,7 +1327,7 @@ const LV=[
          {t:()=>`Ara busca un lloc on respongui més de ${fmt(Q.r.thr,2)}.`,ok:()=>slValue()>=Q.r.thr,win:()=>{const[a,z]=slLight();return`Respon ${fmt(slValue(),2)}: a dalt la claror és del ${r0(a)}%, i a baix, del ${r0(z)}%.`}}],
   hint:'Busca a la foto un lloc que s’assembli als 8 fragments: clar a dalt i fosc a baix.',
   ask:{q:'Què detecta aquest canal?',
-   choices:['Zones clares, com el cel','Vores amb clar a dalt i fosc a baix, horitzontals o inclinades','El vermell de la teulada'],right:1,
+   choices:['Zones clares per tot arreu, com el cel','Vores amb clar a dalt i fosc a baix','Zones vermelles, com les de la teulada'],ord:[1,0,2],right:1,
    no:i=>i===0?'Torna a posar el filtre al cel: tot és clar, i gairebé no respon.':'Mira els 8 fragments: cap no té vermell. Tots són clars a dalt i foscos a baix.'},
   win:()=>'Aquest filtre ajuda la xarxa a detectar <b>vores horitzontals</b>, amb clar a dalt i fosc a baix. Ho fa comparant la part de dalt i la de baix del quadre: suma la claror de dalt i resta la de baix. Si són iguals, es compensen i el canal gairebé no respon. Si dalt és clar i baix és fosc, hi ha contrast i respon molt. Una vora inclinada també pot ser clara a dalt i fosca a baix: per això alguns fragments són diagonals. El canal hi respon, però menys com més inclinada és, i gairebé gens si és vertical. Ara ja veus el seu mapa: hi brillen vores horitzontals i també un costat de la teulada.'},
  {view:'paint',story:'Cada canal de la capa 1 busca una vora o una línia diferent. Els seus fragments et diuen com és el filtre: <span class="pos">+</span> on són clars i <span class="neg">−</span> on són foscos. Mira els dos exemples, els canals 4 i 13. Després, fes tu el filtre del canal 9.',
@@ -1360,7 +1361,7 @@ const LV=[
   goals:[{t:()=>`Tres canals de cares (${Q.r.found.size} de 3).`,ok:()=>Q.r.found.size>=3,win:()=>`Canals ${list([...Q.r.found])}.`}],
   hint:'Toca els primers mapes, els més forts, i mira els 8 fragments de cada canal: tots han de ser cares de spaniel.',
   ask:{q:'Ningú no li ha mostrat mai un ull ni un nas. Com ha après a trobar cares?',
-   choices:['Algú li va marcar els ulls i el nas a les fotos d’entrenament','Entrenant: un canal que troba cares ajuda a dir «gos», i els filtres s’entrenen per detectar cares de gos','Ja els tenia d’entrada: els filtres de cares es fan a mà'],right:1,
+   choices:['Algú li va marcar els ulls i el nas a les fotos d’entrenament','Entrenant: detectar cares l’ajuda a encertar quan és un gos','Ja en sabia d’entrada: els filtres de cares es fan a mà'],ord:[0,2,1],right:1,
    no:i=>i===0?'De cada foto d’entrenament només sabia si era un gos, un camió o una església: res més.':'Abans d’entrenar, tots els weights eren números a l’atzar. I els filtres fets a mà de la capa 1 només eren vores.'},
   win:()=>{const f=[...Q.r.found],g=f.map(c=>given(3,c)[0]);return`Els canals ${list(f)} responen a cares de spaniel, i per això ajuden a dir «gos»: aporten ${list(g.map(sg2))} a la puntuació de gos, que és ${sg2(S.res.logits[0])}. La xarxa només sabia «gos», «camió» o «església» de cada foto. Entrenant, els filtres van canviar a poc a poc per encertar més, i detectar cares hi ajuda molt.`}},
  {view:'exp',story:'La mateixa foto. Ara pots tapar parts de la foto amb quadrats grisos: la xarxa hi veu el color mitjà de totes les fotos, com si allà no hi hagués res. A «Els canals de cares de la capa 4», cinc canals que responen a cares de spaniel.',
@@ -1371,7 +1372,7 @@ const LV=[
   goals:[{t:()=>`Tapa tota la cara (${faceN()} de 12 quadrats).`,ok:()=>faceN()===12,win:()=>{const{a,p}=ans();return`Cara tapada. Diu ${SHORT[a]}, amb un ${pp(p)}.`}}],
   hint:'El requadre groc té 4 quadrats d’ample i 3 d’alt. Arrossega el dit per tapar-ne uns quants d’una vegada.',
   ask:{q:'Per què encara diu gos?',
-   choices:['Perquè els canals de cares encara veuen la cara','Perquè hi ha evidència de gos per tota la foto, no només a la cara: les orelles, el pelatge blanc i negre','Perquè els quadrats grisos s’assemblen a un gos'],right:1,
+   choices:['Perquè els canals de cares encara veuen la cara tapada','Perquè també hi ha evidència de gos fora de la cara','Perquè els quadrats grisos s’assemblen a un gos'],right:1,
    no:i=>{const f=face1();return i===0?`Mira «Els canals de cares»: ara són entre el ${r0(Math.min(...f))}% i el ${r0(Math.max(...f))}% del seu màxim, i responen a dalt del cap, on no hi ha la cara.`:'Prem «Evidència: gos»: sobre els quadrats grisos gairebé no n’hi ha.'}},
   win:()=>{const{a,p}=ans(),f0=FACE5.map(c=>Q.r.face0[c]),f=face1();
    return`Amb la cara tapada, la xarxa diu ${SHORT[a]}, amb un ${pp(p)}. Els canals de cares han baixat d’entre el ${r0(Math.min(...f0))}% i el ${r0(Math.max(...f0))}% del seu màxim a entre el ${r0(Math.min(...f))}% i el ${r0(Math.max(...f))}%, i ara el seu valor més alt és a dalt del cap. La xarxa no busca una sola cosa: la capa 5 combina orelles, pelatge, cara i fons, i la mitjana de tot plegat encara diu «gos». Si vols, tapa més quadrats i mira quan canvia d’opinió: els quadrats grisos també són una pista per a la xarxa.`}},
@@ -1381,7 +1382,7 @@ const LV=[
   goals:[{t:()=>`No és un camió, i el canal 121 hi passa del ${r0(Q.r.ref)}%.`,ok:()=>S.src==='sample'&&D.samples[S.si].label!==1&&ratio(S.res,3,121)>Q.r.ref,win:()=>`${SNAME[S.si]}: ${r0(ratio(S.res,3,121))}%.`}],
   hint:'A les fotos d’entrenament, les rodes són formes fosques i rodones sobre un fons més clar. Prova els gossos, i mira on respon el canal (el quadre discontinu).',
   ask:{q:()=>`El canal de rodes s’encén amb un gos. Com pot ser que la xarxa encerti el ${fmt(100*D.valAcc)}% de les fotos de validació?`,
-   choices:['Perquè en aquesta foto s’equivoca i diu camió','Perquè decideix amb molts canals alhora: un canal sol és una pista, no una resposta','Perquè el canal 121 en realitat busca gossos'],right:1,
+   choices:['Perquè aquesta foto és una excepció: s’equivoca i diu camió','Perquè decideix amb molts canals alhora, no amb un de sol','Perquè el canal 121 en realitat busca gossos, i no rodes'],ord:[0,2,1],right:1,
    no:i=>{const{a,p}=ans();return i===0?`Mira la resposta: ${SHORT[a]}, amb un ${pp(p)}.`:'Mira els seus 8 fragments: tots són rodes de camió.'}},
   win:()=>{const{a,p}=ans();return`${SNAME[S.si]}: el canal 121 hi respon amb una força del ${r0(ratio(S.res,3,121))}%, més que al camió taronja (${r0(Q.r.ref)}%), i tot i així la xarxa diu ${SHORT[a]}, amb un ${pp(p)}. El quadre discontinu mostra on: una forma fosca que, en un fragment de 40 × 40 píxels, s’assembla una mica a una roda. La resposta surt de la capa 5, que combina tots els canals alhora: aquí, el de rodes només aporta ${sg2(given(3,121)[1])} a la puntuació de camió, que és ${sg2(S.res.logits[1])}.`}}]},
 {name:'Cap d’aquests',
@@ -1399,7 +1400,7 @@ const LV=[
          {t:'Torna a la capa 5 i obre el seu mapa més actiu, el primer: què hi veu ara?',ok:()=>S.off.size>0&&S.layer===4&&S.ch===bestCh(4),win:()=>`Canal ${S.ch}: camions verds.`}],
   hint:'La capa s’obre a «Capa» o al dibuix de la xarxa, a dalt. A la capa 4, els canals de gespa són entre els 7 primers mapes: als seus fragments hi ha herba, o textures fines i fosques. El botó «Apaga aquest canal» és sota els fragments. Cal apagar-ne 5.',
   ask:{q:()=>`Fixa’t què veu ara el mapa més actiu de la capa 5, el del canal ${bestCh(4)}: camions verds. Ara diu ${SHORT[ans().a]}. I abans, per què deia gos?`,
-   choices:['Perquè hi ha un gos amagat a la foto','Perquè la gespa és una pista de gos, i ha de triar una de les tres respostes','Perquè, quan no ho sap, sempre diu gos'],right:1,
+   choices:['Perquè hi ha un gos amagat a la foto, entre la gespa','Perquè per a la xarxa la gespa és una pista de gos','Perquè diu gos sempre que no reconeix què hi ha'],ord:[1,0,2],right:1,
    no:i=>i===0?'L’evidència de gos era repartida per tota la gespa, no en un lloc concret.':`Ara tampoc no ho sap, i diu ${SHORT[ans().a]}.`},
   win:()=>{const off=[...S.off],q=i=>forward(null,off,resOf(i).maps.slice(0,3)).p[0];
    return`Sense ${off.length} dels 128 canals de la capa 4, els de gespa, gos baixa del ${pp(Q.r.p0)} al ${pp(S.res.p[0])}. Ara diu ${SHORT[ans().a]}, que tampoc no és veritat: ha de triar una de les tres. I els gossos? Amb els mateixos canals apagats, l’spaniel blanc i negre continua sent gos, amb un ${pp(q(3))}, perquè té cara i pelatge. En canvi, una església petita en un prat, que la xarxa confonia amb un gos (${pp(resOf(20).p[0])}), baixa al ${pp(q(20))}. En aquestes fotos sense gos, el «gos» era la gespa.`}}]}
@@ -1461,9 +1462,9 @@ function mission(){
   const fb=Q.fb?`<div class="fb ${Q.fb[0]}" aria-live="polite"><b class="t">${Q.fb[2]||(Q.fb[0]==='ok'?'Sí':'Encara no')}</b>${Q.fb[1]}</div>`:'';
   if(end){M.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${l.teach}</p><div class="btns"><button class="primary" id="next">${Q.lv<LAB-1?'Nivell següent':'Obre el laboratori lliure'}</button><button id="again">Torna a jugar aquest nivell</button></div>`;return}
   let body='';
-  const choices=(list,st)=>`<div class="pick">${list.map((t,i)=>`<button data-c="${i}" class="${st[i]||''}" ${st[i]?'disabled':''}>${t}</button>`).join('')}</div>`;
-  if(Q.phase==='pre')body=`<p class="task">${val(r.pre.q)}</p>${choices(r.pre.choices,[])}`;
-  else if(Q.phase==='ask')body=`<p class="task">${val(r.ask.q)}</p>${Q.solved?'':choices(r.ask.choices,Q.st)}`;
+  const choices=({choices:list,ord},st)=>`<div class="pick">${inOrder(list.map((t,i)=>`<button data-c="${i}" class="${st[i]||''}" ${st[i]?'disabled':''}>${t}</button>`),ord).join('')}</div>`;
+  if(Q.phase==='pre')body=`<p class="task">${val(r.pre.q)}</p>${choices(r.pre,[])}`;
+  else if(Q.phase==='ask')body=`<p class="task">${val(r.ask.q)}</p>${Q.solved?'':choices(r.ask,Q.st)}`;
   else body=`<p class="task">${val(r.task)}</p>${r.goals?goals(r):''}`;
   const canHint=r.hint&&!Q.solved&&Q.phase==='main'&&(Q.tries||r.target&&Q.moves>=r.target);
   M.innerHTML=`${head}<p>${Q.story}</p>${body}${fb}${Q.showHint&&!Q.solved&&Q.phase==='main'?`<div class="fb"><b class="t">Pista</b>${val(r.hint)}</div>`:''}<div class="btns">${Q.solved?'<button class="primary" id="next">Ronda següent</button>':`${canHint&&!Q.showHint?'<button id="hintb">Mostra una pista</button>':''}<button id="redo">Torna a començar la ronda</button>`}</div>`;

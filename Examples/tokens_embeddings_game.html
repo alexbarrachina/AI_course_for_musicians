@@ -433,6 +433,7 @@ const chars=()=>[...S.text].length;
 const bitWord=()=>S.flip.map(b=>{const n=parseInt(b.join(''),2);return n>32&&n<127?String.fromCharCode(n):'◌'}).join('');
 const q2=t=>`«${t}»`;
 
+const inOrder=(h,o)=>o?o.map(i=>h[i]):h; // answers on screen in the order o; pick, right and no keep the index of the list
 const LV=[
 {name:'Vocabulari o llargada',
  teach:'El vocabulari decideix com es parteix el text. Amb pocs símbols, la fila de tokens es fa molt llarga, i la xarxa només en pot llegir un nombre limitat de cop. Amb molts símbols, la fila és curta, però cada símbol necessita els seus propis números i ha de sortir prou vegades per aprendre’ls. El <b>Byte Pair Encoding</b> busca l’equilibri: comença amb els 256 símbols de 8 bits i fusiona una vegada i una altra la parella més freqüent. Les paraules freqüents acaben sent un sol token. Les rares queden a trossos, i així no hi ha cap paraula impossible de llegir. GPT-4 fa això mateix fins a uns 100.000 símbols.',
@@ -463,7 +464,7 @@ const LV=[
   goals:[{t:'Calcula quants símbols diferents es poden fer amb 8 bits.'},{t:()=>`Toca tres lletres al mapa i mira quines s’hi assemblen més.${Q.data.seen.size?` (${Q.data.seen.size} de 3)`:''}`}],
   tapped(i){Q.data.seen.add(i);if(Q.data.done[1])return;if(Q.data.seen.size===3)said(1,'Has mirat les veïnes de tres lletres.');else mission()},
   ask:()=>Q.data.done.every(Boolean)?{q:'Què et diu el mapa de les lletres?',
-    c:['Les vocals s’han ajuntat en un grup','Les lletres que van seguides a l’abecedari són veïnes','Gairebé res: les semblances són petites i les veïnes no tenen relació'],
+    c:['Les vocals s’han ajuntat en un grup a part','Les lletres que van seguides a l’abecedari són veïnes','Gairebé res: les lletres veïnes no tenen relació'],ord:[0,2,1],
     pick(i){if(i===2)return solve();bad(i?`Comprova-ho: a l’abecedari, la «b» va entre la «a» i la «c», però la lletra més semblant a la «a» és la ${q2(D.letters[nearL(LI('a'))[0]])}.`:`Comprova-ho amb la «e»: la lletra més semblant és la ${q2(D.letters[nearL(LI('e'))[0]])}, que no és cap vocal. Entre «a» i «o», la semblança és ${f2(simL(LI('a'),LI('o')))}.`)}}:null,
   hint:()=>Q.data.done[0]?'Toca la «a» i la «e» i mira els números: 1 voldria dir que van igual, i 0 que no tenen res en comú.':'Amb 1 bit hi ha 2 símbols. Amb 2 bits, 4: 00, 01, 10 i 11. Amb 3 bits, 8. Cada bit més, el doble.',
   win(){const[a,b]=topL();const n=bytes(S.text).length;return`Amb 256 símbols, la frase passa de ${n*8} a <b>${n} tokens</b>. Les històries només en fan servir ${D.letters.length}: les 26 lletres, l’espai, el punt i la coma.${n>WIN?` Però la fila encara és massa llarga: no cap en ${WIN} tokens.`:''} I el mapa no té sentit: de totes les parelles de lletres, la més semblant és ${q2(D.letters[a])} i ${q2(D.letters[b])}, amb ${f2(simL(a,b))}. <b>Una lletra sola no vol dir res.</b> Recorda aquest número per al nivell 2.`}},
@@ -499,7 +500,7 @@ const LV=[
     mission();
   },
   ask:()=>Q.data.done[0]?{q:'GPT-4 para a uns 100.000 símbols. Per què no té un símbol per a cada paraula que existeix?',
-    c:['Perquè amb més símbols la fila de tokens es fa més llarga','Perquè el vocabulari seria enorme i sempre hi hauria paraules noves sense símbol','Perquè una paraula llarga no pot ser un sol símbol'],
+    c:['Perquè amb més símbols la fila de tokens es fa més llarga','Perquè sempre hi hauria paraules noves sense símbol','Perquè una paraula llarga no pot ser un sol símbol'],ord:[0,2,1],
     pick(i){if(i===1)return solve();bad(i?`Mira el mapa: «${LONG}» té ${LONG.length} lletres i, amb ${NM} fusions, és un sol símbol, el ${WID[LONG]}.`:'Mira el gràfic: a mesura que el vocabulari creix, la frase fa menys tokens.')}}:null,
   hint:()=>Q.data.done[0]?'Pensa en una paraula inventada ahir. Com la llegiria una xarxa que només té símbols de paraules senceres?':'Mou el control fins que cada paraula tingui un sol color. Després torna enrere d’una en una, amb el botó −, fins just abans que es trenqui.',
   win:()=>{const n=bytes(S.text).length,g=Q.data.goal;return`Un símbol per paraula faria una fila molt curta, però amb un vocabulari enorme i sense manera de llegir una paraula nova. Els trossos ho resolen: les paraules freqüents són un sol token i les altres es parteixen. Mira el gràfic: 2 símbols, ${n*8} tokens; 256 símbols, ${n}; ${256+g.k} símbols, <b>${g.min}</b>. I ara cada paraula té un punt propi al mapa. Al nivell 2 veuràs què volen dir aquestes distàncies.`}}]},
@@ -524,7 +525,7 @@ const LV=[
   ask:()=>!Q.data.guess?{q:'Abans d’entrenar: quina paraula acabarà més a prop d’«anna»?',c:['tom','girl','she','lucy'],
     pick(i){Q.data.guess=['tom','girl','she','lucy'][i];Q.fb=['',`Has triat ${q2(Q.data.guess)}. Ara entrena la xarxa i comprova-ho.`];mission();layout();render()}}
    :Q.data.done.every(Boolean)?{q:'Ningú no ha dit a la xarxa quines paraules són noms. Com han acabat junts?',
-    c:['Perquè s’escriuen amb lletres semblants','Perquè surten als mateixos llocs de les frases','Perquè les seves IDs són números propers'],
+    c:['Perquè s’escriuen amb lletres molt semblants','Perquè surten als mateixos llocs de les frases','Perquè les seves IDs són números molt propers'],ord:[1,0,2],
     pick(i){if(i===1)return solve();bad(i?`Mira les IDs: tom és el ${WID.tom}, just després d’anna, el ${WID.anna}. lucy és el ${WID.lucy}. Però anna s’assembla més a lucy (${f2(simW('anna','lucy',LAST))}) que a tom (${f2(simW('anna','tom',LAST))}).`:`La xarxa no veu les lletres, només la ID. «lucy» i «emma» no comparteixen cap lletra i arriben a ${f2(simW('lucy','emma',LAST))}. «cat» i «hat» en comparteixen dues i es queden a ${f2(simW('cat','hat',LAST))}.`)}}:null,
   hint:()=>Q.data.done.every(Boolean)?'Mira les frases d’«anna» i de «lucy», a la targeta de les històries.':'Les noies són els punts taronja i els nois els blaus. Compara també els números: quan estan barrejats, lucy i tom s’assemblen igual a anna.',
   win:()=>`Tots els noms surten als mateixos llocs: «… woke up.», «he met … at the park.» Per encertar la paraula següent, la xarxa en fa el mateix ús, i l’entrenament els ha empès cap al mateix lloc. Noies i nois se separen després, perquè més endavant cal encertar «she» o «he». Al final, la més propera a «anna» és ${q2(nearW('anna',1,LAST)[0])}, ${Q.data.guess==='lucy'?'la que havies triat, ':''}amb <b>${f2(simW('anna',nearW('anna',1,LAST)[0],LAST))}</b>${Q.data.guess==='lucy'?'':`; ${q2(Q.data.guess)}, la que havies triat, es queda a ${f2(simW('anna',Q.data.guess,LAST))}`}. Cap parella de lletres no passava de ${f2(simL(...topL()))}.`},
@@ -641,7 +642,7 @@ const LV3={name:'Direccions de significat',
     mission();
   },
   ask:()=>Q.data.done[0]?{q:'Amb «organ», la mateixa fletxa arriba a «organs», i no a «organist». Per què?',
-    c:['DistilBERT no coneix la paraula «organist»','La fletxa porta a prop del músic, però no exactament, i «organs» hi queda una mica més a prop','La fletxa d’instrument a músic només funciona amb el piano'],
+    c:['DistilBERT no coneix «organist» i tria la paraula més semblant','La fletxa acaba a prop del músic, però encara més d’«organs»','La fletxa d’instrument a músic només funciona amb el piano'],
     pick(i){const t=top3('music','organ','piano','pianist'),k=t.findIndex(x=>x[0]==='organist');if(i===1)return solve();
       bad(i?`Mira el que has fet: ${Q.data.got.map(c=>`«${c}»`).join(', ')} han arribat al seu músic amb la mateixa fletxa.`:`Mira la llista: «organist» hi és${k>=0?`, en el lloc ${k+1}, amb ${f2(t[k][1])}`:''}. La xarxa la coneix.`)}}:null,
   hint:()=>Q.data.done[0]?'Mira la llista de les paraules més properes: on és «organist»?':'Deixa la fletxa de «piano» a «pianist» i canvia només la paraula de sortida. També pots tocar una paraula del dibuix.',
@@ -789,7 +790,7 @@ function mission(){
   if(end){E.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${l.teach}</p><div class="btns"><button class="primary" id="next">${Q.lv<LAB-1?'Nivell següent':'Obre el laboratori lliure'}</button><button id="again">Torna a jugar aquest nivell</button></div>`;return}
   const A=Q.solved?null:r.ask?.(),N=Q.solved?null:r.num?.(),task=val(r.task.bind?r.task.bind(r):r.task);
   if(A&&A.q!==Q.askq){Q.askq=A.q;Q.st=[]}
-  const ask=A?`<p class="task">${A.q}</p><div class="pick">${A.c.map((t,i)=>`<button data-c="${i}" class="${Q.st[i]?'wrong':''}" ${Q.st[i]?'disabled':''}>${t}</button>`).join('')}</div>`:'';
+  const ask=A?`<p class="task">${A.q}</p><div class="pick">${inOrder(A.c.map((t,i)=>`<button data-c="${i}" class="${Q.st[i]?'wrong':''}" ${Q.st[i]?'disabled':''}>${t}</button>`),A.ord).join('')}</div>`:'';
   const num=N?`<form class="num" id="num"><input type="text" inputmode="numeric" id="numv" aria-label="${N.label}" placeholder="?" autocomplete="off"><button>Comprova</button></form>`:'';
   const showGoals=r.goals&&!Q.solved&&!(A&&!Q.data.done.some(Boolean)); // not before the opening question of a round
   const canHint=r.hint&&!Q.solved&&(Q.tries||r.target&&Q.moves>=r.target);

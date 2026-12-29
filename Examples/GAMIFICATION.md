@@ -27,6 +27,8 @@ For `latent_space_faces.html` the user said (2026-12-21): "maybe to create a gam
   - The right answer states the concept in plain words, for example "tenir més dades d'entrenament evita l'overfitting".
   - Each wrong answer can be disproved with something on screen.
   - The question must not be answerable by just reading the chart.
+  - **The form of the answers must not give the right one away** (user, 2026-12-29: "it's too obvious what's the right answer: it's always the long one"). Write all the answers with about the same length and the same amount of detail. The right one is not the only one with a reason, two parts or a technical word. Put the rest of the explanation in the win text.
+  - Vary the place of the right answer from question to question. `ord:[1,0,2]` next to the answers sets their order on screen; `pick`, `right` and `no` keep the index of the list. Leave amounts in their natural order.
 - **Keep the controls unlocked after a round is solved.** The student can go on experimenting with the controls of that round. These extra moves change neither the stars nor the result (user, 2026-12-25).
 - **Write for a beginner.** The student may have met accuracy, loss, weights and sigmoid only an hour ago (user, 2026-12-25, about `perceptron_game.html`). In that game: a short main path, the harder rounds as optional challenges, one new idea per round with a one-line definition, and the detailed panels closed at the start.
 - **Don't give the answer away.** Hide any number, column or ✓ that answers the task on its own. The student decides from the evidence the lesson is about, for example only the loss and the loss chart.

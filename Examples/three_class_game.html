@@ -506,6 +506,7 @@ function confirmSize(min){
   else if(S.H!==min){bad(`Arriba al ${GOAL}%, però hi ha una xarxa amb menys números que també hi arriba.`);mission()}
   else solve(val(R().win),'És la més petita');
 }
+const inOrder=(h,o)=>o?o.map(i=>h[i]):h; // answers on screen in the order o; pick, right and no keep the index of the list
 const LV=[
 {name:'Tres sortides, un 100%',
  teach:'Softmax eleva e a cada z i reparteix el 100% en proporció. Com que l’exponencial creix molt de pressa, uns quants punts d’avantatge ja donen una probabilitat propera al 100%. Només compten les diferències: sumar el mateix número a les tres sortides no canvia res. Per això, al mig d’un territori una sortida guanya de molt i la xarxa està segura. A la frontera entre dos instruments hi ha dues sortides iguals, i cadascun rep al voltant del 50%. On es troben els tres territoris, les tres sortides són iguals i cada instrument rep al voltant del 33%.',
@@ -556,7 +557,7 @@ const LV=[
     mission();
   }},
   ask:()=>`El teu rècord és del ${pct(Q.best)}. Per què aquesta xarxa no pot arribar al 100%?`,
-  choices:['Hi ha massa poques notes per aprendre','Tres sectors de fronteres rectes no poden envoltar un grup amb un altre','Les etiquetes encara no són al lloc just'],
+  choices:['Hi ha massa poques notes per aprendre on acaba cada grup','Tres sectors de fronteres rectes no poden envoltar cap grup','Les etiquetes encara no són al lloc just per separar els grups'],ord:[0,2,1],
   pick(i,c){if(i===1)solve();else{c.state='wrong';bad(i?'Amb qualsevol repartiment les fronteres continuen sent rectes. Fixa’t en la forma dels grups.':'Les notes noves caurien als mateixos tres anells.')}},
   hint:'Posa dues etiquetes ben separades, cadascuna a un costat dels anells, i prova on fa menys mal la tercera.',
   win:()=>`Amb fronteres rectes, el màxim aquí és més o menys el 63%. Entrenar no ho arregla: sense hidden layer, la màquina es queda al ${pct(Q.data.m)} i gairebé a tot arreu dubta entre les tres classes.`},
@@ -646,7 +647,7 @@ function mission(){
   if(end){
     M.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${l.teach}</p><div class="btns"><button class="primary" id="next">${Q.lv<LAB-1?'Nivell següent':'Obre el laboratori lliure'}</button><button id="again">Torna a jugar aquest nivell</button></div>`;return;
   }
-  const ch=r.choices&&Q.late?`<div class="pick">${r.choices.map((t,i)=>{const s=r.st[i]?.state||'';return`<button data-c="${i}" class="${s}" ${busy||Q.solved||s?'disabled':''}>${t}</button>`}).join('')}</div>`:'';
+  const ch=r.choices&&Q.late?`<div class="pick">${inOrder(r.choices.map((t,i)=>{const s=r.st[i]?.state||'';return`<button data-c="${i}" class="${s}" ${busy||Q.solved||s?'disabled':''}>${t}</button>`}),r.ord).join('')}</div>`:'';
   const act=r.act&&!Q.late&&(!r.act.on||r.act.on()),canHint=r.hint&&!Q.solved&&!busy&&(Q.tries||r.target&&Q.moves>=r.target);
   M.innerHTML=`${head}<div class="band">${band()}</div><p>${Q.story}</p><p class="task">${Q.late?r.ask():val(r.task)}</p>${r.goals&&!Q.solved?goals(r):''}${ch}${fb}${Q.showHint&&!Q.solved?`<div class="fb"><b class="t">Pista</b>${r.hint}</div>`:''}<div class="btns">${Q.solved?'<button class="primary" id="next">Ronda següent</button>':`${act?`<button class="primary" id="actb" ${busy?'disabled':''}>${r.act.t}</button>`:''}${canHint&&!Q.showHint?'<button id="hintb">Mostra una pista</button>':''}<button id="redo" ${busy?'disabled':''}>Torna a començar la ronda</button>`}</div>${busy?'<p class="note">La xarxa s’està entrenant…</p>':''}`;
 }

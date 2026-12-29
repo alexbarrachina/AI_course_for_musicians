@@ -45,6 +45,7 @@ For `latent_space_faces.html` the user said (2026-12-21): "maybe to create a gam
 - **Show what a part of the network finds, not its arithmetic** (user, 2026-12-28). The photo fragments that make a channel respond most teach more than its weights. Every number must mean something to the student, for example how much a channel adds to the score of «gos».
 - **Prove a "why"** (user, 2026-12-28). Let the student change the cause and see the answer change, for example by turning channels off.
 - **Every round must teach an idea** (user, 2026-12-28, about `autoencoder_game.html`). Before you build a round, write in one sentence what the student will know after it. Reaching a score, or watching one picture turn into another, is not enough.
+- **Show the data themselves** (user, 2026-12-29, about `autoencoder_game.html`). On a map, put the real images at their coordinates, or some of them if they do not all fit. Typed symbols or a regular grid of nearly equal pictures do not show how the data are distributed.
 - **Use the real term of the field** (user, 2026-12-28), with a one-line definition: «vector latent» and «latent space», not an invented word such as «codi».
 - **Extras go in the free lab only**, never in a level. Examples: an activation switch, K-fold.
 - **Stars:** 3, minus 1 for each wrong answer and 1 for going over the round's move target. A hint appears after a wrong try.

@@ -34,6 +34,7 @@ For `latent_space_faces.html` the user said (2026-12-21): "maybe to create a gam
 - **Don't give the answer away.** Hide any number, column or ✓ that answers the task on its own. The student decides from the evidence the lesson is about, for example only the loss and the loss chart.
 - **Name every input and output** in plain words: in the intro, on the axes, in the legend and on the controls. The intro says what the network is trying to learn (for example "el criteri del tribunal").
 - **Never mention the notebooks.** Students don't see them, so never write "the network from notebook N". Explain the network itself in the intro, in plain words: what goes in, what each layer does, what comes out.
+- **Show the technical name of the topic** (user, 2026-12-29), so that the student knows what they are studying. Put it above the title of the page, `<p class="tech">Overfitting</p>`, and use the same name in `index.html`.
 - **Name the network correctly.** If the user's request calls it something it is not (for example a CNN when it is fully connected), say so before building.
 - **Make the effect obvious.**
   - Show it strongly: a boundary that clearly memorizes, a set where the best possible score is about 99%.

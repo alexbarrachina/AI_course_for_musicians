@@ -591,7 +591,7 @@ const LV=[
   pick(i,c){if(i===1)solve();else{c.state='wrong';bad(i?'Amb qualsevol repartiment les fronteres continuen sent rectes. Fixa’t en la forma dels grups.':'Les notes noves caurien als mateixos tres anells.')}},
   hint:'Posa dues etiquetes ben separades, cadascuna a un costat dels anells, i prova on fa menys mal la tercera.',
   win:()=>`Amb fronteres rectes, el màxim aquí és més o menys el 63%. Entrenar no ho arregla: sense hidden layer, la màquina es queda al ${pct(Q.data.m)} i gairebé a tot arreu dubta entre les tres classes.`},
- {mode:'size',story:()=>`Donem una hidden layer a la màquina i deixem que s’entreni. Sense, es quedava al ${pct(Q.data.first)}. Cada <b>hidden unit</b> parteix el pla amb una línia recta (discontínua): a un costat està apagat, dona 0, i a l’altre s’encén. Al dibuix de la xarxa, el groc mostra on s’encén cadascun.`,
+ {mode:'size',story:()=>`Donem una hidden layer a la màquina i deixem que s’entreni. Sense, es quedava al ${pct(Q.data.first)}. Cada <b>hidden unit</b> és una neurona, com un perceptron, però amb ReLU al final. La línia discontínua és on la seva suma dona 0. A un costat la suma és negativa, i ReLU la converteix en 0: està apagat. A l’altre costat s’encén: dona un número positiu, més alt com més lluny de la línia. Al dibuix de la xarxa, el groc mostra on s’encén cadascun: més intens, número més alt.`,
   task:`Quants hidden units calen? Troba la xarxa més petita que arribi al ${GOAL}%, entrena-la i confirma-la.`,k3:'Entrenaments',target:5,
   init(){base({data:'rings',H:0,lr:.1,wseed:10});Q.data={runs:[],n:3000};train(3000);Q.data.first=noteRun().acc;S.sel={i:outer()}},
   act:{t:'Aquesta és la més petita',run:()=>confirmSize(3)},

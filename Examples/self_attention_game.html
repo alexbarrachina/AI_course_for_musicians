@@ -17,6 +17,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
 main{max-width:1400px;margin:0 auto;padding:24px max(2.5vw,16px) 56px}
 h1{font-size:36px;line-height:1.05;letter-spacing:-.02em;font-weight:650;margin:0 0 8px}
+.tech{font-size:17px;line-height:1.3;font-weight:600;margin:0 0 4px}
 h2{font-size:22px;line-height:1.2;font-weight:600;margin:44px 0 6px}
 h3{font-size:16px;font-weight:600;margin:0 0 6px}
 p{margin:0 0 10px}
@@ -218,6 +219,7 @@ h1{font-size:32px}
 </head>
 <body>
 <main>
+<p class="tech">Self-attention</p>
 <h1>On mira?</h1>
 <p class="sub">Una xarxa que escriu històries paraula a paraula. Per endevinar la paraula següent, cada paraula mira enrere les paraules d’abans i n’agafa el que necessita: això és la <b>self-attention</b>. Ho dibuixem amb fletxes, que surten de la paraula que llegeix i van a les paraules on mira; com més gruixuda és la fletxa, més atenció. La xarxa és un GPT petit. Hi entren fins a 32 paraules, passen per 2 capes amb 4 <b>heads</b> d’atenció cadascuna, i en surt la probabilitat de cada una de les seves 147 paraules de ser la següent. Ha après amb 150.000 històries curtes en anglès, i per això les frases són en anglès. El joc té tres nivells i un repte opcional per aprofundir.</p>
 

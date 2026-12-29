@@ -17,6 +17,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
 main{max-width:1360px;margin:0 auto;padding:24px max(2.5vw,16px) 56px}
 h1{font-size:36px;line-height:1.05;letter-spacing:-.02em;font-weight:650;margin:0 0 8px}
+.tech{font-size:17px;line-height:1.3;font-weight:600;margin:0 0 4px}
 h2{font-size:22px;line-height:1.2;font-weight:600;margin:44px 0 6px}
 h3{font-size:16px;font-weight:600;margin:0 0 8px}
 p{margin:0 0 10px}
@@ -214,6 +215,7 @@ h1{font-size:32px}
 </head>
 <body>
 <main>
+<p class="tech">Autoencoder</p>
 <h1>Amb pocs números</h1>
 <p class="sub" style="max-width:none">Un <b>autoencoder</b> és una xarxa que rep una imatge i l’ha de tornar a generar. Aquí les imatges són xifres escrites a mà, de 28 × 28 píxels: <b>784 números</b>, de 0 (paper) a 1 (tinta). La primera part de la xarxa, l’<b>encoder</b>, resumeix la imatge en uns quants números: el <b>vector latent</b>. La segona part, el <b>decoder</b>, només veu aquest vector i ha de generar els 784 píxels. El <b>latent space</b> és l’espai de tots els vectors latents possibles, i la seva mida és quants números té cada vector. Les xifres són de veritat: les del conjunt MNIST, escrites per centenars de persones.</p>
 

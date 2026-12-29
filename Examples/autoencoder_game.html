@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Amb pocs números</title>
-<meta name="claude:search" content="Un joc de tres nivells sobre els autoencoders amb xifres escrites a mà (MNIST). Els alumnes entrenen la xarxa i veuen com baixa la loss, busquen el latent space més petit que encara deixa llegir les xifres, li donen una lletra, l’entrenen per treure soroll i, només amb el decoder, exploren el latent space, fan variacions d’una xifra i n’inventen de noves. Inclou un laboratori lliure. In Catalan: autoencoder, self-supervised learning, bottleneck, denoising, latent space, distribution of the codes.">
+<meta name="claude:search" content="Un joc de tres nivells sobre els autoencoders amb xifres escrites a mà (MNIST). Els alumnes entrenen la xarxa i veuen com baixa la loss, busquen el latent space més petit que encara deixa llegir les xifres, li donen una lletra, l’entrenen per treure soroll i, només amb el decoder, exploren el latent space, fan variacions d’una xifra i n’inventen de noves. Inclou un repte opcional i un laboratori lliure. In Catalan: autoencoder, self-supervised learning, bottleneck, denoising, latent space, distribution of the codes.">
 <style>
 /* Same family as mnist_game.html: same colour tokens, mission card, scoreboard.
    The parts come from autoencoder_viewer.html: input, code bars and output, the noise panel, the 2-number map.
@@ -37,6 +37,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visi
 .levels button{text-align:left;line-height:1.25;padding:8px 12px}
 .levels button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .levels b{display:block;font-weight:600}
+.levels p{grid-column:1/-1;margin:4px 0 0;font-size:14px;color:var(--muted)}
 .st{color:var(--gold);letter-spacing:.08em;white-space:nowrap}
 [aria-current=true] .st{color:inherit}
 
@@ -375,7 +376,7 @@ h1{font-size:32px}
           <div class="card lab">
             <div class="grp"><h3>Ressalta xifres</h3><div class="seg digs five" id="mhl" role="group" aria-label="Xifres ressaltades"></div></div>
             <div class="grp"><h3>Mostra</h3>
-              <label class="chk"><input type="checkbox" id="mcloud"> Els vectors de 1000 xifres de veritat</label>
+              <label class="chk"><input type="checkbox" id="mcloud"> Xifres de veritat, al punt del seu vector</label>
               <label class="chk"><input type="checkbox" id="mtiles"> Què genera el decoder a tot arreu</label>
               <label class="chk"><input type="checkbox" id="minput"> La imatge de «Entra i surt»</label></div>
             <div class="grp"><h3>Vista</h3><div class="btns"><button id="mzin">Acosta</button><button id="mzout">Allunya</button><button id="mall">Tot el mapa</button></div></div>
@@ -887,13 +888,27 @@ function mapGeo(){const cv=$('map'),W=cv.clientWidth,H=cv.clientHeight,m={l:36,r
   return{m,pw,ph,sx:x=>m.l+(x-x0)/(x1-x0)*pw,sy:y=>m.t+(1-(y-y0)/(y1-y0))*ph,ix:px=>x0+(px-m.l)/pw*(x1-x0),iy:py=>y0+(1-(py-m.t)/ph)*(y1-y0)}}
 function ticks(a,b,n){const st=niceUp((b-a)/n),o=[];for(let v=Math.ceil(a/st)*st;v<=b+1e-9;v+=st)o.push(Math.round(v/st)*st);return o}
 let TILES=null;
+const ATLAS={};   // the 1000 real digits in one picture, transparent paper, one for each ink colour
+function atlas(col){
+  if(ATLAS[col])return ATLAS[col];
+  const cv=document.createElement('canvas'),n=32;cv.width=cv.height=n*28;const c=cv.getContext('2d');c.fillStyle=col;c.fillRect(0,0,cv.width,cv.height);
+  const im=c.getImageData(0,0,cv.width,cv.height);
+  for(let y=0;y<cv.height;y++)for(let x=0;x<cv.width;x++){const k=(y/28|0)*n+(x/28|0);im.data[4*(y*cv.width+x)+3]=k<NV?255*img(k)[(y%28)*28+x%28]:0}
+  c.putImageData(im,0,0);return ATLAS[col]=cv;
+}
+let SPOT=null;
+function spots(g,w){   // the real digits that fit on the map without covering each other; the highlighted ones first
+  const key=[MP.view,g.pw,g.ph,[...MP.hl]].join();if(SPOT?.key===key)return SPOT.a;
+  const a=[],near=(.62*w)**2,all=[...Array(NV).keys()].map(k=>({k,x:g.sx(MC[2*k]),y:g.sy(MC[2*k+1]),h:MP.hl.has(VY[k])}));
+  for(const p of[...all.filter(p=>p.h),...all.filter(p=>!p.h)])if(p.x>g.m.l&&p.x<g.m.l+g.pw&&p.y>g.m.t&&p.y<g.m.t+g.ph&&a.every(q=>(p.x-q.x)**2+(p.y-q.y)**2>=near))a.push(p);
+  SPOT={key,a};return a;
+}
 function renderMap(){
-  const lab=Q.lv===LAB,tiles=lab?MP.tiles:Q.solved,cloud=lab&&MP.cloud;
+  const lab=Q.lv===LAB,tiles=lab&&MP.tiles,cloud=lab?MP.cloud:Q.solved||Q.phase==='ask';
   for(const b of $('mhl').children)b.setAttribute('aria-pressed',String(MP.hl.has(+b.dataset.k)));
   $('mcloud').checked=MP.cloud;$('mtiles').checked=MP.tiles;$('minput').checked=MP.input;
-  $('mnote').textContent=!lab&&!Q.solved?'Arrossega la creu. Quan la deixes anar, la imatge es queda al mapa.':'Arrossega la creu o toca on la vols posar.';
   $('map').setAttribute('aria-label','Mapa dels vectors de 2 números. Les fletxes del teclat mouen la creu; Retorn la deixa anar.');
-  const s=setupCanvas($('map'));if(!s)return;const{c}=s,g=mapGeo(),{m,pw,ph,sx,sy}=g;
+  const s=setupCanvas($('map'));if(!s)return;const{c}=s,g=mapGeo(),{m,pw,ph,sx,sy}=g,dw=Math.max(18,pw/22);   // dw: the size of a real digit
   c.save();c.beginPath();c.rect(m.l,m.t,pw,ph);c.clip();
   if(tiles){
     const G=14,[x0,x1,y0,y1]=MP.view,key=MP.view.join()+T.ink+T.card,tw=pw/G,th=ph/G;
@@ -901,11 +916,8 @@ function renderMap(){
     c.globalAlpha=cloud?.4:.8;for(let j=0;j<G;j++)for(let i=0;i<G;i++)c.drawImage(TILES.imgs[j*G+i],m.l+i*tw,m.t+j*th,tw,th);c.globalAlpha=1;
   }
   if(cloud){
-    c.textAlign='center';c.textBaseline='middle';const wide=MP.view[1]-MP.view[0]>16,hl=MP.hl.size>0;
-    c.font='600 '+Math.round(Math.max(9,Math.min(12,pw/46)))+'px '+MONO;
-    for(const on of[false,true])for(let k=0;k<NV;k++){const h=MP.hl.has(VY[k]);if(h!==on)continue;const x=sx(MC[2*k]),y=sy(MC[2*k+1]);
-      if(wide){c.fillStyle=h?T.blue:T.orange;c.globalAlpha=hl&&!h?.25:.6;c.beginPath();c.arc(x,y,1.8,0,7);c.fill()}
-      else{c.fillStyle=h?T.blue:T.ink;c.globalAlpha=h?1:hl?.2:.5;c.fillText(String(VY[k]),x,y)}}
+    const hl=MP.hl.size>0;
+    for(const p of spots(g,dw)){c.globalAlpha=hl&&!p.h?.3:1;c.drawImage(atlas(p.h?T.blue:T.ink),p.k%32*28,(p.k/32|0)*28,28,28,p.x-dw/2,p.y-dw/2,dw,dw)}
     c.globalAlpha=1;
   }
   for(const p of MP.stamps){const w=Math.max(30,pw/14);c.drawImage(p.cv,sx(p.x)-w/2,sy(p.y)-w/2,w,w);c.strokeStyle=p.hit?T.green:T.axis;c.lineWidth=p.hit?2:1;c.strokeRect(sx(p.x)-w/2,sy(p.y)-w/2,w,w)}
@@ -914,6 +926,7 @@ function renderMap(){
   c.strokeStyle=T.axis;c.lineWidth=1;c.setLineDash([4,4]);c.beginPath();c.moveTo(px,m.t);c.lineTo(px,m.t+ph);c.moveTo(m.l,py);c.lineTo(m.l+pw,py);c.stroke();c.setLineDash([]);
   for(const[w,col]of[[6,T.card],[3,T.blue]]){c.lineWidth=w;c.strokeStyle=col;c.beginPath();c.moveTo(px-12,py);c.lineTo(px+12,py);c.moveTo(px,py-12);c.lineTo(px,py+12);c.stroke()}
   c.restore();
+  $('mnote').textContent=!lab&&!cloud?'Arrossega la creu. Quan la deixes anar, la imatge es queda al mapa.':'Arrossega la creu o toca on la vols posar.'+(cloud?` Les xifres petites són ${spots(g,dw).length} de les 1000 de veritat, cada una al punt del seu vector.`+(lab?'':' Amb marc, les que has generat tu.'):'');
   c.strokeStyle=T.axis;c.lineWidth=1;c.strokeRect(m.l+.5,m.t+.5,pw-1,ph-1);
   c.fillStyle=T.muted;c.font='12px '+MONO;const[x0,x1,y0,y1]=MP.view;
   c.textAlign='center';c.textBaseline='top';for(const v of ticks(x0,x1,5))c.fillText(neg(+v.toFixed(2)),sx(v),m.t+ph+4);
@@ -959,7 +972,7 @@ function renderPath(){
 $('ptr').addEventListener('input',e=>{PT.t=e.target.value/100;drawBig($('pdec'),pathAt(PT.t));drawBig($('pbl'),blendAt(PT.t));$('pto').textContent=e.target.value+'%'});
 onSeg('pa',k=>{PT.a=COLS[+k];renderPath()});onSeg('pb',k=>{PT.b=COLS[+k];renderPath()});onSeg('pk',k=>{PT.net=k;renderPath()});
 
-/* ================= random numbers for the vectors: rounds 3.2 and 3.3 ================= */
+/* ================= random numbers for the vectors: the optional challenge ================= */
 const gauss=r=>Math.sqrt(-2*Math.log(1-r()))*Math.cos(2*Math.PI*r());
 const ZONE={};   // where the vectors of the 1000 real digits fall in each latent space: their mean m, and L, that gives random numbers their spread (Cholesky of the covariance)
 function zone(id){
@@ -979,7 +992,7 @@ function gallery(id,set){
   for(const p of set){const f=document.createElement('figure'),c=document.createElement('figcaption');if(p.ok)f.className='ok';c.textContent=p.ok?p.d:'–';f.append(thumb(p.y,p.ok?`Hi veu un ${p.d}`:'No s’assembla a cap xifra'),c);g.appendChild(f)}
 }
 
-/* ================= twelve variations of one digit: round 3.2 ================= */
+/* ================= twelve variations of one digit: round 1 of the challenge ================= */
 const VA={k:0,net:'k15',where:null,t:0,seed:1,set:[]};   // where: px or z; t: how much, 0 to 1
 function vary(){   // the same random numbers all along the slider, so each picture changes little by little
   const net=NETS[VA.net],z=zone(VA.net),z0=encode(net,img(VA.k)),y0=decode(net,z0),r=rng(VA.seed*97);VA.z0=z0;VA.y0=y0;VA.set=[];
@@ -1003,7 +1016,7 @@ $('va').addEventListener('change',e=>{VA.t=e.target.value/100;renderVary();echo(
 onSeg('vdig',k=>{VA.k=COLS[+k];renderVary()});onSeg('vk',k=>{VA.net=k;renderVary()});
 $('vnew').addEventListener('click',()=>{VA.seed++;renderVary()});
 
-/* ================= new digits: round 3.3 ================= */
+/* ================= new digits: round 2 of the challenge ================= */
 const MK={net:'k5',how:null,draw:0,set:[],old:[]};
 const HOW={any:()=>`Números a l’atzar, entre −${zone(MK.net).max} i ${zone(MK.net).max}`,mean:()=>'La mitjana dels vectors de 1000 xifres',like:()=>'Números a l’atzar, repartits com els de 1000 xifres'};
 function draw12(how){
@@ -1052,13 +1065,14 @@ $('tabs').addEventListener('keydown',e=>{const i=TABS.indexOf(VIEW),n=TABS.lengt
 let F={};   // what the round shows. clean: round 2.1; noise: 2.2; veil: the panel waits for a prediction
 
 /* ================= levels ================= */
-const LAB=3;   // levels 0 to 2, then the free lab
+const MAIN=3,LAB=4;   // levels 0 to 2, the optional challenge 3, the free lab 4
 const Q={lv:0,rd:0,phase:'main',moves:0,slips:0,solved:false,tries:0,fb:null,showHint:false,r:{},st:[]};
-let save={stars:[0,0,0],lv:0};
+let save={stars:[0,0,0,0],lv:0};
 try{save=Object.assign(save,JSON.parse(localStorage.getItem('amb-pocs-numeros')||'{}'))}catch(e){}
-if(!Array.isArray(save.stars)||save.stars.length!==LAB)save.stars=[0,0,0];
+if(save.stars?.length===3){save.stars.push(0);if(save.lv===3)save.lv=LAB}   // saved before the challenge existed
+if(!Array.isArray(save.stars)||save.stars.length!==LAB)save.stars=[0,0,0,0];
 const store=()=>{try{localStorage.setItem('amb-pocs-numeros',JSON.stringify(save))}catch(e){}};
-const VMIN=.02;   // round 3.2: from this difference on, the strokes have clearly changed
+const VMIN=.02;   // round 1 of the challenge: from this difference on, the strokes have clearly changed
 const misread=()=>list(SL.idx.map((k,i)=>[k,SL.read[i]]).filter(([k,v])=>v!==VY[k]).map(([k,v])=>`un ${VY[k]} que has llegit com un ${v}`));
 const nAvg=id=>SL.idx.reduce((s,k)=>s+mse(id?run(NETS[id],slIn(k)).y:slIn(k),img(k)),0)/SL.idx.length;
 // A round has: view, story, init, task, and then, in this order, any of
@@ -1116,15 +1130,20 @@ const LV=[
    no:i=>i===0?'Totes dues xarxes reben la mateixa imatge, i l’altra només en treu taques.':'No les havia vist mai: cap de les 1000 xifres del joc no és a l’entrenament.'},
   win:()=>`Les imatges amb soroll tenen una diferència de ${f3(nAvg())} amb les originals. La xarxa entrenada amb soroll la deixa en ${f3(nAvg('d50'))}, i l’altra, en ${f3(nAvg('k50'))}. Totes dues tenen la mateixa mida: només canvia el que van veure entrenant. Ara puja el soroll: com menys es veu, més traços s’ha d’inventar la xarxa, i més vegades s’equivoca.`}]},
 {name:'Només el decoder',
- teach:'El decoder sol ja és un <b>generador</b>: li dones un vector latent i en fa una imatge. Vectors propers donen imatges semblants, i per això una mica d’atzar en fa variacions; igual es fan variacions d’una melodia o d’un so. Però no serveix qualsevol vector. Els de les dades de veritat es reparteixen d’una manera concreta dins del latent space, la seva <b>distribució</b>, i el decoder només ha practicat amb aquests. Un autoencoder normal no controla on cauen: cal mirar-ho després, com hem fet aquí. Una variant, el <b>VAE</b> (variational autoencoder), s’entrena perquè caiguin en una zona coneguda, i llavors n’hi ha prou amb triar números a l’atzar.',
+ teach:'El decoder sol ja és un <b>generador</b>: li dones un vector latent i en fa una imatge. Vectors propers donen imatges semblants, i d’una xifra a l’altra es passa a poc a poc. Però no serveix qualsevol vector. Els de les dades de veritat no omplen tot el latent space: es reparteixen d’una manera concreta, la seva <b>distribució</b>. El decoder només ha practicat allà, i només allà en pots esperar bones imatges.',
  rounds:[
  {view:'map',story:'Traiem l’encoder i ens quedem només el decoder. Ja no hi entra cap imatge: el vector latent el tries tu. Fem servir la xarxa amb un latent space de 2 números, perquè així cada vector és un punt d’un mapa.',
   init(){F={};Object.assign(MP,{view:NEAR_V.slice(),probe:[-1,1],stamps:[]});MP.hl.clear()},
   task:'Mou la creu i mira què genera el decoder. Deixa-la anar quan hagis trobat cada una d’aquestes xifres:',target:14,anyOrder:true,
   goals:[0,1,2,7].map(d=>({t:`Un ${d}`,ok:()=>Q.r.now===d,win:()=>`Un ${d}: vector (${neg(MP.probe[0].toFixed(1))}, ${neg(MP.probe[1].toFixed(1))})`})),
   hint:'Al mig del mapa les xifres es barregen. Prova a prop de les vores: a dalt, a baix, a l’esquerra i a la dreta.',hintAt:6,
-  win:()=>`Has trobat les quatre xifres en ${Q.moves} parades. Amb només dos números, el decoder genera els 784 píxels, i punts propers donen imatges semblants. Ara el mapa mostra què genera a tot arreu. Continua movent la creu: d’una xifra a l’altra es passa a poc a poc.`},
- {view:'vary',story:'Ara el decoder amb un latent space de 15 números, que genera imatges més nítides. Partim d’un 7 de veritat i del seu vector latent. En volem <b>variacions</b>: el mateix 7, escrit cada cop d’una altra manera. Hi posarem atzar, però cal saber on i quant.',
+  ask:{q:'Ara el mapa mostra xifres de veritat, cada una al punt on la posa l’encoder. Porta la creu a la cantonada de dalt a la dreta: la imatge hi surt trencada, a trossos. Per què?',choices:['Perquè hi cauen moltes xifres diferents, i es barregen','Perquè no hi cau cap xifra de veritat, i el decoder no hi ha practicat mai','Perquè 2 números són massa pocs per generar una xifra clara'],right:1,
+   no:i=>i===0?'Mira la cantonada: no hi ha cap xifra. On es barregen és al mig, i allà les imatges surten borroses, però no trencades.':'Les quatre xifres que has trobat també surten de 2 números.'},
+  win:()=>`Has trobat les quatre xifres en ${Q.moves} parades. A la cantonada de dalt a la dreta no hi cau cap de les 1000 xifres de veritat. On gairebé tot són 1, la imatge surt nítida; al mig, on es barregen xifres diferents, surt borrosa. Continua movent la creu i compara cada imatge amb les xifres que té a prop.`}]},
+{name:'Genera xifres noves',
+ teach:'Si sumes una mica d’atzar al vector latent d’una imatge, el decoder en fa <b>variacions</b>. Igual es fan variacions d’una melodia o d’un so. Per a una imatge del tot nova cal un vector nou: a l’atzar, però amb la mateixa distribució que els de veritat. D’això se’n diu <b>sampling</b>. Un autoencoder normal no controla on cauen els vectors: cal mirar-ho després, com hem fet aquí. Una variant, el <b>VAE</b> (variational autoencoder), s’entrena perquè caiguin en una zona coneguda, i llavors n’hi ha prou amb triar números a l’atzar.',
+ rounds:[
+ {view:'vary',story:'Continuem només amb el decoder, ara amb un latent space de 15 números, que genera imatges més nítides. Partim d’un 7 de veritat i del seu vector latent. En volem <b>variacions</b>: el mateix 7, escrit cada cop d’una altra manera. Hi posarem atzar, però cal saber on i quant.',
   init(){F={};Object.assign(VA,{k:0,net:'k15',where:null,t:0,seed:8})},
   task:'Fes 12 variacions del 7. Tria on sumes números a l’atzar, i mou el slider per dir quant en sumes.',target:5,target2:9,
   goals:[{t:`Almenys 10 de les 12 encara són un 7, amb els traços canviats: una diferència de ${VMIN} o més, i sense soroll.`,ok:()=>VA.where==='z'&&VA.same>=10&&VA.diff>=VMIN,win:()=>`${VA.same} de 12 encara són un 7, i els traços han canviat.`}],
@@ -1199,7 +1218,7 @@ const ART={
  enc:svg('<path d="M5 3L41 15V31L5 43Z" fill="var(--card)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>'),
  code:svg('<path d="M4 23H42" stroke="var(--axis)"/><rect x="9" y="11" width="7" height="12" fill="var(--blue)"/><rect x="19.500" y="23" width="7" height="15" fill="var(--blue)"/><rect x="30" y="16" width="7" height="7" fill="var(--blue)"/>'),
  dec:svg('<path d="M41 3L5 15V31L41 43Z" fill="var(--card)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>')};
-const band=()=>[...(Q.lv===2?[]:[['pic','entra'],['enc','encoder']]),['code','vector<br>latent'],['dec','decoder'],['pic','surt']].map(([k,t])=>`<figure>${ART[k]}${t}</figure>`).join('<span class="ar" aria-hidden="true">→</span>');
+const band=()=>[...(Q.lv===2||Q.lv===3?[]:[['pic','entra'],['enc','encoder']]),['code','vector<br>latent'],['dec','decoder'],['pic','surt']].map(([k,t])=>`<figure>${ART[k]}${t}</figure>`).join('<span class="ar" aria-hidden="true">→</span>');
 const goals=r=>`<ul class="goals" aria-live="polite">${r.goals.map((g,i)=>`<li class="${Q.r.done[i]?'done':''}"><span>${Q.r.done[i]||val(g.t)}</span></li>`).join('')}</ul>`;
 function mission(){
   const M=$('mis');
@@ -1208,9 +1227,9 @@ function mission(){
     return;
   }
   const l=LV[Q.lv],r=R(),n=l.rounds.length,end=Q.solved&&Q.rd===n-1,busy=J.on;
-  const head=`<p class="mtop"><span>Nivell ${Q.lv+1}, ronda ${Q.rd+1} de ${n}</span>${end?'':`<span>${star(starsNow())} possibles</span>`}</p><h2>${l.name}</h2>`;
+  const head=`<p class="mtop"><span>${Q.lv<MAIN?`Nivell ${Q.lv+1}`:'Per aprofundir'}${n>1?`, ronda ${Q.rd+1} de ${n}`:''}</span>${end?'':`<span>${star(starsNow())} possibles</span>`}</p><h2>${l.name}</h2>`;
   const fb=Q.fb?`<div class="fb ${Q.fb[0]}" aria-live="polite"><b class="t">${Q.fb[2]||(Q.fb[0]==='ok'?'Sí':'Encara no')}</b>${Q.fb[1]}</div>`:'';
-  if(end){M.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${l.teach}</p><div class="btns"><button class="primary" id="next">${Q.lv<LAB-1?'Nivell següent':'Obre el laboratori lliure'}</button><button id="again">Torna a jugar aquest nivell</button></div>`;return}
+  if(end){M.innerHTML=`${head}<p class="big">${star(starsNow())}</p>${fb}<p>${l.teach}</p><div class="btns"><button class="primary" id="next">${Q.lv<MAIN-1?'Nivell següent':'Obre el laboratori lliure'}</button>${Q.lv===MAIN-1?'<button id="deep">Per aprofundir</button>':''}<button id="again">Torna a jugar aquest ${Q.lv<MAIN?'nivell':'repte'}</button></div>`;return}
   const choices=(c,st)=>`<div class="pick">${c.map((t,i)=>`<button data-c="${i}" class="${st[i]||''}" ${st[i]?'disabled':''}>${t}</button>`).join('')}</div>`;
   const body=Q.phase==='pre'?`<p class="task">${r.pre.q}</p>${choices(r.pre.choices,[])}`
     :Q.phase==='ask'?`<p class="task">${r.ask.q}</p>${Q.solved?'':choices(r.ask.choices,Q.st)}`
@@ -1226,17 +1245,18 @@ $('mis').addEventListener('click',e=>{
     if(i===r.ask.right){solve();return}
     Q.slips++;Q.st[i]='wrong';Q.fb=['bad',r.ask.no(i)];mission();$('mis').querySelector('[data-c]:enabled')?.focus({preventScroll:true});
   }
-  else if(b.id==='next'){Q.rd<LV[Q.lv].rounds.length-1?load(Q.lv,Q.rd+1):load(Q.lv+1,0);if($('game').getBoundingClientRect().top<0)up($('game'))}
+  else if(b.id==='next'){Q.rd<LV[Q.lv].rounds.length-1?load(Q.lv,Q.rd+1):load(Q.lv>=MAIN-1?LAB:Q.lv+1,0);if($('game').getBoundingClientRect().top<0)up($('game'))}
+  else if(b.id==='deep'){load(MAIN,0);if($('game').getBoundingClientRect().top<0)up($('game'))}
   else if(b.id==='again')load(Q.lv,0);
   else if(b.id==='redo')load(Q.lv,Q.rd);
   else if(b.id==='hintb'){Q.showHint=true;mission()}
 });
 function nav(){
-  const t=save.stars.reduce((a,b)=>a+b,0);
-  $('levels').innerHTML=LV.map((l,i)=>`<button data-l="${i}" aria-current="${i===Q.lv}"><b>${i+1}. ${l.name}</b>${star(save.stars[i])}</button>`).join('')+`<button data-l="${LAB}" aria-current="${Q.lv===LAB}"><b>Laboratori lliure</b>${t} de ${3*LAB} estrelles</button>`;
+  const t=save.stars.slice(0,MAIN).reduce((a,b)=>a+b,0),all=LV.map((l,i)=>`<button data-l="${i}" aria-current="${i===Q.lv}"><b>${i<MAIN?i+1+'. ':''}${l.name}</b>${star(save.stars[i])}</button>`);
+  $('levels').innerHTML=all.slice(0,MAIN).join('')+`<button data-l="${LAB}" aria-current="${Q.lv===LAB}"><b>Laboratori lliure</b>${t} de ${3*MAIN} estrelles</button><p>Per aprofundir (opcional)</p>`+all.slice(MAIN).join('');
 }
 $('levels').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;load(+b.dataset.l,0);$('levels').querySelector(`[data-l="${b.dataset.l}"]`).focus()});
-function learnt(){$('learnt').innerHTML=LV.map((l,i)=>`<div class="card"><h3>${i+1}. ${l.name}</h3>${save.stars[i]?`<p>${l.teach}</p>`:`<p class="no">Resol el nivell ${i+1} per llegir-ho.</p>`}</div>`).join('')}
+function learnt(){$('learnt').innerHTML=LV.map((l,i)=>`<div class="card"><h3>${i<MAIN?i+1+'. ':''}${l.name}</h3>${save.stars[i]?`<p>${l.teach}</p>`:`<p class="no">${i<MAIN?`Resol el nivell ${i+1} per llegir-ho.`:'Repte opcional. Resol-lo per llegir-ho.'}</p>`}</div>`).join('')}
 
 /* ================= code ================= */
 function code(){
@@ -1285,7 +1305,7 @@ $('copy').addEventListener('click',()=>{const b=$('copy');navigator.clipboard.wr
 
 /* ================= start ================= */
 let rw=innerWidth;addEventListener('resize',()=>{if(innerWidth===rw)return;rw=innerWidth;if(!J.on)render()});   // on a phone, scrolling changes only the height
-const redraw=()=>{readTok();TILES=null;MP.stamps.forEach(p=>{p.cv=thumb(decode(MNET,[p.x,p.y]),'')});render()};
+const redraw=()=>{readTok();TILES=null;for(const k in ATLAS)delete ATLAS[k];MP.stamps.forEach(p=>{p.cv=thumb(decode(MNET,[p.x,p.y]),'')});render()};
 new MutationObserver(redraw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redraw);
 readTok();$('loading').remove();$('game').hidden=false;

@@ -109,6 +109,12 @@ details p{margin-top:6px}
 .tr input{position:relative;z-index:1;display:block}
 .tr i{position:absolute;bottom:3px;width:2px;height:7px;margin-left:-1px;background:var(--ink);opacity:.55;border-radius:1px;pointer-events:none}
 .zs.one .z{padding:6px 8px}
+/* the 16 sliders only to look at, while «Menys ← → Més» moves them: small, in two columns, so that they fit next to it */
+.zs.show{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(8,auto);grid-auto-flow:column;column-gap:8px}
+.zs.show .z{grid-template-columns:28px minmax(0,1fr) 42px;gap:6px;padding:0 8px}
+.zs.show .tr,.zs.show input{height:28px}.zs.show .tr i{bottom:0}
+.zs.show input::-webkit-slider-thumb{width:14px;height:14px;margin-top:-5px}
+.zs.show input::-moz-range-thumb{width:14px;height:14px}
 /* faces */
 .faces{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(0,1fr);gap:14px;align-items:start}
 .faces h4,.k4{font-size:14px;font-weight:600;margin:0 0 6px;color:var(--muted)}
@@ -236,7 +242,7 @@ h1{font-size:32px}
         <select id="plab" aria-label="L’etiqueta que vols fer pujar"></select>
         <div class="rl" style="margin-top:8px"><label for="push">Menys ← → Més</label><output id="pusho">0.0</output></div>
         <input type="range" id="push" min="-4" max="4" step="0.1" value="0">
-        <label class="chk" id="pholdw"><input type="checkbox" id="phold"><span>Mantén quietes les altres etiquetes</span></label>
+        <label class="chk" id="pholdw"><input type="checkbox" id="phold"><span>Fixa les altres etiquetes</span></label>
         <p class="note" id="pnote" aria-live="polite"></p>
       </div>
       <div class="card" id="zcard">
@@ -481,7 +487,7 @@ function push(){
   else{const d=META.dir[S.lab];for(let k=0;k<K;k++)S.z[k]=clamp(S.base[k]+S.t*d[k])}
   change();
 }
-// "Mantén quietes les altres etiquetes": no straight direction does it, so look for a path that starts at this face.
+// "Fixa les altres etiquetes": no straight direction does it, so look for a path that starts at this face.
 // Small steps; at each one, try every number a little, see what the labels do, and solve for the step
 // that moves the chosen label and puts the others back (damped least squares on the log-odds).
 let path=null,job=0,searching=false;
@@ -544,10 +550,28 @@ const STEPS=[
    win:()=>`Has mogut z${Q.r.k+1} de ${fz(Q.r.from)} a ${fz(Q.r.to)}.`}],
  win:()=>`<p>Cada cop que prems «Cara nova», la pàgina tria 16 números a l’atzar, com els que el decoder va veure en l’entrenament, i el decoder en dibuixa una cara. Qualsevol combinació de 16 números dona una cara: el latent space n’és ple.</p><p>A més, és continu: números propers donen cares semblants. Ho veus a la tira, on la cara canvia a poc a poc de −3 a 3. Quan has mogut z${Q.r.k+1}, ha canviat el ${Q.r.pix}% dels píxels.</p><p>Però què vol dir cada número? Ho mirem a la part 2.</p>`},
 
+{part:2,title:'Només z16',
+ init(){const z=Float32Array.from(SIT[0].z);z[15]=-2.5;setStart(z);S.sel=15;Q.r.tries=[]},
+ F:()=>({face:1,strip:1,z:[15],reads:1,btns:Q.r.done&&Q.r.done[0]?['new']:[]}),
+ story:'<p>La cara del principi, però amb z16 a −2.50. Ara només tens aquest slider: els altres 15 números no es mouran.</p>',
+ task:'Mou z16 d’un extrem a l’altre i descobreix què canvia.',
+ goals:[
+  {t:'Porta z16 fins a 2.50 o més amunt, mirant la cara i les barres.',ok:()=>{if(S.z[15]<2.49)return false;Q.r.w={a:p0.slice(),b:p.slice()};return true},win:()=>`Han canviat ${changed(Q.r.w.a,Q.r.w.b).length} de les 13 etiquetes.`},
+  {t:()=>`Ara prem «Cara nova» i torna a portar z16 de −2.50 a 2.50. Fes-ho amb 3 cares noves (${Q.r.tries.length} de 3).`,ok:()=>Q.r.tries.length>=3,win:'Ho has provat amb 3 cares noves.'}],
+ newFace(){   // z16 at −2.50 and a face read as a man, so that the move can change it
+  let z;for(let t=0;t<40;t++){z=Float32Array.from({length:K},()=>clamp(normal()));z[15]=-2.5;if(read(decode(z))[12]>=.5)break}
+  setStart(z);S.sel=15;Q.r.fresh=true},
+ onRender(){if(Q.r.fresh&&S.z[15]>=2.49){Q.r.fresh=false;Q.r.tries.push({woman:p[12]<.5,n:changed(p0,p,12).length});if(!Q.solved)mission()}},
+ ask:{q:'Què fa z16?',choices:['Canvia si la cara sembla d’home o de dona, i res més.','Canvia si la cara sembla d’home o de dona, i també altres coses.','A cada cara fa una cosa del tot diferent.'],right:1,
+  no:i=>i===0?`A la primera cara, a part de «Home», també han canviat aquestes etiquetes: ${few(changed(Q.r.w.a,Q.r.w.b,12),4)}.`
+   :`Mira l’etiqueta «Home». A la primera cara ha passat de ${P(Q.r.w.a[12])}% a ${P(Q.r.w.b[12])}%, i ha baixat de la meitat en ${Q.r.tries.filter(t=>t.woman).length} de les teves 3 cares noves.`},
+ win:()=>{const{a,b}=Q.r.w,t=Q.r.tries;
+  return `<p>A la primera cara, «Home» passa de ${P(a[12])}% a ${P(b[12])}%. De les teves 3 cares noves, ${t.filter(o=>o.woman).length} han passat de semblar d’home a semblar de dona. És el més habitual: passa en el 89% de 3600 cares inventades que a −2.50 semblaven d’home.</p><p>Però z16 no fa només això. A la primera cara també canvien ${changed(a,b,12).length} etiquetes més: ${few(changed(a,b,12),4)}. A les cares noves, a part de «Home», n’han canviat ${list(t.map(o=>o.n))}.</p><p>Tots els números són així de regulars? Ara prova z7.</p>`}},
+
 {part:2,title:'Només z7',
  init(){face(0,6)},
  F:()=>({face:1,strip:1,z:[6],reads:1}),
- story:'<p>La cara del principi. Ara només tens un slider, z7, que és a 1.70. Els altres 15 números no es mouran.</p>',
+ story:'<p>La cara del principi, tal com era. Ara l’únic slider és z7, que és a 1.70. Els altres 15 números no es mouran.</p>',
  pre:{q:'Portaràs z7 de 1.70 a −2.50. De les 13 etiquetes, quantes creus que canviaran 10 punts o més?',choices:['Una','Entre dues i quatre','Cinc o més']},
  task:'Arrossega z7 a poc a poc cap a l’esquerra, mirant les barres de les etiquetes.',
  goals:[{t:'Porta z7 fins a −2.50 o més avall.',ok:()=>{if(S.z[6]>-2.49)return false;Q.r.w={c:changed(p0,p),pix:P(lastCh),z:S.z[6]};return true}}],
@@ -595,7 +619,7 @@ const STEPS=[
 
 {part:4,title:'Una direcció cap a les ulleres',
  init(){face(3,-1)},
- F:()=>({face:1,strip:1,reads:1,push:1}),
+ F:()=>({face:1,strip:1,reads:1,push:1,z:'show'}),
  story:'<p>Si cap slider no fa només ulleres, en podem fabricar un. El nou slider «Menys ← → Més» mou els 16 números alhora, cadascun una mica, en la direcció que fa pujar més les ulleres.</p>',
  task:'Posa ulleres a aquesta cara amb el nou slider.',
  goals:[{t:'Porta «Menys ← → Més» fins a 3 o més.',ok:()=>{if(S.hold||S.t<2.95)return false;Q.r.w={a:p0.slice(),b:p.slice(),mv:movedN()};return true},
@@ -607,12 +631,12 @@ const STEPS=[
 
 {part:4,title:'Ulleres i res més',
  init(){face(4,-1)},
- F:()=>({face:1,strip:1,reads:1,push:1,hold:1}),
+ F:()=>({face:1,strip:1,reads:1,push:1,hold:1,z:'show'}),
  story:'<p>La mateixa cara. Ara la pàgina pot buscar un camí, només per a aquesta cara, que faci pujar les ulleres i deixi quietes les altres 12 etiquetes. A cada pas prova de moure una mica cada número, mira què fan les etiquetes i tria el moviment que més s’hi acosta. Tarda uns segons.</p>',
  pre:{q:'Creus que el decoder pot dibuixar aquesta mateixa cara amb ulleres, sense canviar res més?',choices:['Sí','No: les ulleres sempre arrosseguen altres coses']},
  task:'Fes que la pàgina busqui el camí.',
  goals:[
-  {t:'Marca «Mantén quietes les altres etiquetes».',ok:()=>S.hold},
+  {t:'Marca «Fixa les altres etiquetes».',ok:()=>S.hold},
   {t:'Porta «Menys ← → Més» fins al final, a 4, i espera que acabi de buscar.',
    ok:()=>{if(!S.hold||!path||S.t<3.95)return false;Q.r.w={a:p0.slice(),b:p.slice(),t:S.t,base:S.base.slice(),dz:Array.from(S.z,(v,k)=>Math.abs(v-S.base[k]))};return true},
    win:()=>`Ulleres: ${P(Q.r.w.a[0])}% → ${P(Q.r.w.b[0])}%.`}],
@@ -623,16 +647,16 @@ const LAB=STEPS.length;
 const LABF={face:1,strip:1,film:1,filmClick:1,z:'all',btns:['new','back','keep','zero'],reads:1,push:1,hold:1,plab:1,map:1,mapMode:1};
 const Q={i:0,phase:'main',solved:false,fb:null,guess:null,st:[],r:{}};
 let FL={},save={at:0,done:[]};
-const KEY='tot-va-lligat',store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
+const KEY='tot-va-lligat-8',store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
 
-// shows only the panels and controls this step needs
+// shows only the panels and controls this step needs. z: 'all', a list of sliders, or 'show' (all 16, only to look at)
 function applyF(){
   FL=Q.i<LAB?STEPS[Q.i].F():LABF;
   const z=FL.z,btns=FL.btns||[];
   $('fcard').hidden=!FL.face;$('strip').hidden=!FL.strip;
-  $('zcard').hidden=!z;ZR.forEach((o,k)=>o.e.hidden=!(z==='all'||Array.isArray(z)&&z.includes(k)));
-  $('zs').classList.toggle('one',Array.isArray(z)&&z.length===1);
-  $('zt').textContent=z==='all'?'Els 16 números':Array.isArray(z)?`Només ${list(z.map(k=>'z'+(k+1)))}`:'';
+  $('zcard').hidden=!z;ZR.forEach((o,k)=>o.e.hidden=!(z==='all'||z==='show'||Array.isArray(z)&&z.includes(k)));
+  $('zs').classList.toggle('one',Array.isArray(z)&&z.length===1);$('zs').classList.toggle('show',z==='show');$('zs').inert=z==='show';
+  $('zt').textContent=z==='all'?'Els 16 números':z==='show'?'Els 16 números es mouen alhora':Array.isArray(z)?`Només ${list(z.map(k=>'z'+(k+1)))}`:'';
   for(const[id,n]of[['bnew','new'],['bback','back'],['bkeep','keep'],['bzero','zero']])$(id).hidden=!btns.includes(n);
   $('zbtns').hidden=!btns.length;$('znote').hidden=z!=='all';
   $('rcard').hidden=!FL.reads;$('pcard').hidden=!FL.push;$('pholdw').hidden=!FL.hold;$('plab').disabled=!FL.plab;
@@ -671,7 +695,7 @@ const goals=r=>`<ul class="goals">${r.goals.map((g,i)=>`<li class="${Q.r.done[i]
 function mission(){
   const M=$('mis');
   if(Q.i===LAB){
-    M.innerHTML=`<p class="mtop"><span>Sense passos, tots els controls</span></p><h2>Laboratori lliure</h2><div class="story"><p>Aquí tens tots els controls junts: els 16 sliders amb la seva tira, les etiquetes, «Fes un slider per a una etiqueta» i el mapa. Toca una fila del mapa per triar-ne el slider, i una casella per llegir-ne el número.</p></div><details><summary>Una proposta</summary><p>Fes un slider per a la barba o per al cabell ros, primer amb la direcció fixa i després marcant «Mantén quietes les altres etiquetes». Què arrossega cada etiqueta? Prova-ho amb unes quantes cares noves.</p></details><div class="btns"><button id="prev">Enrere</button></div>`;
+    M.innerHTML=`<p class="mtop"><span>Sense passos, tots els controls</span></p><h2>Laboratori lliure</h2><div class="story"><p>Aquí tens tots els controls junts: els 16 sliders amb la seva tira, les etiquetes, «Fes un slider per a una etiqueta» i el mapa. Toca una fila del mapa per triar-ne el slider, i una casella per llegir-ne el número.</p></div><details><summary>Una proposta</summary><p>Fes un slider per a la barba o per al cabell ros, primer amb la direcció fixa i després marcant «Fixa les altres etiquetes». Què arrossega cada etiqueta? Prova-ho amb unes quantes cares noves.</p></details><div class="btns"><button id="prev">Enrere</button></div>`;
     return;
   }
   const r=STEPS[Q.i],pt=PARTS[r.part];

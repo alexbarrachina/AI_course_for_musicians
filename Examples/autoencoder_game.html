@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Amb pocs números</title>
-<meta name="claude:search" content="Un joc de tres nivells sobre els autoencoders amb xifres escrites a mà (MNIST). Els alumnes trien amb què es compara la sortida i entrenen la xarxa, busquen el codi més petit que encara deixa llegir les xifres, li donen una lletra, l’entrenen per treure soroll i, només amb el decoder, exploren el latent space i inventen xifres noves. Inclou un laboratori lliure. In Catalan: autoencoder, self-supervised learning, bottleneck, denoising, latent space, distribution of the codes.">
+<meta name="claude:search" content="Un joc de tres nivells sobre els autoencoders amb xifres escrites a mà (MNIST). Els alumnes entrenen la xarxa i veuen com baixa la loss, busquen el latent space més petit que encara deixa llegir les xifres, li donen una lletra, l’entrenen per treure soroll i, només amb el decoder, exploren el latent space, fan variacions d’una xifra i n’inventen de noves. Inclou un laboratori lliure. In Catalan: autoencoder, self-supervised learning, bottleneck, denoising, latent space, distribution of the codes.">
 <style>
 /* Same family as mnist_game.html: same colour tokens, mission card, scoreboard.
    The parts come from autoencoder_viewer.html: input, code bars and output, the noise panel, the 2-number map.
@@ -45,7 +45,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visi
 .mtop{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;color:var(--muted);margin:0 0 2px}
 .mis h2{margin:0 0 8px}
 .band{display:flex;justify-content:center;align-items:flex-start;gap:3px;background:var(--neutral);border-radius:8px;padding:10px 6px 8px;margin:0 0 12px}
-.band figure{flex:none;margin:0;text-align:center;font-size:13px;font-weight:600}
+.band figure{flex:none;margin:0;text-align:center;font-size:13px;font-weight:600;line-height:1.25}
 .band svg{width:40px;height:40px;margin:0 auto 2px;display:block}
 .band .ar{color:var(--muted);font-size:13px;line-height:40px}
 .task{font-weight:600}
@@ -129,8 +129,8 @@ canvas.px{display:block;width:100%;aspect-ratio:1/1;image-rendering:pixelated;bo
 .slots{display:grid;gap:8px 12px;align-items:center;max-width:680px}
 .slots .lbl{font-size:14px;color:var(--muted);line-height:1.2}
 .cover{aspect-ratio:1/1;border-radius:4px;border:1px dashed var(--axis);background:var(--neutral);display:grid;place-items:center;color:var(--muted);font-size:22px;width:100%}
-.slots .cb{position:relative;aspect-ratio:2/1;width:100%}
-.slots .cb canvas{position:absolute;inset:0;width:100%;height:100%}
+.cb{position:relative;aspect-ratio:2/1;width:100%}
+.cb canvas{position:absolute;inset:0;width:100%;height:100%}
 .ans{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:20px;font-weight:600;width:100%;padding:4px;line-height:1.2;text-align:center}
 .ans[aria-pressed=true]{border:2px solid var(--blue)}
 .ans.ok{color:var(--green);opacity:1}.ans.no{color:var(--red);opacity:1}
@@ -145,6 +145,10 @@ canvas.px{display:block;width:100%;aspect-ratio:1/1;image-rendering:pixelated;bo
 .sq.pen{touch-action:none}
 .sq.pen canvas{cursor:crosshair}
 .tw{overflow-x:auto}
+.start{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:center}
+.start .px{width:100%;height:auto}
+.try div.six{grid-template-columns:repeat(6,minmax(0,1fr))}
+.legend .dot{display:inline-block;width:10px;height:10px;border-radius:50%}
 .sizes{display:grid;gap:4px;align-items:center;min-width:560px}
 .sizes .lbl{font-size:13px;color:var(--muted);text-align:right;padding-right:6px;white-space:nowrap}
 .sizes .lbl.on{color:var(--ink);font-weight:600}
@@ -181,10 +185,14 @@ h1{font-size:32px}
 .levels{grid-template-columns:repeat(2,minmax(0,1fr))}
 .levels button{padding:6px 8px;font-size:14px}
 .pl,.how{grid-template-columns:minmax(0,1fr)}
+#p-vary .pl>.col,#p-make .pl>.col{display:contents}
+#p-vary .pl>.card{order:1}#vmore{order:2}   /* the controls first, then the pictures */
+#kgalC{order:1}#kpC{order:2}#koC{order:3}
 .stat{padding:5px 10px}
 .stat .v{font-size:20px}
 .stat .v.w{font-size:16px;white-space:normal}
 .sizes{min-width:640px}
+.start{grid-template-columns:72px minmax(0,1fr)}
 .rows{gap:4px}
 .rows .lbl{grid-column:1/-1;padding-top:4px}
 .try div{gap:4px}
@@ -206,7 +214,7 @@ h1{font-size:32px}
 <body>
 <main>
 <h1>Amb pocs números</h1>
-<p class="sub" style="max-width:none">Un <b>autoencoder</b> és una xarxa que rep un dibuix i l’ha de tornar a fer. Aquí els dibuixos són xifres escrites a mà, de 28 × 28 píxels: <b>784 números</b>, de 0 (paper) a 1 (tinta). La primera part de la xarxa, l’<b>encoder</b>, resumeix el dibuix en uns quants números: el <b>codi</b>. La segona part, el <b>decoder</b>, només veu el codi i ha de tornar a dibuixar els 784 píxels. Les xifres són de veritat: les del conjunt MNIST, escrites per centenars de persones.</p>
+<p class="sub" style="max-width:none">Un <b>autoencoder</b> és una xarxa que rep una imatge i l’ha de tornar a generar. Aquí les imatges són xifres escrites a mà, de 28 × 28 píxels: <b>784 números</b>, de 0 (paper) a 1 (tinta). La primera part de la xarxa, l’<b>encoder</b>, resumeix la imatge en uns quants números: el <b>vector latent</b>. La segona part, el <b>decoder</b>, només veu aquest vector i ha de generar els 784 píxels. El <b>latent space</b> és l’espai de tots els vectors latents possibles, i la seva mida és quants números té cada vector. Les xifres són de veritat: les del conjunt MNIST, escrites per centenars de persones.</p>
 
 <nav class="levels" id="levels" aria-label="Nivells"></nav>
 <p class="loading" id="loading">Carregant 1000 xifres i 5 xarxes entrenades…</p>
@@ -221,6 +229,8 @@ h1{font-size:32px}
       <button role="tab" id="t-noise" data-v="noise" aria-controls="p-noise">Treu el soroll</button>
       <button role="tab" id="t-map" data-v="map" aria-controls="p-map">El mapa</button>
       <button role="tab" id="t-path" data-v="path" aria-controls="p-path">Entre dues xifres</button>
+      <button role="tab" id="t-vary" data-v="vary" aria-controls="p-vary">Variacions</button>
+      <button role="tab" id="t-make" data-v="make" aria-controls="p-make">Inventa</button>
     </div>
 
     <!-- ============ train a small autoencoder ============ -->
@@ -231,21 +241,22 @@ h1{font-size:32px}
           <div>
             <div id="tinG"><p class="note top">Mentre aprèn, què hi entra?</p>
               <div class="seg" id="tin" role="group" aria-label="Què hi entra"><button data-k="c">Xifres netes</button><button data-k="n">Xifres amb soroll</button></div></div>
-            <p class="note top">Amb què es compara cada sortida?</p>
-            <div class="seg col1" id="ttg" role="group" aria-label="Amb què es compara la sortida"></div>
+            <div id="ttgG"><p class="note top">Amb què es compara cada imatge generada?</p>
+              <div class="seg col1" id="ttg" role="group" aria-label="Amb què es compara la imatge generada"></div></div>
             <div id="tlab">
-              <p class="note top">Números del codi</p>
-              <div class="seg" id="tk" role="group" aria-label="Números del codi"><button data-k="2">2</button><button data-k="5">5</button><button data-k="15">15</button><button data-k="50">50</button></div>
+              <p class="note top">Mida del latent space</p>
+              <div class="seg" id="tk" role="group" aria-label="Mida del latent space"><button data-k="2">2</button><button data-k="5">5</button><button data-k="15">15</button><button data-k="50">50</button></div>
               <label class="chk"><input type="checkbox" id="ttest"> Fes la prova amb soroll</label>
             </div>
             <div class="btns"><button class="primary" id="tgo">Entrena 10 epochs</button><button id="tmore">10 epochs més</button></div>
+            <div id="tlc"><p class="note" id="tlcn"></p><div class="fig" style="height:170px"><canvas id="tlcv" role="img" aria-label="Gràfica de la diferència a cada epoch"></canvas></div></div>
           </div>
           <div>
             <p class="note top" id="texn">Un exemple d’entrenament</p>
             <div class="pair">
-              <figure><canvas class="px" id="tex0" width="28" height="28" role="img" aria-label="El dibuix que entra"></canvas><figcaption>entra</figcaption></figure><span class="op" aria-hidden="true">→</span>
-              <figure><canvas class="px" id="tex1" width="28" height="28" role="img" aria-label="El que dibuixa la xarxa"></canvas><figcaption>surt</figcaption></figure><span class="op" aria-hidden="true">↔</span>
-              <figure><div class="cover" id="tex2c">?</div><canvas class="px" id="tex2" width="28" height="28" role="img" aria-label="El dibuix amb què es compara la sortida"></canvas><figcaption>es compara amb</figcaption></figure>
+              <figure><canvas class="px" id="tex0" width="28" height="28" role="img" aria-label="La imatge d’entrada"></canvas><figcaption>entra</figcaption></figure><span class="op" aria-hidden="true">→</span>
+              <figure><canvas class="px" id="tex1" width="28" height="28" role="img" aria-label="La imatge generada"></canvas><figcaption>surt</figcaption></figure><span class="op" aria-hidden="true">↔</span>
+              <figure><div class="cover" id="tex2c">?</div><canvas class="px" id="tex2" width="28" height="28" role="img" aria-label="La imatge amb què es compara la generada"></canvas><figcaption>es compara amb</figcaption></figure>
             </div>
             <p class="note" id="texp"></p>
           </div>
@@ -268,7 +279,7 @@ h1{font-size:32px}
     <!-- ============ covered digits: rounds 1.2 and 2.2 ============ -->
     <section class="panel" id="p-slots" aria-label="Xifres tapades" hidden>
       <div class="card">
-        <div id="slsizeG"><h3>Números del codi</h3><div class="seg" id="slsize" role="group" aria-label="Números del codi" style="max-width:420px"><button data-k="k2b">2</button><button data-k="k5">5</button><button data-k="k15">15</button><button data-k="k50">50</button></div>
+        <div id="slsizeG"><h3>Mida del latent space</h3><div class="seg" id="slsize" role="group" aria-label="Mida del latent space" style="max-width:420px"><button data-k="k2b">2</button><button data-k="k5">5</button><button data-k="k15">15</button><button data-k="k50">50</button></div>
           <p class="note top" id="slsn"></p></div>
         <div id="slnetG"><h3>Xarxa entrenada amb</h3><div class="seg" id="slnet" role="group" aria-label="Amb què es va entrenar la xarxa" style="max-width:420px"><button data-k="d50">Xifres amb soroll</button><button data-k="k50">Només xifres netes</button></div></div>
         <div class="slots" id="slots"></div>
@@ -286,9 +297,9 @@ h1{font-size:32px}
           <div class="col">
             <div class="card">
               <div class="flow">
-                <div class="fin"><h4>Entra: <b>784 números</b></h4><div class="sq pen"><canvas id="sin" role="img" aria-label="El dibuix que entra. S’hi pot dibuixar amb el ratolí o el dit."></canvas></div></div>
-                <div><h4>Codi: <b id="sqk"></b></h4><div class="sq"><canvas id="scode" role="img" aria-label="Barres amb els números del codi"></canvas></div></div>
-                <div><h4>Surt: <b>784 números</b></h4><div class="sq"><canvas id="sout" role="img" aria-label="El que dibuixa el decoder a partir del codi"></canvas></div></div>
+                <div class="fin"><h4>Entra: <b>784</b></h4><div class="sq pen"><canvas id="sin" role="img" aria-label="La imatge d’entrada. S’hi pot dibuixar amb el ratolí o el dit."></canvas></div></div>
+                <div><h4>Vector latent: <b id="sqk"></b></h4><div class="sq"><canvas id="scode" role="img" aria-label="Barres amb els números del vector latent"></canvas></div></div>
+                <div><h4>Surt: <b>784</b></h4><div class="sq"><canvas id="sout" role="img" aria-label="La imatge que genera el decoder"></canvas></div></div>
               </div>
               <p class="note" id="smsg" aria-live="polite"></p>
             </div>
@@ -296,9 +307,10 @@ h1{font-size:32px}
               <div class="stat"><span class="k">Diferència entre el que entra i el que surt</span><span class="v" id="se">–</span><span class="s">0 vol dir iguals</span></div>
               <div class="stat"><span class="k">La mateixa, amb xifres</span><span class="v" id="sa">–</span><span class="s">mitjana de 1000 xifres</span></div>
             </div>
+            <div class="card" id="s4C"><h3>La mateixa entrada, amb les quatre mides</h3><div class="gen" id="s4"></div></div>
           </div>
           <div class="card">
-            <div class="grp"><h3>Números del codi</h3><div class="seg" id="sqsize" role="group" aria-label="Números del codi"><button data-k="k2b">2</button><button data-k="k5">5</button><button data-k="k15">15</button><button data-k="k50">50</button></div>
+            <div class="grp"><h3>Mida del latent space</h3><div class="seg" id="sqsize" role="group" aria-label="Mida del latent space"><button data-k="k2b">2</button><button data-k="k5">5</button><button data-k="k15">15</button><button data-k="k50">50</button></div>
               <p class="note">Cada mida és una xarxa diferent. Totes han après amb les mateixes 20&#8239;000 xifres.</p></div>
             <div class="grp"><h3>Què hi entra</h3>
               <div class="btns" style="align-items:center"><label class="rl" for="slet">Una lletra o un signe</label><input type="text" id="slet" maxlength="1" value="A"><button id="sletgo">Fes-la servir</button></div>
@@ -309,13 +321,13 @@ h1{font-size:32px}
         </div>
         <div class="card lab">
           <h3>Les mateixes xifres amb 2, 5, 15 i 50 números</h3>
-          <p class="note top">La primera columna és el dibuix de dalt. Toca una xifra per posar-la d’entrada.</p>
+          <p class="note top">La primera columna és la imatge de dalt. Toca una xifra per posar-la d’entrada.</p>
           <div class="tw"><div class="sizes" id="sizes"></div></div>
         </div>
         <div class="card lab">
-          <h3>Diferència mitjana segons la mida del codi</h3>
+          <h3>Diferència mitjana segons la mida del latent space</h3>
           <div class="legend"><span><i class="ln d"></i>Si dibuixés sempre la xifra mitjana</span></div>
-          <div class="fig" style="max-width:520px"><canvas id="sbars" role="img" aria-label="Barres amb la diferència mitjana per a codis de 2, 5, 15 i 50 números"></canvas></div>
+          <div class="fig" style="max-width:520px"><canvas id="sbars" role="img" aria-label="Barres amb la diferència mitjana per a latent spaces de 2, 5, 15 i 50 números"></canvas></div>
         </div>
       </div>
     </section>
@@ -327,7 +339,7 @@ h1{font-size:32px}
           <div class="card"><div class="flow eq">
             <div><h4>Original</h4><div class="sq"><canvas id="nclean" role="img" aria-label="La xifra neta"></canvas></div></div>
             <div><h4>Entra: <b>amb soroll</b></h4><div class="sq"><canvas id="nnoisy" role="img" aria-label="La xifra amb soroll"></canvas></div></div>
-            <div><h4>Surt</h4><div class="sq"><canvas id="nout" role="img" aria-label="El que dibuixa la xarxa"></canvas></div></div>
+            <div><h4>Surt</h4><div class="sq"><canvas id="nout" role="img" aria-label="La imatge generada"></canvas></div></div>
           </div></div>
           <div class="strip three">
             <div class="stat"><span class="k">Entrada i original</span><span class="v" id="ne1">–</span><span class="s">diferència</span></div>
@@ -343,7 +355,7 @@ h1{font-size:32px}
           <div class="grp"><div class="rl"><label for="nlev">Soroll</label><output id="nlevo" for="nlev"></output></div><input type="range" id="nlev" min="0" max="20" step="1">
             <p class="note">A cada píxel s’hi suma un número a l’atzar entre 0 i aquest valor. Mai no passa d’1 (tinta).</p><div class="btns"><button id="nnew">Un altre soroll</button></div></div>
           <div class="grp"><h3>Xarxa entrenada amb</h3><div class="seg" id="ntrain" role="group" aria-label="Amb què es va entrenar la xarxa"><button data-k="clean">Xifres netes</button><button data-k="noisy">Xifres amb soroll</button></div>
-            <h3>Números del codi</h3><div class="seg" id="nsize" role="group" aria-label="Números del codi"><button data-k="2">2</button><button data-k="5">5</button><button data-k="15">15</button><button data-k="50">50</button></div>
+            <h3>Mida del latent space</h3><div class="seg" id="nsize" role="group" aria-label="Mida del latent space"><button data-k="2">2</button><button data-k="5">5</button><button data-k="15">15</button><button data-k="50">50</button></div>
             <p class="note" id="ntrainn"></p></div>
           <div class="grp"><h3>Xifra</h3><div class="btns"><button id="nprev" aria-label="Xifra anterior">← Xifra</button><button id="nnext" aria-label="Xifra següent">Xifra →</button><button id="nrand">A l’atzar</button></div></div>
         </div>
@@ -358,25 +370,18 @@ h1{font-size:32px}
           <p class="note" id="mnote"></p>
         </div>
         <div class="col">
-          <div class="card" id="mdecC"><h3>El que dibuixa el decoder</h3>
-            <div class="dec"><div class="sq"><canvas id="mdec" role="img" aria-label="El que dibuixa el decoder amb els dos números de la creu"></canvas></div><p class="note mono" style="margin:0" id="mxy"></p></div></div>
-          <div class="card" id="mfrC"><h3>El marc</h3>
-            <div class="rl"><label for="mfr">Mida</label><output id="mfro" for="mfr"></output></div><input type="range" id="mfr" min="1" max="24" step="0.5">
-            <div class="btns"><button class="primary" id="mgen">Inventa 12 xifres</button></div>
-          </div>
-          <div class="card" id="mgenC"><h3 id="mgenh"></h3><div class="gen" id="mgal"></div>
-            <p class="note">A sota de cada dibuix, la xifra que hi veu una altra xarxa, que sap reconèixer xifres. Si el dibuix no s’assembla a cap xifra de veritat, hi ha un «–».</p></div>
+          <div class="card" id="mdecC"><h3>La imatge que genera el decoder</h3>
+            <div class="dec"><div class="sq"><canvas id="mdec" role="img" aria-label="La imatge que genera el decoder amb els dos números de la creu"></canvas></div><p class="note mono" style="margin:0" id="mxy"></p></div></div>
           <div class="card lab">
-            <div class="grp"><h3>Què mous</h3><div class="seg" id="mmode" role="group" aria-label="Què mous"><button data-k="cross">La creu</button><button data-k="frame">El marc</button></div></div>
             <div class="grp"><h3>Ressalta xifres</h3><div class="seg digs five" id="mhl" role="group" aria-label="Xifres ressaltades"></div></div>
             <div class="grp"><h3>Mostra</h3>
-              <label class="chk"><input type="checkbox" id="mcloud"> Els codis de 1000 xifres de veritat</label>
-              <label class="chk"><input type="checkbox" id="mtiles"> Què dibuixa el decoder a tot arreu</label>
-              <label class="chk"><input type="checkbox" id="minput"> El dibuix de «Entra i surt»</label></div>
+              <label class="chk"><input type="checkbox" id="mcloud"> Els vectors de 1000 xifres de veritat</label>
+              <label class="chk"><input type="checkbox" id="mtiles"> Què genera el decoder a tot arreu</label>
+              <label class="chk"><input type="checkbox" id="minput"> La imatge de «Entra i surt»</label></div>
             <div class="grp"><h3>Vista</h3><div class="btns"><button id="mzin">Acosta</button><button id="mzout">Allunya</button><button id="mall">Tot el mapa</button></div></div>
           </div>
           <div class="card lab"><h3>La xifra de veritat més propera a la creu</h3>
-            <div class="near"><canvas class="px" id="mnear" width="28" height="28" role="img" aria-label="La xifra de veritat més propera"></canvas><canvas class="px" id="mnearr" width="28" height="28" role="img" aria-label="La mateixa xifra després de passar pel codi"></canvas><p id="mneart"></p></div></div>
+            <div class="near"><canvas class="px" id="mnear" width="28" height="28" role="img" aria-label="La xifra de veritat més propera"></canvas><canvas class="px" id="mnearr" width="28" height="28" role="img" aria-label="La mateixa xifra després de passar per l’autoencoder"></canvas><p id="mneart"></p></div></div>
         </div>
       </div>
     </section>
@@ -387,16 +392,55 @@ h1{font-size:32px}
         <div class="card lab"><div class="two">
           <div><h3>Des de</h3><div class="seg digs five" id="pa" role="group" aria-label="Primera xifra"></div></div>
           <div><h3>Fins a</h3><div class="seg digs five" id="pb" role="group" aria-label="Segona xifra"></div></div></div>
-          <h3>Números del codi</h3><div class="seg" id="pk" role="group" aria-label="Números del codi" style="max-width:420px;margin:0"><button data-k="k2b">2</button><button data-k="k5">5</button><button data-k="k15">15</button><button data-k="k50">50</button></div></div>
+          <h3>Mida del latent space</h3><div class="seg" id="pk" role="group" aria-label="Mida del latent space" style="max-width:420px;margin:0"><button data-k="k2b">2</button><button data-k="k5">5</button><button data-k="k15">15</button><button data-k="k50">50</button></div></div>
         <div class="card">
-          <div class="ends"><canvas class="px" id="pe0" width="28" height="28" role="img" aria-label="La primera xifra"></canvas><div id="ptG"><div class="rl"><label for="ptr">Camí d’un codi a l’altre</label><output id="pto" for="ptr"></output></div><input type="range" id="ptr" min="0" max="100" step="2"></div><canvas class="px" id="pe1" width="28" height="28" role="img" aria-label="La segona xifra"></canvas></div>
-          <div class="curtain" id="pcur"><b>Encara no ho veus</b><span>Primer, respon la pregunta.</span></div>
+          <div class="ends"><canvas class="px" id="pe0" width="28" height="28" role="img" aria-label="La primera xifra"></canvas><div id="ptG"><div class="rl"><label for="ptr">Camí d’un vector a l’altre</label><output id="pto" for="ptr"></output></div><input type="range" id="ptr" min="0" max="100" step="2"></div><canvas class="px" id="pe1" width="28" height="28" role="img" aria-label="La segona xifra"></canvas></div>
           <div class="two" id="pbody" style="max-width:640px;margin:0 auto">
-            <div class="flow" style="display:block"><h4>El decoder, <b>amb el codi d’aquest punt</b></h4><div class="sq"><canvas id="pdec" role="img" aria-label="El que dibuixa el decoder en aquest punt del camí"></canvas></div></div>
-            <div class="flow" style="display:block" id="pblC"><h4>Barreja dels dos dibuixos, <b>píxel a píxel</b></h4><div class="sq"><canvas id="pbl" role="img" aria-label="Els dos dibuixos barrejats píxel a píxel"></canvas></div></div>
+            <div class="flow" style="display:block"><h4>El decoder, <b>amb el vector d’aquest punt</b></h4><div class="sq"><canvas id="pdec" role="img" aria-label="La imatge que genera el decoder en aquest punt del camí"></canvas></div></div>
+            <div class="flow" style="display:block"><h4>Barreja de les dues imatges, <b>píxel a píxel</b></h4><div class="sq"><canvas id="pbl" role="img" aria-label="Les dues imatges barrejades píxel a píxel"></canvas></div></div>
           </div>
         </div>
-        <div class="card" id="pfilm"><h3>Tot el camí</h3><p class="note top">El decoder:</p><div class="film" id="pf0"></div><p class="note top">Barreja píxel a píxel:</p><div class="film" id="pf1"></div></div>
+        <div class="card"><h3>Tot el camí</h3><p class="note top">El decoder:</p><div class="film" id="pf0"></div><p class="note top">Barreja píxel a píxel:</p><div class="film" id="pf1"></div></div>
+      </div>
+    </section>
+    <!-- ============ variations of one digit ============ -->
+    <section class="panel" id="p-vary" aria-label="Variacions" hidden>
+      <div class="pl">
+        <div class="card"><h3>Les 12 imatges</h3><div class="gen" id="vgal"></div>
+          <p class="note">A sota de cada imatge, la xifra que hi veu una altra xarxa, que sap reconèixer xifres. Hi ha un «–» si la imatge no s’assembla prou a cap xifra de veritat.</p></div>
+        <div class="col">
+          <div class="card"><h3 id="vh"></h3>
+            <div class="start"><canvas class="px" id="v0" width="28" height="28" role="img" aria-label="La imatge de partida"></canvas><div class="cb"><canvas id="vz" role="img" aria-label="Barres amb els números del vector latent"></canvas></div></div>
+            <p class="note" id="vzn" style="margin-bottom:14px"></p>
+            <h3>On sumes números a l’atzar?</h3><div class="seg col1" id="vw" role="group" aria-label="On sumes números a l’atzar"></div>
+            <div class="rl"><label for="va">Quant en sumes</label><output id="vao" for="va"></output></div><input type="range" id="va" min="0" max="100" step="2">
+          </div>
+          <div class="strip">
+            <div class="stat"><span class="k" id="vsk"></span><span class="v" id="vs">–</span><span class="s">de 12</span></div>
+            <div class="stat"><span class="k">Diferència amb la de partida</span><span class="v" id="vd">–</span><span class="s">mitjana de les 12</span></div>
+          </div>
+          <div class="card" id="vmore"><h3>Parteix d’una altra xifra</h3><div class="seg digs five" id="vdig" role="group" aria-label="Xifra de partida"></div>
+            <div class="lab"><h3>Mida del latent space</h3><div class="seg" id="vk" role="group" aria-label="Mida del latent space"><button data-k="k2b">2</button><button data-k="k5">5</button><button data-k="k15">15</button><button data-k="k50">50</button></div></div>
+            <div class="btns"><button id="vnew">Altres números a l’atzar</button></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ new digits, from vectors that no one encoded ============ -->
+    <section class="panel" id="p-make" aria-label="Inventa" hidden>
+      <div class="pl">
+        <div class="col">
+          <div class="card" id="kgalC"><h3 id="kh">Les 12 imatges</h3><div class="gen" id="kgal"></div>
+            <p class="note">A sota de cada imatge, la xifra que hi veu l’altra xarxa, o un «–» si no s’assembla prou a cap xifra de veritat.</p></div>
+          <div class="card" id="kpC"><h3>Per què: on cauen els vectors</h3><div class="legend"><span><i class="dot" style="background:var(--orange)"></i>1000 xifres de veritat</span><span><i class="dot" style="background:var(--blue)"></i>La teva última tirada</span></div>
+            <div class="fig" id="kpf"><canvas id="kp" role="img" aria-label="Per a cada número del vector, on cauen les xifres de veritat i on cauen els vectors de l’última tirada"></canvas></div><p class="note" id="kpn"></p></div>
+        </div>
+        <div class="col">
+          <div class="card"><h3>D’on surten els números del vector?</h3><div class="seg col1" id="kw" role="group" aria-label="D’on surten els números del vector"></div>
+            <div class="lab"><h3>Mida del latent space</h3><div class="seg" id="kk" role="group" aria-label="Mida del latent space"><button data-k="k2b">2</button><button data-k="k5">5</button><button data-k="k15">15</button><button data-k="k50">50</button></div></div>
+            <div class="btns"><button class="primary" id="kgo">Inventa 12 xifres</button></div></div>
+          <div class="card" id="koC"><h3>Tirades anteriors</h3><div class="tries" id="kold"></div></div>
+        </div>
       </div>
     </section>
     <div class="fb echo" id="echo" aria-hidden="true"></div>
@@ -545,10 +589,10 @@ function paint(cv,arr,col){   // 28 x 28 canvas, ink on paper
 }
 const thumb=(arr,label,col)=>{const cv=document.createElement('canvas');cv.width=cv.height=28;cv.className='px';cv.setAttribute('role','img');cv.setAttribute('aria-label',label);paint(cv,arr,col);return cv};
 const absDiff=(a,b)=>a.map((v,i)=>Math.abs(v-b[i]));
-const OFF=document.createElement('canvas');OFF.width=OFF.height=28;
+// Each picture needs its own small canvas: Safari copies it late, so with a shared one every big picture shows the last drawing.
 function drawBig(cv,arr,o={}){
   const s=setupCanvas(cv);if(!s)return;const{c,W}=s,u=W/28;
-  paint(OFF,arr);c.imageSmoothingEnabled=false;c.drawImage(OFF,0,0,W,W);
+  const small=document.createElement('canvas');small.width=small.height=28;paint(small,arr);c.imageSmoothingEnabled=false;c.drawImage(small,0,0,W,W);
   c.strokeStyle=T.border;c.lineWidth=1;c.strokeRect(.5,.5,W-1,W-1);
   if(o.grid){c.strokeStyle=T.grid;c.globalAlpha=.6;c.beginPath();for(let i=1;i<28;i++){const p=Math.round(i*u)+.5;c.moveTo(p,0);c.lineTo(p,W);c.moveTo(0,p);c.lineTo(W,p)}c.stroke();c.globalAlpha=1}
   if(o.empty&&arr.every(v=>v<1e-4)){c.fillStyle=T.muted;c.font='15px '+FONT;c.textAlign='center';c.textBaseline='middle';c.fillText(o.empty,W/2,W/2)}
@@ -568,7 +612,7 @@ function drawCode(cv,code,id,mini){   // one bar per number of the code, up if p
 const press=(id,k)=>{for(const b of $(id).querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.k===String(k)))};
 const onSeg=(id,f)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled)f(b.dataset.k)});
 const digits=id=>{$(id).innerHTML=[...Array(10).keys()].map(d=>`<button data-k="${d}">${d}</button>`).join('')};
-['sldig','mhl','pa','pb'].forEach(digits);
+['sldig','mhl','pa','pb','vdig'].forEach(digits);
 function niceUp(v){const e=10**Math.floor(Math.log10(v));for(const k of[1,2,5,10])if(v<=k*e*1.0001)return k*e;return 10*e}
 const yScale=mx=>{const st=niceUp(mx/4);return{st,ymax:Math.ceil(mx/st-1e-9)*st}};
 const COLS=[3,2,1,18,4,8,11,0,61,7];   // one digit of each kind, 0 to 9
@@ -579,16 +623,16 @@ const NTR=800,NTE=200,NOISE=.5;
 const TESTN=(()=>{const r=rng(77),a=[];for(let i=0;i<NTE;i++){const x=img(NTR+i),o=new Float32Array(P1);for(let p=0;p<P1;p++)o[p]=Math.min(1,x[p]+NOISE*r());a.push(o)}return a})();
 const SHOW=[7,2,1,0,4,3,8,6].map(d=>{for(let k=NTR;k<NV;k++)if(VY[k]===d)return k});   // the eight digits on screen
 const TR={in:'c',tg:'same',k:15,seed:1,noise:false};   // the settings; in: c clean, n noisy; tg: any, kind, same, noisy; noise: check with noisy digits
-const TGN={any:'Un altre dibuix qualsevol',kind:'Un altre dibuix de la mateixa xifra',same:'El mateix dibuix que ha entrat',clean:'La xifra neta',noisy:'La xifra amb soroll'};
+const TGN={any:'Una altra imatge qualsevol',kind:'Una altra imatge de la mateixa xifra',same:'La mateixa imatge d’entrada',clean:'La xifra neta',noisy:'La xifra amb soroll'};
 const tgName=tg=>tg==='same'&&(F.clean||Q.lv===LAB)?TGN.clean:TGN[tg];
 let RUN=null;const J={on:false,E:0,timer:0,done:null,drawn:0};
 function newRun(){
   const r=rng(TR.seed+9);
-  RUN={net:liveNet(TR.k,TR.seed),in:TR.in,tg:TR.tg,k:TR.k,noise:TR.noise,r,epoch:0,pos:0,order:[...Array(NTR).keys()]};shuf();evalRun();
+  RUN={hist:[],net:liveNet(TR.k,TR.seed),in:TR.in,tg:TR.tg,k:TR.k,noise:TR.noise,r,epoch:0,pos:0,order:[...Array(NTR).keys()]};shuf();evalRun();
 }
 function shuf(){const a=RUN.order;for(let i=NTR-1;i>0;i--){const j=Math.floor(RUN.r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}}
 const testIn=k=>RUN.noise?TESTN[k-NTR]:img(k);
-function evalRun(){let a=0,b=0;for(let k=NTR;k<NV;k++){a+=mse(liveFwd(RUN.net,testIn(k)),img(k));b+=mse(testIn(k),img(k))}RUN.diff=a/NTE;RUN.diffIn=b/NTE}
+function evalRun(){let a=0,b=0;for(let k=NTR;k<NV;k++){a+=mse(liveFwd(RUN.net,testIn(k)),img(k));b+=mse(testIn(k),img(k))}RUN.diff=a/NTE;RUN.diffIn=b/NTE;RUN.hist[RUN.epoch]=RUN.diff}
 const addNoise=(x,r)=>{const o=new Float32Array(P1);for(let i=0;i<P1;i++)o[i]=Math.min(1,x[i]+NOISE*r());return o};
 function trainPair(id,in_,tg,r){   // what goes in and what the output is compared with
   const c=img(id),x=in_==='n'?addNoise(c,r):c;let z;
@@ -617,24 +661,35 @@ function drawTest(){   // eight digits that the network never learns from: in, o
   const g=$('trows');g.style.gridTemplateColumns=`${innerWidth<720?'':'118px '}repeat(8,minmax(0,1fr))`;g.innerHTML='';
   const row=(t,f)=>{const l=document.createElement('div');l.className='lbl';l.innerHTML=t;g.appendChild(l);SHOW.forEach(k=>g.appendChild(f(k)))};
   const outs=new Map(SHOW.map(k=>[k,liveOut(k)]));
-  row('<b>Entra</b>',k=>thumb(testIn(k),`Entra un ${VY[k]}${RUN.noise?' amb soroll':''}`));
-  row('<b>Surt</b>',k=>thumb(outs.get(k),`El que surt quan entra un ${VY[k]}`));
+  row('<b>Entra</b>',k=>thumb(testIn(k),`Imatge d’entrada: un ${VY[k]}${RUN.noise?' amb soroll':''}`));
+  row('<b>Surt</b>',k=>thumb(outs.get(k),`Imatge generada quan entra un ${VY[k]}`));
   if(RUN.noise)row('La xifra neta',k=>thumb(img(k),`Un ${VY[k]} net`));
-  else row('On no coincideixen',k=>thumb(absDiff(outs.get(k),img(k)),'En vermell, els píxels on l’entrada i la sortida no coincideixen',T.red));
-  $('tdk').textContent=RUN.noise?'Diferència entre la sortida i la xifra neta':'Diferència entre el que entra i el que surt';
+  else row('On no coincideixen',k=>thumb(absDiff(outs.get(k),img(k)),'En vermell, els píxels on la imatge d’entrada i la generada no coincideixen',T.red));
+  $('tdk').textContent=RUN.noise?'Diferència entre la imatge generada i la xifra neta':RUN.tg==='same'?'Loss: diferència entre la imatge d’entrada i la generada':'Diferència entre la imatge d’entrada i la generada';
   $('td').textContent=f3(RUN.diff);$('tep').textContent=RUN.epoch;
+  $('tlc').hidden=Q.lv!==0;if(Q.lv===0){$('tlcn').textContent=RUN.tg==='same'?'La loss, epoch a epoch:':'La diferència amb la imatge d’entrada, epoch a epoch:';drawLoss()}
   $('teps').textContent=J.on?`de ${J.E}, entrenant…`:RUN.epoch?'entrenada amb 800 xifres':'abans d’entrenar: weights a l’atzar';
+}
+function drawLoss(){   // one point per epoch, 0 = before training
+  const s=setupCanvas($('tlcv'));if(!s)return;const{c,W,H}=s,m={l:50,r:14,t:18,b:38},pw=W-m.l-m.r,ph=H-m.t-m.b,E=Math.max(10,RUN.hist.length-1),{st,ymax}=yScale(RUN.hist[0]*1.02),sx=e=>m.l+e/E*pw,sy=v=>m.t+(1-v/ymax)*ph;
+  c.font='12px '+MONO;c.fillStyle=T.muted;c.strokeStyle=T.grid;c.lineWidth=1;c.textAlign='right';c.textBaseline='middle';
+  for(let v=0;v<=ymax+1e-9;v+=st){const y=Math.round(sy(v))+.5;c.beginPath();c.moveTo(m.l,y);c.lineTo(m.l+pw,y);c.stroke();c.fillText(v.toFixed(2),m.l-6,y)}
+  c.textAlign='center';c.textBaseline='top';for(let e=0;e<=E;e+=E/5)c.fillText(String(e),sx(e),m.t+ph+5);
+  c.font='13px '+FONT;c.fillText('epochs',m.l+pw/2,m.t+ph+21);
+  c.strokeStyle=c.fillStyle=T.blue;c.lineWidth=2;c.lineJoin='round';c.beginPath();RUN.hist.forEach((v,e)=>e?c.lineTo(sx(e),sy(v)):c.moveTo(sx(e),sy(v)));c.stroke();
+  RUN.hist.forEach((v,e)=>{c.beginPath();c.arc(sx(e),sy(v),3.5,0,7);c.fill()});
+  const e=RUN.hist.length-1,v=RUN.hist[e];c.fillStyle=T.ink;c.font='600 13px '+MONO;c.textBaseline='bottom';c.textAlign=e>.7*E?'right':'left';c.fillText(f3(v),sx(e)+(e>.7*E?6:4),sy(v)-7);
 }
 const TRY=[];   // the student's trainings in this round, the last one first
 function tryRow(t){
   const d=document.createElement('div');d.className='try'+(t.ok?' ok':'');
   d.innerHTML=`<p><span>${t.name}</span><span>diferència <b class="n mono">${f3(t.diff)}</b></span></p><div></div>`;
-  t.outs.forEach((o,i)=>d.lastChild.appendChild(thumb(o,`Sortida per a un ${VY[SHOW[i]]}`)));return d;
+  t.outs.forEach((o,i)=>d.lastChild.appendChild(thumb(o,`Imatge generada per a un ${VY[SHOW[i]]}`)));return d;
 }
 const exId=(()=>{for(let k=0;k<NTR;k++)if(VY[k]===4)return k})();
 function renderTrain(){
   const lab=Q.lv===LAB,both=F.clean||lab,tg=lab?['same','noisy','kind','any']:F.clean?['same','noisy']:['any','kind','same'];
-  $('tinG').hidden=!both;$('tlab').hidden=!lab;$('tmore').hidden=!lab||!RUN.epoch;
+  $('tinG').hidden=!both;$('ttgG').hidden=!both&&!Q.solved;$('tlab').hidden=!lab;$('tmore').hidden=!lab||!RUN.epoch;
   $('ttg').innerHTML=tg.map(k=>`<button data-k="${k}">${tgName(k)}</button>`).join('');
   press('tin',TR.in);press('ttg',TR.tg);press('tk',TR.k);$('ttest').checked=TR.noise;
   for(const b of $('p-train').querySelectorAll('.how button, .how input'))b.disabled=J.on;
@@ -644,9 +699,9 @@ function renderTrain(){
   const[x,t]=trainPair(exId,TR.in||'c',TR.tg||'same',rng(5));
   paint($('tex0'),x);paint($('tex1'),RUN.epoch&&RUN.in===TR.in&&RUN.tg===TR.tg?liveFwd(RUN.net,x):liveFwd(FRESH(),x));
   $('tex2').hidden=!TR.tg;$('tex2c').hidden=!!TR.tg;if(TR.tg)paint($('tex2'),t);
-  $('texp').innerHTML=!ready?'Tria-ho tot per veure la parella.':TR.tg==='kind'?'Per fer aquesta parella, algú ha hagut d’escriure que tots dos dibuixos són un 4.':TR.tg==='any'?'El dibuix de la dreta s’agafa a l’atzar entre tots.':'La loss és la diferència entre la sortida i el dibuix de la dreta, píxel a píxel.';
+  $('texp').innerHTML=!ready?'Tria-ho tot per veure la parella.':TR.tg==='kind'?'Per fer aquesta parella, algú ha hagut d’escriure que totes dues imatges són un 4.':TR.tg==='any'?'La imatge de la dreta s’agafa a l’atzar entre totes.':'La loss és la diferència entre la imatge generada i la de la dreta, píxel a píxel.';
   drawTest();
-  $('ttc').hidden=!TRY.length;$('ttries').innerHTML='';TRY.forEach(t=>$('ttries').appendChild(tryRow(t)));
+  $('ttc').hidden=TRY.length<(both?1:2);$('ttries').innerHTML='';TRY.forEach(t=>$('ttries').appendChild(tryRow(t)));
 }
 let fresh=null;const FRESH=()=>fresh||(fresh=liveNet(15,1));   // an untrained network, for the example before training
 const setTR=o=>{if(J.on)return;Object.assign(TR,o);renderTrain()};
@@ -678,20 +733,20 @@ function renderSlots(){
   const cover=()=>{const d=document.createElement('div');d.className='cover';d.textContent='?';d.setAttribute('role','img');d.setAttribute('aria-label','Tapat');return d};
   const codes=[];
   if(nz){
-    row('Entra',(k,i)=>thumb(res[i].x,`Dibuix ${i+1}, amb soroll`));
-    row('Surt',(k,i)=>SL.open?thumb(res[i].y,`Sortida ${i+1}`):cover());
+    row('Entra',(k,i)=>thumb(res[i].x,`Imatge ${i+1}, amb soroll`));
+    row('Surt',(k,i)=>SL.open?thumb(res[i].y,`Imatge generada ${i+1}`):cover());
     row('Original',k=>SL.open?thumb(img(k),`Un ${VY[k]}`):cover());
   }else{
     row('Entra',k=>SL.open?thumb(img(k),`Un ${VY[k]}`):cover());
-    row(`Codi: ${net.k} números`,(k,i)=>{const d=document.createElement('div'),cv=document.createElement('canvas');d.className='cb';cv.setAttribute('role','img');cv.setAttribute('aria-label','Els números del codi');d.appendChild(cv);codes.push([cv,res[i].c]);return d});
-    row('Surt',(k,i)=>thumb(res[i].y,`Sortida ${i+1}`));
+    row(`Vector latent: ${net.k} números`,(k,i)=>{const d=document.createElement('div'),cv=document.createElement('canvas');d.className='cb';cv.setAttribute('role','img');cv.setAttribute('aria-label','Els números del vector latent');d.appendChild(cv);codes.push([cv,res[i].c]);return d});
+    row('Surt',(k,i)=>thumb(res[i].y,`Imatge generada ${i+1}`));
   }
   for(const[cv,c]of codes)drawCode(cv,c,SL.net,true);
   const reading=SL.read.some(v=>v!=null)||!SL.open;
-  if(reading)row('Hi llegeixes',(k,i)=>{const b=document.createElement('button'),v=SL.read[i];b.className='ans';b.dataset.i=i;b.textContent=v??'–';b.setAttribute('aria-label',`Dibuix ${i+1}: ${v==null?'encara no hi has escrit res':'hi has llegit un '+v}`);
+  if(reading)row('Hi llegeixes',(k,i)=>{const b=document.createElement('button'),v=SL.read[i];b.className='ans';b.dataset.i=i;b.textContent=v??'–';b.setAttribute('aria-label',`Imatge ${i+1}: ${v==null?'encara no hi has escrit res':'hi has llegit un '+v}`);
     if(SL.open){b.disabled=true;b.classList.add(v===VY[k]?'ok':'no');if(v!==VY[k])b.innerHTML=`${v}<small>era un ${VY[k]}</small>`}else b.setAttribute('aria-pressed',String(i===SL.sel));return b});
   $('slpad').hidden=SL.open;$('slopen').hidden=SL.open;$('slopen').disabled=SL.read.some(v=>v==null);
-  $('slopen').textContent=nz?'Destapa les sortides':'Destapa les entrades';
+  $('slopen').textContent=nz?'Destapa què en surt':'Destapa les entrades';
   $('slnew').hidden=nz?!Q.solved:!SL.open||Q.solved;$('slnew').textContent=nz?'Tres xifres més':'Quatre xifres noves';
   $('slnoiseG').hidden=!nz||!Q.solved;$('slnoise').value=Math.round(SL.a*20);$('slnoiseo').textContent=SL.a.toFixed(2);
 }
@@ -744,8 +799,10 @@ function drawFlow(){
 }
 function renderBig(){
   const hide=!!F.veil;$('bcur').hidden=!hide;$('bbody').hidden=hide;if(hide)return;
-  press('sqsize',SQ.net);$('sqk').textContent=KOF[SQ.net]+' números';drawFlow();
+  press('sqsize',SQ.net);$('sqk').textContent=KOF[SQ.net];drawFlow();
   $('sa').textContent=f3(META.mse[SQ.net]);$('smsg').textContent=SQ.msg||'Dibuixa a sobre amb el ratolí o el dit.';
+  $('s4C').hidden=Q.lv===LAB||!Q.solved||!hasInk();
+  if(!$('s4C').hidden){$('s4').innerHTML='';for(const id of SIZES){const f=document.createElement('figure'),t=document.createElement('figcaption');t.textContent=KOF[id]+' números';f.append(thumb(run(NETS[id],SQ.src).y,`Imatge generada amb ${KOF[id]} números`),t);$('s4').appendChild(f)}}
   if(Q.lv===LAB){drawBars();renderSizes()}
 }
 function drawBars(){
@@ -757,7 +814,7 @@ function drawBars(){
     c.fillStyle=on?T.blue:T.axis;c.fillRect(x,y,bw,m.t+ph-y);
     c.fillStyle=on?T.ink:T.muted;c.font=(on?'600 ':'')+'12px '+MONO;c.textAlign='center';c.textBaseline='bottom';c.fillText(f3(v),x+bw/2,y-3);
     c.textBaseline='top';c.fillText(String(KOF[id]),x+bw/2,m.t+ph+5)});
-  c.fillStyle=T.muted;c.font='13px '+FONT;c.textAlign='center';c.textBaseline='top';c.fillText('números del codi',m.l+pw/2,m.t+ph+22);
+  c.fillStyle=T.muted;c.font='13px '+FONT;c.textAlign='center';c.textBaseline='top';c.fillText('mida del latent space (números)',m.l+pw/2,m.t+ph+22);
   const yr=Math.round(sy(META.meanimg))+.5;c.strokeStyle=T.muted;c.setLineDash([5,4]);c.beginPath();c.moveTo(m.l,yr);c.lineTo(m.l+pw,yr);c.stroke();c.setLineDash([]);
 }
 const lbl=(t,on)=>{const d=document.createElement('div');d.className='lbl'+(on?' on':'');d.textContent=t;return d};
@@ -765,7 +822,7 @@ const thumbBtn=(arr,label,f)=>{const b=document.createElement('button');b.setAtt
 function renderSizes(){
   const g=$('sizes');g.innerHTML='';g.style.gridTemplateColumns=`auto repeat(${COLS.length+1},minmax(0,1fr))`;
   const ins=[SQ.src,...COLS.map(img)];
-  g.appendChild(lbl('original'));ins.forEach((a,i)=>g.appendChild(i?thumbBtn(a,`Fes entrar aquest ${VY[COLS[i-1]]}`,()=>{sqLoad(COLS[i-1]);renderBig()}):thumb(a,'El dibuix de dalt')));
+  g.appendChild(lbl('original'));ins.forEach((a,i)=>g.appendChild(i?thumbBtn(a,`Fes entrar aquest ${VY[COLS[i-1]]}`,()=>{sqLoad(COLS[i-1]);renderBig()}):thumb(a,'La imatge de dalt')));
   for(const id of SIZES){g.appendChild(lbl(KOF[id]+' números',id===SQ.net));for(const a of ins)g.appendChild(thumb(run(NETS[id],a).y,`Amb ${KOF[id]} números`))}
 }
 let drawing=false,last=null,rafSq=0;
@@ -795,7 +852,7 @@ function renderNoise(){
   const id=nzId(),net=NETS[id],a=nzA(),cl=img(NZS.vi),nx=noisy(cl,a,NZS.seed*7919+NZS.vi),y=run(net,nx).y;
   press('ntrain',NZS.train);press('nsize',NZS.size);
   for(const b of $('nsize').querySelectorAll('button'))b.disabled=NZS.train==='noisy'&&b.dataset.k!=='50';
-  $('ntrainn').textContent=NZS.train==='noisy'?'Hi entrava una xifra amb soroll, i la sortida es comparava amb la xifra neta. Només n’hi ha una, amb 50 números.':'Hi entrava una xifra neta, i la sortida es comparava amb la mateixa xifra. No ha vist mai soroll.';
+  $('ntrainn').textContent=NZS.train==='noisy'?'Hi entrava una xifra amb soroll, i la imatge generada es comparava amb la xifra neta. Només n’hi ha una, amb un latent space de 50 números.':'Hi entrava una xifra neta, i la imatge generada es comparava amb la mateixa xifra. No ha vist mai soroll.';
   $('nlev').value=NZS.lev;$('nlevo').textContent=a.toFixed(2);
   drawBig($('nclean'),cl);drawBig($('nnoisy'),nx);drawBig($('nout'),y);
   const e1=mse(nx,cl),e2=mse(y,cl),n=$('ne3');$('ne1').textContent=f3(e1);$('ne2').textContent=f3(e2);
@@ -823,23 +880,19 @@ const nstep=d=>{NZS.vi=(NZS.vi+d+NV)%NV;renderNoise()};
 $('nprev').addEventListener('click',()=>nstep(-1));$('nnext').addEventListener('click',()=>nstep(1));
 $('nrand').addEventListener('click',()=>{NZS.vi=Math.floor(randR()*NV);renderNoise()});
 
-/* ================= the 2-number map: rounds 3.1 and 3.3 ================= */
-const MNET=NETS.k2b,MC=CODES.k2b,NEAR_V=[-6,4,-4,6],WIDE_V=[-14,10,-11,13];   // the area with the real codes, and a much larger one
-const MP={view:NEAR_V.slice(),probe:[-1,1],frame:{x:-2,y:1,h:10},mode:'cross',hl:new Set(),cloud:true,tiles:false,input:false,stamps:[],dots:[],gen:[]};
-const mf=()=>F.frame||Q.lv===LAB&&MP.mode==='frame';
+/* ================= the 2-number map: round 3.1 ================= */
+const MNET=NETS.k2b,MC=CODES.k2b,NEAR_V=[-6,4,-4,6];   // the area with the vectors of the real digits
+const MP={view:NEAR_V.slice(),probe:[-1,1],hl:new Set(),cloud:true,tiles:false,input:false,stamps:[]};
 function mapGeo(){const cv=$('map'),W=cv.clientWidth,H=cv.clientHeight,m={l:36,r:8,t:8,b:34},pw=W-m.l-m.r,ph=H-m.t-m.b,[x0,x1,y0,y1]=MP.view;
   return{m,pw,ph,sx:x=>m.l+(x-x0)/(x1-x0)*pw,sy:y=>m.t+(1-(y-y0)/(y1-y0))*ph,ix:px=>x0+(px-m.l)/pw*(x1-x0),iy:py=>y0+(1-(py-m.t)/ph)*(y1-y0)}}
 function ticks(a,b,n){const st=niceUp((b-a)/n),o=[];for(let v=Math.ceil(a/st)*st;v<=b+1e-9;v+=st)o.push(Math.round(v/st)*st);return o}
 let TILES=null;
 function renderMap(){
-  const lab=Q.lv===LAB,fr=mf(),tiles=lab?MP.tiles:F.stamps&&Q.solved,cloud=lab?MP.cloud:F.frame&&Q.solved;
-  $('mdecC').hidden=!!F.frame;$('mfrC').hidden=!fr;$('mgenC').hidden=!fr||!MP.gen.length;
-  press('mmode',MP.mode);for(const b of $('mhl').children)b.setAttribute('aria-pressed',String(MP.hl.has(+b.dataset.k)));
+  const lab=Q.lv===LAB,tiles=lab?MP.tiles:Q.solved,cloud=lab&&MP.cloud;
+  for(const b of $('mhl').children)b.setAttribute('aria-pressed',String(MP.hl.has(+b.dataset.k)));
   $('mcloud').checked=MP.cloud;$('mtiles').checked=MP.tiles;$('minput').checked=MP.input;
-  $('mfr').value=2*MP.frame.h;$('mfro').textContent=(2*MP.frame.h).toFixed(1);
-  $('mnote').textContent=fr?'Arrossega el marc, o toca on el vols posar. Cada xifra petita és un punt que ja ha sortit; els punts grisos són dibuixos que no s’assemblen a cap xifra.':F.stamps&&!Q.solved?'Arrossega la creu. Quan la deixes anar, el dibuix es queda al mapa.':'Arrossega la creu o toca on la vols posar.';
-  if(lab&&fr)$('mnote').textContent='Arrossega el marc, o toca on el vols posar.';
-  $('map').setAttribute('aria-label','Mapa dels codis de 2 números. Les fletxes del teclat mouen '+(fr?'el marc.':'la creu; Retorn la deixa anar.'));
+  $('mnote').textContent=!lab&&!Q.solved?'Arrossega la creu. Quan la deixes anar, la imatge es queda al mapa.':'Arrossega la creu o toca on la vols posar.';
+  $('map').setAttribute('aria-label','Mapa dels vectors de 2 números. Les fletxes del teclat mouen la creu; Retorn la deixa anar.');
   const s=setupCanvas($('map'));if(!s)return;const{c}=s,g=mapGeo(),{m,pw,ph,sx,sy}=g;
   c.save();c.beginPath();c.rect(m.l,m.t,pw,ph);c.clip();
   if(tiles){
@@ -851,95 +904,142 @@ function renderMap(){
     c.textAlign='center';c.textBaseline='middle';const wide=MP.view[1]-MP.view[0]>16,hl=MP.hl.size>0;
     c.font='600 '+Math.round(Math.max(9,Math.min(12,pw/46)))+'px '+MONO;
     for(const on of[false,true])for(let k=0;k<NV;k++){const h=MP.hl.has(VY[k]);if(h!==on)continue;const x=sx(MC[2*k]),y=sy(MC[2*k+1]);
-      if(!lab||wide){c.fillStyle=h?T.blue:T.orange;c.globalAlpha=hl&&!h?.25:.6;c.beginPath();c.arc(x,y,1.8,0,7);c.fill()}
+      if(wide){c.fillStyle=h?T.blue:T.orange;c.globalAlpha=hl&&!h?.25:.6;c.beginPath();c.arc(x,y,1.8,0,7);c.fill()}
       else{c.fillStyle=h?T.blue:T.ink;c.globalAlpha=h?1:hl?.2:.5;c.fillText(String(VY[k]),x,y)}}
     c.globalAlpha=1;
   }
   for(const p of MP.stamps){const w=Math.max(30,pw/14);c.drawImage(p.cv,sx(p.x)-w/2,sy(p.y)-w/2,w,w);c.strokeStyle=p.hit?T.green:T.axis;c.lineWidth=p.hit?2:1;c.strokeRect(sx(p.x)-w/2,sy(p.y)-w/2,w,w)}
-  if(fr){
-    c.textAlign='center';c.textBaseline='middle';c.font='600 13px '+MONO;
-    for(const p of MP.dots){const x=sx(p.x),y=sy(p.y);if(p.ok){c.fillStyle=T.ink;c.fillText(String(p.d),x,y)}else{c.fillStyle=T.axis;c.beginPath();c.arc(x,y,3,0,7);c.fill()}}
-    const{x,y,h}=MP.frame,X=sx(x-h),Y=sy(y+h),w=sx(x+h)-X,hh=sy(y-h)-Y;
-    c.fillStyle=T.blue;c.globalAlpha=.09;c.fillRect(X,Y,w,hh);c.globalAlpha=1;c.strokeStyle=T.blue;c.lineWidth=2.5;c.strokeRect(X,Y,w,hh);
-  }else{
-    if(lab&&MP.input&&hasInk()){const ci=encode(MNET,SQ.src);c.lineWidth=3;c.strokeStyle=T.orange;c.beginPath();c.arc(sx(ci[0]),sy(ci[1]),10,0,7);c.stroke()}
-    const px=sx(MP.probe[0]),py=sy(MP.probe[1]);
-    c.strokeStyle=T.axis;c.lineWidth=1;c.setLineDash([4,4]);c.beginPath();c.moveTo(px,m.t);c.lineTo(px,m.t+ph);c.moveTo(m.l,py);c.lineTo(m.l+pw,py);c.stroke();c.setLineDash([]);
-    for(const[w,col]of[[6,T.card],[3,T.blue]]){c.lineWidth=w;c.strokeStyle=col;c.beginPath();c.moveTo(px-12,py);c.lineTo(px+12,py);c.moveTo(px,py-12);c.lineTo(px,py+12);c.stroke()}
-  }
+  if(lab&&MP.input&&hasInk()){const ci=encode(MNET,SQ.src);c.lineWidth=3;c.strokeStyle=T.orange;c.beginPath();c.arc(sx(ci[0]),sy(ci[1]),10,0,7);c.stroke()}
+  const px=sx(MP.probe[0]),py=sy(MP.probe[1]);
+  c.strokeStyle=T.axis;c.lineWidth=1;c.setLineDash([4,4]);c.beginPath();c.moveTo(px,m.t);c.lineTo(px,m.t+ph);c.moveTo(m.l,py);c.lineTo(m.l+pw,py);c.stroke();c.setLineDash([]);
+  for(const[w,col]of[[6,T.card],[3,T.blue]]){c.lineWidth=w;c.strokeStyle=col;c.beginPath();c.moveTo(px-12,py);c.lineTo(px+12,py);c.moveTo(px,py-12);c.lineTo(px,py+12);c.stroke()}
   c.restore();
   c.strokeStyle=T.axis;c.lineWidth=1;c.strokeRect(m.l+.5,m.t+.5,pw-1,ph-1);
   c.fillStyle=T.muted;c.font='12px '+MONO;const[x0,x1,y0,y1]=MP.view;
   c.textAlign='center';c.textBaseline='top';for(const v of ticks(x0,x1,5))c.fillText(neg(+v.toFixed(2)),sx(v),m.t+ph+4);
   c.textAlign='right';c.textBaseline='middle';for(const v of ticks(y0,y1,5))c.fillText(neg(+v.toFixed(2)),m.l-5,sy(v));
-  c.font='13px '+FONT;c.textAlign='center';c.textBaseline='top';c.fillText('primer número del codi',m.l+pw/2,m.t+ph+18);
+  c.font='13px '+FONT;c.textAlign='center';c.textBaseline='top';c.fillText('primer número del vector',m.l+pw/2,m.t+ph+18);
   c.save();c.translate(7,m.t+ph/2);c.rotate(-Math.PI/2);c.textBaseline='middle';c.fillText('segon número',0,0);c.restore();
   // what the decoder draws at the cross
-  if(!F.frame){drawBig($('mdec'),decode(MNET,MP.probe));$('mxy').innerHTML=`primer número: <b>${neg(MP.probe[0].toFixed(2))}</b><br>segon número: <b>${neg(MP.probe[1].toFixed(2))}</b>`}
+  drawBig($('mdec'),decode(MNET,MP.probe));$('mxy').innerHTML=`primer número: <b>${neg(MP.probe[0].toFixed(2))}</b><br>segon número: <b>${neg(MP.probe[1].toFixed(2))}</b>`;
   if(lab){let b=0,bd=1e30;for(let k=0;k<NV;k++){const d=(MC[2*k]-MP.probe[0])**2+(MC[2*k+1]-MP.probe[1])**2;if(d<bd){bd=d;b=k}}
     paint($('mnear'),img(b));paint($('mnearr'),run(MNET,img(b)).y);$('mneart').textContent=`Un ${VY[b]}, i com torna després de passar per 2 números.`}
-  if(fr&&MP.gen.length)drawGen();
 }
 function drop(){   // the cross is let go: round 3.1 keeps the drawing on the map
-  if(!F.stamps||Q.solved||Q.phase!=='main')return;
+  if(Q.lv===LAB||Q.solved||Q.phase!=='main')return;
   const y=decode(MNET,MP.probe),q=look(y),d=q.like>LIKE&&q.clear?q.d:null;
   Q.r.now=d;const hit=[0,1,2,7].includes(d)&&!Q.r.done[[0,1,2,7].indexOf(d)];
   MP.stamps.push({x:MP.probe[0],y:MP.probe[1],cv:thumb(y,''),hit});moved();renderMap();
 }
 const clampV=(v,a,b)=>Math.max(a,Math.min(b,v));
-let mdrag=null,rafM=0;const liveMap=()=>{if(!rafM)rafM=requestAnimationFrame(()=>{rafM=0;renderMap()})};
+let mdrag=false,rafM=0;const liveMap=()=>{if(!rafM)rafM=requestAnimationFrame(()=>{rafM=0;renderMap()})};
 const mapPos=e=>{const r=$('map').getBoundingClientRect(),g=mapGeo();return[g.ix(e.clientX-r.left),g.iy(e.clientY-r.top)]};
-function moveTo(x,y){const[x0,x1,y0,y1]=MP.view;x=clampV(x,x0,x1);y=clampV(y,y0,y1);if(mf()){MP.frame.x=x;MP.frame.y=y}else MP.probe=[x,y];liveMap()}
+function moveTo(x,y){const[x0,x1,y0,y1]=MP.view;x=clampV(x,x0,x1);y=clampV(y,y0,y1);MP.probe=[x,y];liveMap()}
 $('map').addEventListener('pointerdown',e=>{e.preventDefault();echo();$('map').focus({preventScroll:true});try{$('map').setPointerCapture(e.pointerId)}catch(_){}
-  const[x,y]=mapPos(e),f=MP.frame,inside=mf()&&Math.abs(x-f.x)<f.h&&Math.abs(y-f.y)<f.h;   // a drag that starts inside the frame keeps the finger where it is
-  mdrag=inside?[f.x-x,f.y-y]:[0,0];if(!inside)moveTo(x,y)});
-$('map').addEventListener('pointermove',e=>{if(!mdrag)return;const[x,y]=mapPos(e);moveTo(x+mdrag[0],y+mdrag[1])});
-$('map').addEventListener('pointerup',()=>{if(mdrag){mdrag=null;drop()}});$('map').addEventListener('pointercancel',()=>{mdrag=null});
+  mdrag=true;moveTo(...mapPos(e))});
+$('map').addEventListener('pointermove',e=>{if(mdrag)moveTo(...mapPos(e))});
+$('map').addEventListener('pointerup',()=>{if(mdrag){mdrag=false;drop()}});$('map').addEventListener('pointercancel',()=>{mdrag=false});
 $('map').addEventListener('keydown',e=>{if(e.key==='Enter'){drop();return}const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];if(!d)return;e.preventDefault();
-  const w=(MP.view[1]-MP.view[0])/50,[x,y]=mf()?[MP.frame.x,MP.frame.y]:MP.probe;moveTo(x+d[0]*w,y+d[1]*w)});
-$('mfr').addEventListener('input',e=>{MP.frame.h=e.target.value/2;renderMap()});
-// Twelve random points inside the frame, drawn by the decoder. The same draw number always uses the same random numbers.
-function generate(){
-  const r=rng(400+(Q.r.draws=(Q.r.draws||0)+1)*31),{x,y,h}=MP.frame;MP.gen=[];
-  for(let i=0;i<12;i++){const p=[x+(2*r()-1)*h,y+(2*r()-1)*h],a=decode(MNET,p),q=look(a);MP.gen.push({x:p[0],y:p[1],a,d:q.d,ok:q.like>LIKE})}
-  if(Q.lv<LAB)MP.dots.push(...MP.gen);
-}
-const genGood=()=>MP.gen.filter(p=>p.ok).length,genKinds=()=>new Set(MP.gen.filter(p=>p.ok).map(p=>p.d)).size;
-function drawGen(){
-  const n=genKinds();$('mgenh').textContent=`${genGood()} de 12 semblen una xifra; ${n} ${n===1?'xifra diferent':'xifres diferents'}`;
-  const g=$('mgal');g.innerHTML='';
-  for(const p of MP.gen){const f=document.createElement('figure');if(p.ok)f.className='ok';f.appendChild(thumb(p.a,p.ok?`S’assembla a un ${p.d}`:'No s’assembla a cap xifra'));const c=document.createElement('figcaption');c.textContent=p.ok?p.d:'–';f.appendChild(c);g.appendChild(f)}
-}
-$('mgen').addEventListener('click',()=>{generate();renderMap();if(!Q.solved)moved()});
-onSeg('mmode',k=>{MP.mode=k;renderMap()});
+  const w=(MP.view[1]-MP.view[0])/50,[x,y]=MP.probe;moveTo(x+d[0]*w,y+d[1]*w)});
 onSeg('mhl',k=>{const d=+k;MP.hl.has(d)?MP.hl.delete(d):MP.hl.add(d);renderMap()});
 for(const[id,k]of[['mcloud','cloud'],['mtiles','tiles'],['minput','input']])$(id).addEventListener('change',e=>{MP[k]=e.target.checked;renderMap()});
-function zoom(f){const[x0,x1]=MP.view,w=(x1-x0)*f;if(w>24||w<.5)return;const[cx,cy]=mf()?[MP.frame.x,MP.frame.y]:MP.probe;MP.view=[cx-w/2,cx+w/2,cy-w/2,cy+w/2];renderMap()}
+function zoom(f){const[x0,x1]=MP.view,w=(x1-x0)*f;if(w>24||w<.5)return;const[cx,cy]=MP.probe;MP.view=[cx-w/2,cx+w/2,cy-w/2,cy+w/2];renderMap()}
 $('mzin').addEventListener('click',()=>zoom(.5));$('mzout').addEventListener('click',()=>zoom(2));$('mall').addEventListener('click',()=>{MP.view=NEAR_V.slice();renderMap()});
 
-/* ================= between two digits: round 3.2 ================= */
+/* ================= between two digits, in the free lab ================= */
 const PT={a:14,b:0,t:0,net:'k15'};
 function pathAt(t){const net=NETS[PT.net],a=encode(net,img(PT.a)),b=encode(net,img(PT.b));return decode(net,a.map((v,i)=>v*(1-t)+b[i]*t))}
-const nearest=y=>{let m=1;for(let k=0;k<NV;k++)m=Math.min(m,mse(y,img(k)));return m};
 const blendAt=t=>img(PT.a).map((v,i)=>v*(1-t)+img(PT.b)[i]*t);
 function renderPath(){
-  const hide=!!F.veil,lab=Q.lv===LAB,full=lab||Q.solved;
-  $('pcur').hidden=!hide;$('pbody').hidden=hide;$('ptG').style.visibility=hide?'hidden':'';$('pfilm').hidden=!full;
-  $('pblC').hidden=!(full||Q.phase==='ask');$('pbody').style.gridTemplateColumns=$('pblC').hidden?'minmax(0,300px)':'';$('pbody').style.justifyContent='center';
   paint($('pe0'),img(PT.a));paint($('pe1'),img(PT.b));$('ptr').value=Math.round(PT.t*100);$('pto').textContent=Math.round(PT.t*100)+'%';
   press('pa',VY[PT.a]);press('pb',VY[PT.b]);press('pk',PT.net);
-  if(hide)return;
-  drawBig($('pdec'),pathAt(PT.t));if(!$('pblC').hidden)drawBig($('pbl'),blendAt(PT.t));
-  if(full)for(const[id,f]of[['pf0',pathAt],['pf1',blendAt]]){const g=$(id);g.innerHTML='';for(let i=0;i<11;i++)g.appendChild(thumb(f(i/10),`Al ${i*10}% del camí`))}
+  drawBig($('pdec'),pathAt(PT.t));drawBig($('pbl'),blendAt(PT.t));
+  for(const[id,f]of[['pf0',pathAt],['pf1',blendAt]]){const g=$(id);g.innerHTML='';for(let i=0;i<11;i++)g.appendChild(thumb(f(i/10),`Al ${i*10}% del camí`))}
 }
-$('ptr').addEventListener('input',e=>{PT.t=e.target.value/100;drawBig($('pdec'),pathAt(PT.t));if(!$('pblC').hidden)drawBig($('pbl'),blendAt(PT.t));$('pto').textContent=e.target.value+'%'});
-$('ptr').addEventListener('change',()=>{if(!Q.solved)goalsCheck()});
+$('ptr').addEventListener('input',e=>{PT.t=e.target.value/100;drawBig($('pdec'),pathAt(PT.t));drawBig($('pbl'),blendAt(PT.t));$('pto').textContent=e.target.value+'%'});
 onSeg('pa',k=>{PT.a=COLS[+k];renderPath()});onSeg('pb',k=>{PT.b=COLS[+k];renderPath()});onSeg('pk',k=>{PT.net=k;renderPath()});
+
+/* ================= random numbers for the vectors: rounds 3.2 and 3.3 ================= */
+const gauss=r=>Math.sqrt(-2*Math.log(1-r()))*Math.cos(2*Math.PI*r());
+const ZONE={};   // where the vectors of the 1000 real digits fall in each latent space: their mean m, and L, that gives random numbers their spread (Cholesky of the covariance)
+function zone(id){
+  if(ZONE[id])return ZONE[id];
+  const k=KOF[id],C=CODES[id],m=new Float64Array(k),S=[...Array(k)].map(()=>new Float64Array(k)),L=[...Array(k)].map(()=>new Float64Array(k));let max=0;
+  for(let q=0;q<NV;q++)for(let i=0;i<k;i++){m[i]+=C[q*k+i]/NV;max=Math.max(max,Math.abs(C[q*k+i]))}
+  for(let q=0;q<NV;q++)for(let i=0;i<k;i++)for(let j=0;j<=i;j++)S[i][j]+=(C[q*k+i]-m[i])*(C[q*k+j]-m[j])/NV;
+  for(let i=0;i<k;i++)for(let j=0;j<=i;j++){let s=S[i][j];for(let q=0;q<j;q++)s-=L[i][q]*L[j][q];L[i][j]=i===j?Math.sqrt(Math.max(s,1e-9)):s/L[j][j]}
+  return ZONE[id]={k,m,L,max:Math.ceil(max)};
+}
+const spread=(z,r)=>{const g=[...Array(z.k)].map(()=>gauss(r));return z.L.map((row,i)=>{let s=0;for(let j=0;j<=i;j++)s+=row[j]*g[j];return s})};   // random numbers spread like the real vectors, around 0
+function dist(z,v){const y=[];for(let i=0;i<z.k;i++){let s=v[i]-z.m[i];for(let j=0;j<i;j++)s-=z.L[i][j]*y[j];y.push(s/z.L[i][i])}return Math.hypot(...y)}   // how far from the mean, in units of the spread
+const judge=(z,y)=>{const q=look(y);return{z,y,d:q.d,ok:q.like>LIKE}};
+const goodOf=a=>a.filter(p=>p.ok).length,kindsOf=a=>new Set(a.filter(p=>p.ok).map(p=>p.d)).size;
+function gallery(id,set){
+  const g=$(id);g.innerHTML='';
+  for(const p of set){const f=document.createElement('figure'),c=document.createElement('figcaption');if(p.ok)f.className='ok';c.textContent=p.ok?p.d:'–';f.append(thumb(p.y,p.ok?`Hi veu un ${p.d}`:'No s’assembla a cap xifra'),c);g.appendChild(f)}
+}
+
+/* ================= twelve variations of one digit: round 3.2 ================= */
+const VA={k:0,net:'k15',where:null,t:0,seed:1,set:[]};   // where: px or z; t: how much, 0 to 1
+function vary(){   // the same random numbers all along the slider, so each picture changes little by little
+  const net=NETS[VA.net],z=zone(VA.net),z0=encode(net,img(VA.k)),y0=decode(net,z0),r=rng(VA.seed*97);VA.z0=z0;VA.y0=y0;VA.set=[];
+  for(let i=0;i<12;i++){
+    if(VA.where==='z'){const g=spread(z,r),v=Float32Array.from(z0,(c,j)=>c+1.2*VA.t*g[j]);VA.set.push(judge(v,decode(net,v)))}
+    else VA.set.push(judge(null,VA.where==='px'?y0.map(v=>Math.min(1,v+1.2*VA.t*r())):y0));
+  }
+  VA.d=read(y0).d;VA.same=VA.set.filter(p=>p.ok&&p.d===VA.d).length;VA.diff=VA.set.reduce((s,p)=>s+mse(p.y,y0),0)/12;
+}
+function renderVary(){
+  vary();const k=KOF[VA.net],free=Q.lv===LAB||Q.solved;
+  $('vw').innerHTML=`<button data-k="px">Als 784 píxels de la imatge</button><button data-k="z">Als ${k} números del vector latent</button>`;press('vw',VA.where);press('vk',VA.net);press('vdig',VA.d);
+  $('vh').textContent='La imatge de partida';$('vzn').textContent=`El seu vector latent: ${k} números.`;paint($('v0'),VA.y0);drawCode($('vz'),VA.z0,VA.net,true);
+  $('va').disabled=!VA.where;$('va').value=Math.round(100*VA.t);$('vao').textContent=Math.round(100*VA.t)+'%';
+  $('vsk').textContent=`L’altra xarxa hi veu un ${VA.d}`;$('vs').textContent=VA.same;$('vd').textContent=f3(VA.diff);
+  gallery('vgal',VA.set);$('vmore').hidden=!free;
+}
+onSeg('vw',k=>{VA.where=k;echo();renderVary();if(VA.t&&!Q.solved)moved()});
+let rafV=0;$('va').addEventListener('input',e=>{VA.t=e.target.value/100;if(!rafV)rafV=requestAnimationFrame(()=>{rafV=0;renderVary()})});
+$('va').addEventListener('change',e=>{VA.t=e.target.value/100;renderVary();echo();if(!Q.solved)moved()});
+onSeg('vdig',k=>{VA.k=COLS[+k];renderVary()});onSeg('vk',k=>{VA.net=k;renderVary()});
+$('vnew').addEventListener('click',()=>{VA.seed++;renderVary()});
+
+/* ================= new digits: round 3.3 ================= */
+const MK={net:'k5',how:null,draw:0,set:[],old:[]};
+const HOW={any:()=>`Números a l’atzar, entre −${zone(MK.net).max} i ${zone(MK.net).max}`,mean:()=>'La mitjana dels vectors de 1000 xifres',like:()=>'Números a l’atzar, repartits com els de 1000 xifres'};
+function draw12(how){
+  const z=zone(MK.net),r=rng(500+31*++MK.draw),set=[];
+  for(let i=0;i<12;i++){const g=how==='like'?spread(z,r):null,v=Float32Array.from(z.m,(m,j)=>how==='any'?(2*r()-1)*z.max:how==='mean'?m:m+g[j]);set.push(judge(v,decode(NETS[MK.net],v)))}
+  return{how,net:MK.net,set};
+}
+function invent(){const d=draw12(MK.how);if(MK.set.length)MK.old.unshift(MK.last);MK.old=MK.old.filter((o,i,a)=>o.how!==d.how&&a.findIndex(q=>q.how===o.how)===i);MK.last=d;MK.set=d.set}   // the last draw of each kind stays on screen
+const mkSum=s=>{const n=kindsOf(s);return`${goodOf(s)} de 12 semblen una xifra; ${n} ${n===1?'xifra diferent':'xifres diferents'}`};
+function renderMake(){
+  $('kw').innerHTML=Object.keys(HOW).map(h=>`<button data-k="${h}">${HOW[h]()}</button>`).join('');press('kw',MK.how);press('kk',MK.net);
+  $('kgo').disabled=!MK.how;$('kh').textContent=MK.set.length?mkSum(MK.set):'Encara no hi ha cap imatge';
+  if(MK.set.length)gallery('kgal',MK.set);else $('kgal').innerHTML='<div class="cover">?</div>'.repeat(4);
+  $('koC').hidden=!MK.old.length;$('kold').innerHTML='';
+  for(const o of MK.old){const d=document.createElement('div');d.className='try';d.innerHTML=`<p><span>${HOW[o.how]()}: ${mkSum(o.set)}</span></p><div class="six"></div>`;for(const p of o.set)d.lastChild.appendChild(thumb(p.y,p.ok?`Hi veu un ${p.d}`:'No s’assembla a cap xifra'));$('kold').appendChild(d)}
+  $('kpC').hidden=!(Q.lv===LAB||Q.solved||Q.phase==='ask')||!MK.set.length;if(!$('kpC').hidden)drawZone();
+  $('kpn').textContent=MK.how==='like'&&KOF[MK.net]>5?`Només imitem la mitjana dels vectors i com varien els seus números. Amb ${KOF[MK.net]} números això no és prou per copiar bé la distribució, i surten més taques.`:'';
+}
+function drawZone(){   // one row per number of the vector: the 1000 real digits (orange) and the last draw (blue)
+  const z=zone(MK.net),n=Math.min(z.k,15),C=CODES[MK.net];$('kpf').style.height=44+n*(n>5?22:40)+'px';
+  const s=setupCanvas($('kp'));if(!s)return;const{c,W,H}=s,m={l:34,r:12,t:6,b:38},pw=W-m.l-m.r,rh=(H-m.t-m.b)/n,sx=v=>m.l+(v/z.max/1.04+1)/2*pw,j=rng(3);
+  c.font='12px '+MONO;c.textBaseline='middle';
+  for(let i=0;i<n;i++){const y=m.t+(i+.5)*rh;c.strokeStyle=T.grid;c.lineWidth=1;c.beginPath();c.moveTo(m.l,Math.round(y)+.5);c.lineTo(m.l+pw,Math.round(y)+.5);c.stroke();c.fillStyle=T.muted;c.textAlign='right';c.fillText(String(i+1),m.l-10,y);
+    c.fillStyle=T.orange;c.globalAlpha=.22;for(let q=0;q<NV;q++){c.beginPath();c.arc(sx(C[q*z.k+i]),y+(j()-.5)*rh*.55,1.7,0,7);c.fill()}
+    c.globalAlpha=1;c.fillStyle=T.blue;c.strokeStyle=T.card;c.lineWidth=1.5;for(const p of MK.set){c.beginPath();c.arc(sx(p.z[i]),y,4.5,0,7);c.fill();c.stroke()}}
+  c.fillStyle=T.muted;c.textAlign='center';c.textBaseline='top';for(const v of[-z.max,0,z.max])c.fillText(neg(v),sx(v),H-m.b+4);
+  c.font='13px '+FONT;c.fillText(n<z.k?`valor dels ${n} primers números del vector`:'valor de cada número del vector',m.l+pw/2,H-m.b+20);
+}
+const rareAny=()=>{const z=zone('k5'),d=[];for(let q=0;q<NV;q++)d.push(dist(z,CODES.k5.subarray(q*5,q*5+5)));d.sort((a,b)=>a-b);const lim=d[949],r=rng(8);let n=0;for(let q=0;q<1000;q++)if(dist(z,[0,0,0,0,0].map(()=>(2*r()-1)*z.max))<=lim)n++;return n};   // of 1000 vectors with any numbers, how many fall where 95% of the real ones are
+onSeg('kw',k=>{MK.how=k;echo();renderMake()});onSeg('kk',k=>{Object.assign(MK,{net:k,set:[],old:[]});renderMake()});
+$('kgo').addEventListener('click',()=>{invent();renderMake();if(!Q.solved)moved()});
 
 /* ================= views ================= */
 let VIEW='train';
-const RENDER={big:renderBig,train:renderTrain,noise:renderNoise,map:renderMap,path:renderPath,slots:renderSlots};
-const TABS=['big','train','noise','map','path'];
+const RENDER={big:renderBig,train:renderTrain,noise:renderNoise,map:renderMap,path:renderPath,vary:renderVary,make:renderMake,slots:renderSlots};
+const TABS=['big','train','noise','map','path','vary','make'];
 function showView(v){
   VIEW=v;const lab=Q.lv===LAB;for(const k in RENDER)$('p-'+k).hidden=k!==v;
   $('tabs').hidden=!lab;document.querySelectorAll('.lab').forEach(e=>e.hidden=!lab);
@@ -949,7 +1049,7 @@ function showView(v){
 const render=()=>RENDER[VIEW]();
 $('tabs').addEventListener('click',e=>{const v=e.target.closest('button')?.dataset.v;if(v&&Q.lv===LAB)showView(v)});
 $('tabs').addEventListener('keydown',e=>{const i=TABS.indexOf(VIEW),n=TABS.length,j=e.key==='ArrowRight'?(i+1)%n:e.key==='ArrowLeft'?(i+n-1)%n:null;if(j!=null&&Q.lv===LAB){e.preventDefault();showView(TABS[j]);$('t-'+TABS[j]).focus()}});
-let F={};   // what the round shows. clean: round 2.1; noise: 2.2; stamps: 3.1; frame: 3.3; veil: the panel waits for a prediction
+let F={};   // what the round shows. clean: round 2.1; noise: 2.2; veil: the panel waits for a prediction
 
 /* ================= levels ================= */
 const LAB=3;   // levels 0 to 2, then the free lab
@@ -958,7 +1058,7 @@ let save={stars:[0,0,0],lv:0};
 try{save=Object.assign(save,JSON.parse(localStorage.getItem('amb-pocs-numeros')||'{}'))}catch(e){}
 if(!Array.isArray(save.stars)||save.stars.length!==LAB)save.stars=[0,0,0];
 const store=()=>{try{localStorage.setItem('amb-pocs-numeros',JSON.stringify(save))}catch(e){}};
-const inFrame=()=>{const{x,y,h}=MP.frame;let n=0;for(let k=0;k<NV;k++)if(Math.abs(MC[2*k]-x)<=h&&Math.abs(MC[2*k+1]-y)<=h)n++;return Math.round(100*n/NV)};
+const VMIN=.02;   // round 3.2: from this difference on, the strokes have clearly changed
 const misread=()=>list(SL.idx.map((k,i)=>[k,SL.read[i]]).filter(([k,v])=>v!==VY[k]).map(([k,v])=>`un ${VY[k]} que has llegit com un ${v}`));
 const nAvg=id=>SL.idx.reduce((s,k)=>s+mse(id?run(NETS[id],slIn(k)).y:slIn(k),img(k)),0)/SL.idx.length;
 // A round has: view, story, init, task, and then, in this order, any of
@@ -967,84 +1067,80 @@ const nAvg=id=>SL.idx.reduce((s,k)=>s+mse(id?run(NETS[id],slIn(k)).y:slIn(k),img
 //   ask:   a "why" question after the goals, tried until right (each wrong answer costs a star).
 const LV=[
 {name:'Copia el que veus',
- teach:'Un <b>autoencoder</b> aprèn a tornar a fer la seva pròpia entrada. Ningú no ha d’escriure les respostes, i per això pot aprendre amb moltíssimes dades. Els grans models de llenguatge també aprenen així: s’amaga la paraula següent d’un text, i la resposta bona ja és al mateix text. Copiar no té cap gràcia per si sol. El que ho fa útil és la capa estreta del mig, el <b>bottleneck</b> (coll d’ampolla): com que hi passen pocs números, l’encoder hi ha de guardar el que importa i llençar la resta. I què importa ho decideixen les dades amb què ha après.',
+ teach:'Un <b>autoencoder</b> aprèn a tornar a generar la seva pròpia entrada. Ningú no ha d’escriure les respostes, i per això pot aprendre amb moltíssimes dades. Els grans models de llenguatge també aprenen així: s’amaga la paraula següent d’un text, i la resposta bona ja és al mateix text. Copiar no té cap gràcia per si sol. El que ho fa útil és la capa estreta del mig, el <b>bottleneck</b> (coll d’ampolla): com que hi passen pocs números, l’encoder hi guarda el que importa i llença la resta. I què importa ho decideixen les dades amb què ha après.',
  rounds:[
- {view:'train',story:'Aquest autoencoder resumeix cada dibuix en un codi de 15 números. Encara no ha après res: els seus weights són a l’atzar, i de qualsevol dibuix en surt una boira grisa. Per aprendre, compara cada sortida amb un altre dibuix. La diferència entre tots dos és la loss, i el gradient descent la fa baixar.',
-  init(){F={};Object.assign(TR,{in:'c',tg:null,k:15,seed:1,noise:false});TRY.length=0;newRun();Q.r.d0=RUN.diff},
-  good:()=>RUN.tg==='same'&&RUN.diff<.04,
-  task:'Fes que la xarxa torni el mateix dibuix que rep. Tria amb què es compara cada sortida i entrena-la.',target:2,free:true,
-  goals:[{t:'Les vuit xifres de la prova surten com han entrat.',ok:()=>val(R().good),win:()=>`Les vuit xifres surten com han entrat: diferència ${f3(RUN.diff)}.`}],
-  miss:()=>RUN.tg==='any'?`La xarxa no pot endevinar quin dibuix tocarà, i sempre dibuixa el mateix: una barreja de tots. Diferència: ${f3(RUN.diff)}.`:`Surten xifres borroses: cada una és una barreja de moltes, i no el dibuix que ha entrat. Diferència: ${f3(RUN.diff)}.`,
-  hint:'Quina seria la sortida perfecta per al dibuix que ha entrat?',
-  ask:{q:'Qui ha dit a la xarxa quina era la resposta bona de cada dibuix?',choices:['Una persona, que ha escrit quina xifra és cada dibuix','Ningú: la resposta bona és el mateix dibuix que ha entrat','Ja coneixia les xifres abans d’entrenar-la'],right:1,
-   no:i=>i===0?'Saber quina xifra és cada dibuix només cal per aparellar-lo amb un altre de la mateixa xifra, i no és el que has triat.':`Abans d’entrenar, de tot en sortia una boira grisa: la diferència era ${f3(Q.r.d0)}.`},
-  win:()=>`La diferència entre el que entra i el que surt ha baixat de ${f3(Q.r.d0)} a ${f3(RUN.diff)}, i ho ha après sense que ningú li digués quines xifres eren. Quan la resposta bona surt de les mateixes dades, se’n diu <b>self-supervised learning</b>. Si vols, prova les altres opcions i compara-les.`},
- {view:'slots',story:'Ara la xarxa ja està entrenada, amb 20&#8239;000 xifres. N’hi ha quatre versions, amb codis de 2, 5, 15 i 50 números. Les entrades estan tapades: només veus el codi i el que el decoder en dibuixa.',
+ {view:'train',story:'Aquest autoencoder resumeix cada imatge en un vector latent de 15 números. Encara no ha après res: els seus weights són a l’atzar, i de qualsevol imatge en surt una boira grisa. Per aprendre, compara cada imatge generada pel decoder amb la imatge que entra a l’encoder. La diferència entre totes dues és la <b>loss</b>, i el gradient descent la fa baixar, fins que la imatge generada és gairebé igual a la d’entrada.',
+  init(){F={};Object.assign(TR,{in:'c',tg:'same',k:15,seed:1,noise:false});TRY.length=0;newRun();Q.r.d0=RUN.diff},
+  task:'Entrena la xarxa. Mira com baixa la loss i com canvien les imatges generades.',
+  goals:[{t:'Les vuit imatges generades són gairebé iguals a les d’entrada.',ok:()=>RUN.tg==='same'&&RUN.diff<.04,win:()=>`Les imatges generades ja són gairebé com les d’entrada: loss ${f3(RUN.diff)}.`}],
+  ask:{q:'Qui ha dit a la xarxa quina era la resposta bona per a cada imatge?',choices:['Una persona, que ha escrit quina xifra és cada imatge','Ningú: la resposta bona és la mateixa imatge d’entrada','Ja coneixia les xifres abans d’entrenar-la'],right:1,
+   no:i=>i===0?'Mira l’exemple d’entrenament: només hi ha imatges. Enlloc no hi diu quina xifra és.':`Abans d’entrenar, de tot en sortia una boira grisa: la loss era ${f3(Q.r.d0)}.`},
+  win:()=>`La loss ha baixat de ${f3(Q.r.d0)} a ${f3(RUN.diff)}, i cap persona no ha hagut d’escriure les respostes. Quan la resposta bona surt de les mateixes dades, se’n diu <b>self-supervised learning</b>. Ara també pots comparar la imatge generada amb una altra i tornar a entrenar: mira què en surt.`},
+ {view:'slots',story:'Ara la xarxa ja està entrenada, amb 20&#8239;000 xifres. N’hi ha quatre versions, amb un latent space de 2, 5, 15 i 50 números. Les imatges d’entrada estan tapades: només veus el vector latent i la imatge que en genera el decoder.',
   init(){F={};SL.n={};slSet('k2b')},
-  task:'Busca el codi més petit amb què encara es llegeixen bé les quatre xifres. Tria la mida, escriu què llegeixes a cada sortida i destapa les entrades.',target:2,target2:4,free:true,
-  goals:[{t:'Llegeixes bé les quatre xifres, amb el codi més petit possible.',ok:()=>SL.open&&SL.net==='k15'&&slRight()===4,win:'Quatre de quatre, amb 15 números.'}],
-  miss:()=>{const k=KOF[SL.net],n=slRight();return SL.net==='k50'?(n===4?'Les has llegit totes, però potser n’hi ha prou amb menys números. Prova un codi més petit.':`Hi havia ${misread()}. Amb 50 números les sortides són gairebé iguals que les entrades: mira-les un altre cop amb quatre xifres noves.`)
-   :n===4?`Les has encertades, però compara cada sortida amb la seva entrada: amb ${k} números, algunes han tornat com una altra xifra. Prova un codi més gran.`
-   :`Hi havia ${misread()}. `+(SL.net==='k15'?'Torna-hi amb quatre xifres noves.':`Amb ${k} números, xifres diferents acaben sortint iguals. Prova un codi més gran.`)},
+  task:'Busca el latent space més petit amb què encara es llegeixen bé les quatre xifres. Tria la mida, escriu què llegeixes a cada imatge generada i destapa les entrades.',target:2,target2:4,
+  goals:[{t:'Llegeixes bé les quatre xifres, amb el latent space més petit possible.',ok:()=>SL.open&&SL.net==='k15'&&slRight()===4,win:'Quatre de quatre, amb 15 números.'}],
+  miss:()=>{const k=KOF[SL.net],n=slRight();return SL.net==='k50'?(n===4?'Les has llegit totes, però potser n’hi ha prou amb menys números. Prova un latent space més petit.':`Hi havia ${misread()}. Amb 50 números les imatges generades són gairebé iguals que les d’entrada: mira-les un altre cop amb quatre xifres noves.`)
+   :n===4?`Les has encertades, però compara cada imatge generada amb la seva entrada: amb ${k} números, algunes han tornat com una altra xifra. Prova un latent space més gran.`
+   :`Hi havia ${misread()}. `+(SL.net==='k15'?'Torna-hi amb quatre xifres noves.':`Amb ${k} números, xifres diferents acaben sortint iguals. Prova un latent space més gran.`)},
   hint:'Amb 2 i amb 5 números, alguns 4 tornen com un 9. Compara-ho amb les altres dues mides.',
-  win:()=>`Amb 15 números en fas prou: ${Math.round(P1/15)} vegades menys que els 784 de l’entrada. Una altra xarxa, una que reconeix xifres, ha llegit 1000 sortides de cada mida. Amb 2 números n’encerta el ${READ.k2b}%, amb 5 el ${READ.k5}%, amb 15 el ${READ.k15}% i amb 50 el ${READ.k50}%. Dels dibuixos originals n’encerta el ${READ.orig}%. Ara canvia la mida i compara les mateixes quatre xifres.`},
- {view:'big',story:'Aquestes xarxes només han vist xifres. Què faran amb una cosa que no ho és?',
+  win:()=>`Amb 15 números en tens prou: ${Math.round(P1/15)} vegades menys que els 784 de l’entrada. Una altra xarxa, una que reconeix xifres, ha llegit 1000 imatges generades amb cada mida. Amb 2 números n’encerta el ${READ.k2b}%, amb 5 el ${READ.k5}%, amb 15 el ${READ.k15}% i amb 50 el ${READ.k50}%. De les imatges originals n’encerta el ${READ.orig}%. Ara canvia la mida i compara les mateixes quatre xifres.`},
+ {view:'big',story:'Aquestes xarxes només han vist xifres. Què faran amb una imatge que no ho és?',
   init(){F={veil:true};SQ.net='k15';$('slet').value='A';sqLetter('A')},
-  pre:{q:'Donem una A a la xarxa que té un codi de 15 números. Què creus que en sortirà?',choices:['La mateixa A, una mica borrosa','Una cosa que s’assembla a una xifra','Un full en blanc'],right:1,
-   after(){F.veil=false},fb:()=>{const y=run(NETS.k15,SQ.src).y;Q.r.d15=mse(y,SQ.src);return`En surt una cosa que recorda més un ${look(y).d} que una A. La diferència és ${f3(Q.r.d15)}; amb xifres, la mitjana és ${f3(META.mse.k15)}.`}},
-  task:'Ara fes que la A torni com una A.',free:true,
+  pre:{q:'Donem una A a la xarxa que té un latent space de 15 números. Què creus que en sortirà?',choices:['La mateixa A, una mica borrosa','Una cosa que s’assembla a una xifra','Un full en blanc'],right:1,
+   after(){F.veil=false},fb:()=>{const y=run(NETS.k15,SQ.src).y;Q.r.d15=mse(y,SQ.src);return`Hi ha entrat una A, i n’ha sortit una taca que recorda més un ${look(y).d} que una A. La diferència és ${f3(Q.r.d15)}; amb xifres, la mitjana és ${f3(META.mse.k15)}.`}},
+  task:'Ara canvia la mida del latent space fins que la A surti com una A.',
   goals:[{t:'La A surt com una A.',ok:()=>SQ.kind==='letter'&&SQ.letter==='A'&&mse(run(NETS[SQ.net],SQ.src).y,SQ.src)<.025,win:()=>{Q.r.d50=mse(run(NETS[SQ.net],SQ.src).y,SQ.src);return`Amb ${KOF[SQ.net]} números, la A surt com una A.`}}],
-  hint:'Canvia els números del codi.',hintNow:true,
-  ask:{q:'Per què amb 15 números no torna una A, i amb 50 sí?',choices:['Perquè una A té més tinta que qualsevol xifra','Perquè en 15 números només hi cap el que distingeix unes xifres de les altres; en 50 hi cap gairebé qualsevol dibuix','Perquè 15 números són massa pocs per a qualsevol dibuix'],right:1,
+  ask:{q:'Per què amb 15 números no torna una A, i amb 50 sí?',choices:['Perquè una A té més tinta que qualsevol xifra','Perquè en 15 números només hi cap el que distingeix unes xifres de les altres; en 50 hi cap gairebé qualsevol imatge','Perquè 15 números són massa pocs per a qualsevol imatge'],right:1,
    no:i=>{const s=a=>a.reduce((x,y)=>x+y,0),A=s(letterImage('A'));let n=0,e=0;for(let k=0;k<NV;k++)if(s(img(k))>=A){n++;e+=mse(run(NETS.k15,img(k)).y,img(k))}
     return i===0?`De les 1000 xifres, ${n} tenen tanta tinta com la A o més. Amb 15 números tornen molt millor que la A: la seva diferència mitjana és ${f3(e/n)}, i la de la A, ${f3(Q.r.d15)}.`:'A la ronda anterior, amb 15 números has llegit bé les quatre xifres.'}},
-  win:()=>`Amb 15 números la diferència era ${f3(Q.r.d15)}, i amb ${KOF[SQ.net]} és ${f3(Q.r.d50)}. El codi petit s’ha especialitzat: guarda quina xifra és i com està escrita, i no té lloc per a res més. Prova-ho amb una altra lletra, o esborra i dibuixa el que vulguis.`}]},
+  win:()=>`Amb 15 números la diferència era ${f3(Q.r.d15)}, i amb ${KOF[SQ.net]} és ${f3(Q.r.d50)}. El latent space petit s’ha especialitzat: hi cap quina xifra és i com està escrita, i res més. A sota tens la A amb les quatre mides. Prova-ho amb una altra lletra, o esborra i dibuixa el que vulguis.`}]},
 {name:'Treu el soroll',
- teach:'Un autoencoder aprèn el que li demanes amb les parelles d’entrada i resposta. Si hi entra soroll i la resposta és el dibuix net, aprèn a netejar: és un <b>denoising autoencoder</b>. El codi hi ajuda, perquè el soroll és diferent a cada píxel i no es pot resumir en pocs números, i els traços sí. La mateixa idea serveix per netejar fotos i gravacions. Els generadors d’imatges actuals (diffusion) també la fan servir: comencen amb soroll i el treuen a poc a poc.',
+ teach:'Un autoencoder aprèn el que li demanes amb les parelles d’entrada i resposta. Si hi entra soroll i la resposta és la imatge neta, aprèn a netejar: és un <b>denoising autoencoder</b>. El vector latent hi ajuda, perquè el soroll és diferent a cada píxel i no es pot resumir en pocs números, i els traços sí. La mateixa idea serveix per netejar fotos i gravacions. Els generadors d’imatges actuals (diffusion) també la fan servir: comencen amb soroll i el treuen a poc a poc.',
  rounds:[
- {view:'train',story:'Aquestes xifres tenen <b>soroll</b>: a cada píxel s’hi ha sumat un número a l’atzar. Volem una xarxa que les netegi. Fem servir el mateix autoencoder de la ronda 1.1, un altre cop amb els weights a l’atzar. Ara tries dues coses: què hi entra mentre aprèn i amb què es compara la sortida.',
+ {view:'train',story:'Aquestes xifres tenen <b>soroll</b>: a cada píxel s’hi ha sumat un número a l’atzar. Volem una xarxa que les netegi. Fem servir el mateix autoencoder de la ronda 1.1, un altre cop amb els weights a l’atzar. Ara tries dues coses: què hi entra mentre aprèn i amb què es compara la imatge generada.',
   init(){F={clean:true};Object.assign(TR,{in:null,tg:null,k:15,seed:1,noise:true});TRY.length=0;TR.in='c';newRun();TR.in=null},
   good:()=>RUN.in==='n'&&RUN.tg==='same'&&RUN.diff<.045,
-  task:'Entrena una xarxa que torni netes les xifres amb soroll.',target:2,target2:3,free:true,
+  task:'Entrena una xarxa que torni netes les xifres amb soroll.',target:2,target2:3,
   goals:[{t:'Les vuit xifres de la prova surten netes.',ok:()=>val(R().good),win:()=>`Les vuit xifres surten netes: diferència ${f3(RUN.diff)}.`}],
-  miss:()=>(RUN.in==='c'&&RUN.tg==='same'?'Ha après a copiar xifres netes, i no havia vist mai soroll. Quan n’hi entra, surten taques.':RUN.in==='n'?'Ha après a tornar el dibuix amb el soroll inclòs: el fons surt gris.':'Li has ensenyat a posar soroll, no a treure’l: el fons surt gris.')+` Diferència amb la xifra neta: ${f3(RUN.diff)}.`,
+  miss:()=>(RUN.in==='c'&&RUN.tg==='same'?'Ha après a copiar xifres netes, i no havia vist mai soroll. Quan n’hi entra, surten taques.':RUN.in==='n'?'Ha après a tornar la imatge amb el soroll inclòs: el fons surt gris.':'Li has ensenyat a posar soroll, no a treure’l: el fons surt gris.')+` Diferència amb la xifra neta: ${f3(RUN.diff)}.`,
   hint:'Quan la facis servir, què hi entrarà? I què vols que en surti? Entrena-la amb aquesta parella.',
-  ask:{q:'Per entrenar-la calen moltes parelles: la mateixa xifra, amb soroll i neta. Com s’aconsegueixen?',choices:['Una persona neteja cada dibuix a mà','S’agafen dibuixos nets i s’hi suma soroll a l’atzar','La xarxa ja sap netejar-los abans d’entrenar-la'],right:1,
-   no:i=>i===0?'Mira l’exemple d’entrenament: el dibuix amb soroll és el net, amb un número a l’atzar sumat a cada píxel.':'Abans d’entrenar, de tot en sortia una boira grisa.'},
+  ask:{q:'Per entrenar-la calen moltes parelles: la mateixa xifra, amb soroll i neta. Com s’aconsegueixen?',choices:['Una persona neteja cada imatge a mà','S’agafen imatges netes i s’hi suma soroll a l’atzar','La xarxa ja sap netejar-los abans d’entrenar-la'],right:1,
+   no:i=>i===0?'Mira l’exemple d’entrenament: la imatge amb soroll és la neta, amb un número a l’atzar sumat a cada píxel.':'Abans d’entrenar, de tot en sortia una boira grisa.'},
   win:()=>`Les xifres amb soroll tenien una diferència de ${f3(RUN.diffIn)} amb les netes. El que surt de la xarxa, només de ${f3(RUN.diff)}. És la mateixa xarxa de la ronda 1.1, amb la mateixa resposta bona: només has canviat el que hi entra. Tampoc aquí no ha calgut que ningú escrigués res.`},
- {view:'slots',story:'Aquesta altra xarxa ha après igual, però amb 20&#8239;000 xifres i un codi de 50 números. Ara el soroll és el doble de fort. Què s’hi pot llegir encara?',
+ {view:'slots',story:'Aquesta altra xarxa ha après igual, però amb 20&#8239;000 xifres i un latent space de 50 números. Ara el soroll és el doble de fort. Què s’hi pot llegir encara?',
   init(){F={noise:true};Object.assign(SL,{net:'d50',idx:NSET,read:[null,null,null],sel:0,open:false,a:1,seed:1})},
-  task:()=>SL.open?'Ara dona els mateixos dibuixos a la xarxa que només ha vist xifres netes, i compara les sortides.':'Escriu quina xifra llegeixes a cada dibuix. Després destapa les sortides.',free:true,
-  goals:[{t:'Llegeix els tres dibuixos i destapa les sortides.',ok:()=>SL.open,win:()=>{const n=slRight();return n===3?'Els has llegit bé tots tres.':`N’has llegit bé ${n} de 3.`}},{t:'Mira què en fa l’altra xarxa.',ok:()=>SL.net==='k50',win:'L’altra xarxa només en treu taques.'}],
-  ask:{q:'La primera xarxa ha tornat a dibuixar traços que el soroll gairebé tapava. D’on els treu?',choices:['Del dibuix: el soroll no canvia els píxels de sota','Del que va aprendre entrenant: com solen ser els traços d’una xifra','De la memòria: ja havia vist aquests tres dibuixos'],right:1,
-   no:i=>i===0?'Totes dues xarxes reben el mateix dibuix, i l’altra només en treu taques.':'No els havia vist mai: cap de les 1000 xifres del joc no és a l’entrenament.'},
-  win:()=>`Els dibuixos amb soroll tenen una diferència de ${f3(nAvg())} amb els originals. La xarxa entrenada amb soroll la deixa en ${f3(nAvg('d50'))}, i l’altra, en ${f3(nAvg('k50'))}. Totes dues tenen la mateixa mida: només canvia el que van veure entrenant. Ara puja el soroll: com menys es veu, més traços s’ha d’inventar la xarxa, i més vegades s’equivoca.`}]},
+  task:()=>SL.open?'Ara dona les mateixes imatges a la xarxa que només ha vist xifres netes, i compara què en surt.':'Escriu quina xifra llegeixes a cada imatge. Després destapa què en surt.',
+  goals:[{t:'Llegeix les tres imatges i destapa què en surt.',ok:()=>SL.open,win:()=>{const n=slRight();return n===3?'Les has llegit bé totes tres.':`N’has llegit bé ${n} de 3.`}},{t:'Mira què en fa l’altra xarxa.',ok:()=>SL.net==='k50',win:'L’altra xarxa només en treu taques.'}],
+  ask:{q:'La primera xarxa ha tornat a dibuixar traços que el soroll gairebé tapava. D’on els treu?',choices:['De la imatge: el soroll no canvia els píxels de sota','Del que va aprendre entrenant: com solen ser els traços d’una xifra','De la memòria: ja havia vist aquestes tres imatges'],right:1,
+   no:i=>i===0?'Totes dues xarxes reben la mateixa imatge, i l’altra només en treu taques.':'No les havia vist mai: cap de les 1000 xifres del joc no és a l’entrenament.'},
+  win:()=>`Les imatges amb soroll tenen una diferència de ${f3(nAvg())} amb les originals. La xarxa entrenada amb soroll la deixa en ${f3(nAvg('d50'))}, i l’altra, en ${f3(nAvg('k50'))}. Totes dues tenen la mateixa mida: només canvia el que van veure entrenant. Ara puja el soroll: com menys es veu, més traços s’ha d’inventar la xarxa, i més vegades s’equivoca.`}]},
 {name:'Només el decoder',
- teach:'El mapa de tots els codis possibles és el <b>latent space</b>. Els codis de les dades de veritat no l’omplen tot: cauen en una zona, la seva <b>distribució</b>. El decoder només ha practicat allà, i per això per inventar dibuixos cal triar codis d’aquella zona. Un autoencoder normal no controla on cauen els codis: cal mirar-ho, com has fet. Una variant, el <b>VAE</b> (variational autoencoder), s’entrena perquè caiguin en una zona coneguda, i llavors n’hi ha prou amb triar números a l’atzar.',
+ teach:'El decoder sol ja és un <b>generador</b>: li dones un vector latent i en fa una imatge. Vectors propers donen imatges semblants, i per això una mica d’atzar en fa variacions; igual es fan variacions d’una melodia o d’un so. Però no serveix qualsevol vector. Els de les dades de veritat es reparteixen d’una manera concreta dins del latent space, la seva <b>distribució</b>, i el decoder només ha practicat amb aquests. Un autoencoder normal no controla on cauen: cal mirar-ho després, com hem fet aquí. Una variant, el <b>VAE</b> (variational autoencoder), s’entrena perquè caiguin en una zona coneguda, i llavors n’hi ha prou amb triar números a l’atzar.',
  rounds:[
- {view:'map',story:'Traiem l’encoder i ens quedem només el decoder. Ja no hi entra cap dibuix: el codi el tries tu. Fem servir la xarxa amb un codi de 2 números, perquè així cada codi és un punt d’un mapa.',
-  init(){F={stamps:true};Object.assign(MP,{view:NEAR_V.slice(),probe:[-1,1],stamps:[],dots:[],gen:[]});MP.hl.clear()},
-  task:'Mou la creu i mira què dibuixa el decoder. Deixa-la anar quan hagis trobat cada una d’aquestes xifres:',target:14,free:true,anyOrder:true,
-  goals:[0,1,2,7].map(d=>({t:`Un ${d}`,ok:()=>Q.r.now===d,win:()=>`Un ${d}: codi (${neg(MP.probe[0].toFixed(1))}, ${neg(MP.probe[1].toFixed(1))})`})),
+ {view:'map',story:'Traiem l’encoder i ens quedem només el decoder. Ja no hi entra cap imatge: el vector latent el tries tu. Fem servir la xarxa amb un latent space de 2 números, perquè així cada vector és un punt d’un mapa.',
+  init(){F={};Object.assign(MP,{view:NEAR_V.slice(),probe:[-1,1],stamps:[]});MP.hl.clear()},
+  task:'Mou la creu i mira què genera el decoder. Deixa-la anar quan hagis trobat cada una d’aquestes xifres:',target:14,anyOrder:true,
+  goals:[0,1,2,7].map(d=>({t:`Un ${d}`,ok:()=>Q.r.now===d,win:()=>`Un ${d}: vector (${neg(MP.probe[0].toFixed(1))}, ${neg(MP.probe[1].toFixed(1))})`})),
   hint:'Al mig del mapa les xifres es barregen. Prova a prop de les vores: a dalt, a baix, a l’esquerra i a la dreta.',hintAt:6,
-  win:()=>`Has trobat les quatre xifres en ${Q.moves} parades. Amb només dos números, el decoder dibuixa els 784 píxels, i punts propers donen dibuixos semblants. Ara el mapa mostra què dibuixa a tot arreu. Continua movent la creu: d’una xifra a l’altra es passa a poc a poc.`},
- {view:'path',story:'Ara el decoder amb un codi de 15 números, que dibuixa més bé. Tenim el codi d’aquest 1 i el d’aquest 7. Podem anar d’un codi a l’altre: a mig camí, cada número és la mitjana dels dos.',
-  init(){F={veil:true};Object.assign(PT,{a:14,b:0,t:0,net:'k15'})},
-  pre:{q:'Què creus que dibuixarà el decoder a mig camí?',choices:['L’1 i el 7, un damunt de l’altre','Un sol dibuix, entre un 1 i un 7','Una taca sense forma'],right:1,after(){F.veil=false},fb:()=>'Comprova-ho amb el slider.'},
-  task:'Ves a poc a poc de l’1 al 7 i mira com canvia el dibuix.',free:true,
-  goals:[{t:'Para’t a mig camí.',ok:()=>Math.abs(PT.t-.5)<=.06,win:'A mig camí.'},{t:'Arriba fins al 7.',ok:()=>PT.t>=.97,win:'Has arribat al 7.'}],
-  ask:{q:'Ara també tens la barreja dels dos dibuixos, píxel a píxel. Torna a mig camí i compara. Per què el decoder no els posa un damunt de l’altre?',choices:['Perquè tria el que pesa més: o l’1 o el 7','Perquè barreja els codis, no els píxels, i de cada codi en fa un sol dibuix','Perquè a mig camí hi ha el codi d’una altra xifra de veritat'],right:1,
-   no:i=>{const y=pathAt(.5);return i===0?`Al mig, la diferència amb l’1 és ${f3(mse(y,img(PT.a)))} i amb el 7 és ${f3(mse(y,img(PT.b)))}: no és cap dels dos.`:`De les 1000 xifres de veritat, la més semblant al dibuix del mig hi té una diferència de ${f3(nearest(y))}: no és la mateixa.`}},
-  win:()=>`A la barreja de píxels hi ha dos dibuixos mig esborrats. Al decoder, l’1 es va doblegant fins que és un 7, i cada pas és un sol traç. Moure’s pel codi canvia la forma; barrejar píxels només canvia la tinta.`},
- {view:'map',story:'Tornem al mapa de 2 números, ara vist de més lluny. Volem una màquina d’inventar xifres: tria 12 punts a l’atzar dins d’un marc, i el decoder els dibuixa.',
-  init(){F={frame:true};Object.assign(MP,{view:WIDE_V.slice(),frame:{x:-2,y:1,h:10},stamps:[],dots:[],gen:[]});MP.hl.clear()},
-  task:'Mou el marc i canvia’n la mida fins que la màquina inventi xifres bones i variades.',target:6,target2:12,free:true,
-  goals:[{t:'En una sola tirada: almenys 10 dibuixos de 12 semblen una xifra, i hi ha almenys 6 xifres diferents.',ok:()=>MP.gen.length&&genGood()>=10&&genKinds()>=6,win:()=>{Q.r.pct=inFrame();return`${genGood()} dibuixos de 12 semblen una xifra, i n’hi ha ${genKinds()} de diferents.`}}],
-  miss:()=>{const g=genGood(),k=genKinds();return!g?'Cap dels 12 dibuixos no sembla una xifra.':g<10&&k<6?`${12-g} dibuixos no semblen cap xifra, i els altres es repeteixen: només ${k===1?'hi ha 1 xifra diferent':`hi ha ${k} xifres diferents`}.`:g<10?`Hi ha varietat, però ${12-g} dibuixos no semblen cap xifra.`:`${g===12?'Tots':'Gairebé tots'} semblen una xifra, però es repeteixen: només ${k===1?'n’hi ha 1':`n’hi ha ${k}`} de ${k===1?'diferent':'diferents'}.`},
-  hint:'Mira les xifres que han quedat al mapa: on n’hi ha de diferents molt juntes? Posa-hi el marc, més petit.',hintAt:2,
-  ask:{q:'Ara passem 1000 xifres de veritat per l’encoder i en mirem els codis. On creus que cauran?',choices:['Repartits per tot el mapa','La majoria, dins del teu marc o a prop','Tots al mateix punt'],right:1,
-   no:i=>i===0?'Lluny del marc que has trobat, el decoder feia taques o repetia sempre la mateixa xifra. No sembla que hi hagi practicat gaire.':'Si tots els codis fossin iguals, totes les sortides també ho serien.'},
-  win:()=>`Els punts taronja són els codis de les 1000 xifres. El ${Q.r.pct}% ja eren dins del teu marc. El decoder va aprendre amb codis d’aquesta zona, i per això aquí dibuixa bé. Més lluny no ha practicat mai: s’inventa taques o repeteix la mateixa xifra. Pots continuar movent el marc.`}]}
+  win:()=>`Has trobat les quatre xifres en ${Q.moves} parades. Amb només dos números, el decoder genera els 784 píxels, i punts propers donen imatges semblants. Ara el mapa mostra què genera a tot arreu. Continua movent la creu: d’una xifra a l’altra es passa a poc a poc.`},
+ {view:'vary',story:'Ara el decoder amb un latent space de 15 números, que genera imatges més nítides. Partim d’un 7 de veritat i del seu vector latent. En volem <b>variacions</b>: el mateix 7, escrit cada cop d’una altra manera. Hi posarem atzar, però cal saber on i quant.',
+  init(){F={};Object.assign(VA,{k:0,net:'k15',where:null,t:0,seed:8})},
+  task:'Fes 12 variacions del 7. Tria on sumes números a l’atzar, i mou el slider per dir quant en sumes.',target:5,target2:9,
+  goals:[{t:`Almenys 10 de les 12 encara són un 7, amb els traços canviats: una diferència de ${VMIN} o més, i sense soroll.`,ok:()=>VA.where==='z'&&VA.same>=10&&VA.diff>=VMIN,win:()=>`${VA.same} de 12 encara són un 7, i els traços han canviat.`}],
+  miss:()=>VA.where==='px'?(VA.diff<.004?'Gairebé no ha canviat res.':'Tots els traços són al mateix lloc: és el mateix 7, amb soroll a sobre.'):VA.diff<VMIN?`Encara són gairebé còpies: la diferència és ${f3(VA.diff)}.`:`Massa atzar: ${12-VA.same} de 12 ja no es llegeixen com un 7.`,
+  hint:'Prova-ho a tots dos llocs, a poc a poc. A quin canvien els traços?',
+  ask:{q:'Per què sumar atzar als píxels fa soroll, i sumar-ne al vector latent fa un altre 7?',choices:['Perquè als píxels n’hem sumat més quantitat','Perquè cada número del vector latent canvia molts píxels alhora, i així es mouen traços sencers','Perquè el decoder neteja el soroll que hem posat a la imatge'],right:1,
+   no:i=>i===0?`Als píxels, amb una diferència igual de gran (${f3(VA.diff)}), els traços tampoc no es mouen: només hi ha soroll.`:'A la imatge no hi hem posat soroll: l’atzar era al vector, abans que el decoder generés res.'},
+  win:()=>`Amb una diferència de ${f3(VA.diff)}, ${VA.same} de les 12 imatges encara són un 7. Al voltant del vector d’un 7 hi ha altres 7. Ara puja el slider fins al final per veure què hi ha més lluny, o parteix d’una altra xifra.`},
+ {view:'make',story:'Ara volem xifres noves, sense partir de cap de veritat. El decoder només necessita un vector latent. Però d’on en traiem els números? Fem servir la xarxa amb un latent space de 5 números.',
+  init(){F={};Object.assign(MK,{net:'k5',how:null,draw:0,set:[],old:[]})},
+  task:'Tria d’on surten els números del vector i inventa 12 xifres. Les volem ben fetes i variades.',target:2,
+  goals:[{t:'En una sola tirada: almenys 9 de 12 semblen una xifra, i n’hi ha almenys 4 de diferents.',ok:()=>goodOf(MK.set)>=9&&kindsOf(MK.set)>=4,win:()=>{Q.r.best=mkSum(MK.set);return Q.r.best+'.'}}],
+  miss:()=>MK.how==='mean'?'La mitjana és un sol vector, i d’un sol vector surt sempre la mateixa imatge.':MK.how==='any'?`${12-goodOf(MK.set)} de 12 són taques o trossos solts; ${mkSum(MK.set).split('; ')[1]}.`:`Aquest cop no n’hi ha prou: ${mkSum(MK.set)}. Torna-hi.`,
+  ask:{q:`Ara mira on cauen els vectors, a sota de les imatges. Inventa també amb números entre −${zone('k5').max} i ${zone('k5').max}, i compara els punts blaus amb els taronja. Per què aquests donen tantes taques?`,choices:['Perquè amb números a l’atzar no pot sortir res de bo','Perquè gairebé cap vector no cau on hi ha els de les xifres de veritat, i el decoder només ha practicat allà','Perquè 5 números són massa pocs per inventar una xifra'],right:1,
+   no:i=>`La teva tirada bona també era de 5 números a l’atzar${i===0?'':', i en va sortir això'}: ${Q.r.best}.`},
+  win:()=>`De cada 1000 vectors amb números entre −${zone('k5').max} i ${zone('k5').max}, només ${rareAny()} cauen on hi ha el 95% de les xifres de veritat. Els repartits com els seus sí que hi cauen, i per això en surten xifres. Continua inventant: cada tirada és diferent.`}]}
 ];
 const R=()=>LV[Q.lv]?.rounds[Q.rd];
 const over=()=>{const r=R();return(r?.target&&Q.moves>r.target?1:0)+(r?.target2&&Q.moves>r.target2?1:0)};   // stars lost for too many moves
@@ -1062,7 +1158,8 @@ function load(lv,rd){
   Object.assign(Q,{lv,rd,moves:0,solved:false,tries:0,fb:null,showHint:false,st:[],r:{},phase:'main'});
   if(lv<LAB){const r=R();r.init();if(r.goals)Q.r.done=r.goals.map(()=>0);Q.phase=r.pre?'pre':'main';Q.story=r.story;showView(r.view)}
   else{F={};Object.assign(TR,{in:'c',tg:'same',k:15,seed:1,noise:false});TRY.length=0;newRun();sqLoad(0);SQ.net='k15';
-    Object.assign(MP,{view:NEAR_V.slice(),probe:[-1,1],frame:{x:-1,y:.5,h:2.5},mode:'cross',stamps:[],dots:[],gen:[]});Object.assign(PT,{a:COLS[1],b:COLS[7],t:.5,net:'k15'});showView('big')}
+    Object.assign(MP,{view:NEAR_V.slice(),probe:[-1,1],stamps:[]});Object.assign(PT,{a:COLS[1],b:COLS[7],t:.5,net:'k15'});
+    Object.assign(VA,{k:COLS[7],net:'k15',where:'z',t:.3,seed:1});Object.assign(MK,{net:'k5',how:'like',draw:0,set:[],old:[]});showView('big')}
   save.lv=lv;store();nav();mission();
 }
 function solve(title){
@@ -1102,12 +1199,12 @@ const ART={
  enc:svg('<path d="M5 3L41 15V31L5 43Z" fill="var(--card)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>'),
  code:svg('<path d="M4 23H42" stroke="var(--axis)"/><rect x="9" y="11" width="7" height="12" fill="var(--blue)"/><rect x="19.500" y="23" width="7" height="15" fill="var(--blue)"/><rect x="30" y="16" width="7" height="7" fill="var(--blue)"/>'),
  dec:svg('<path d="M41 3L5 15V31L41 43Z" fill="var(--card)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>')};
-const band=()=>[...(Q.lv===2?[]:[['pic','entra'],['enc','encoder']]),['code','codi'],['dec','decoder'],['pic','surt']].map(([k,t])=>`<figure>${ART[k]}${t}</figure>`).join('<span class="ar" aria-hidden="true">→</span>');
+const band=()=>[...(Q.lv===2?[]:[['pic','entra'],['enc','encoder']]),['code','vector<br>latent'],['dec','decoder'],['pic','surt']].map(([k,t])=>`<figure>${ART[k]}${t}</figure>`).join('<span class="ar" aria-hidden="true">→</span>');
 const goals=r=>`<ul class="goals" aria-live="polite">${r.goals.map((g,i)=>`<li class="${Q.r.done[i]?'done':''}"><span>${Q.r.done[i]||val(g.t)}</span></li>`).join('')}</ul>`;
 function mission(){
   const M=$('mis');
   if(Q.lv===LAB){
-    M.innerHTML=`<p class="mtop"><span>Sense objectius, tots els controls</span></p><h2>Laboratori lliure</h2><div class="band">${band()}</div><p><b>Entra i surt</b>: dibuixa o escriu una lletra i canvia la mida del codi.</p><p><b>Entrena</b>: tria què hi entra i amb què es compara.</p><p><b>Treu el soroll</b>: compara les xarxes amb més o menys soroll.</p><p><b>El mapa</b>: on cauen les xifres de veritat, i què hi dibuixa el decoder.</p><p><b>Entre dues xifres</b>: el camí d’un codi a un altre.</p>`;
+    M.innerHTML=`<p class="mtop"><span>Sense objectius, tots els controls</span></p><h2>Laboratori lliure</h2><div class="band">${band()}</div><p><b>Entra i surt</b>: dibuixa o escriu una lletra i canvia la mida del latent space.</p><p><b>Entrena</b>: tria què hi entra i amb què es compara.</p><p><b>Treu el soroll</b>: compara les xarxes amb més o menys soroll.</p><p><b>El mapa</b>: on cauen les xifres de veritat, i què hi genera el decoder.</p><p><b>Entre dues xifres</b>: el camí d’un vector a un altre.</p><p><b>Variacions</b>: suma números a l’atzar al vector d’una xifra.</p><p><b>Inventa</b>: xifres noves, sense partir de cap de veritat.</p>`;
     return;
   }
   const l=LV[Q.lv],r=R(),n=l.rounds.length,end=Q.solved&&Q.rd===n-1,busy=J.on;
@@ -1148,7 +1245,7 @@ function code(){
   return`import torch
 import torch.nn as nn
 
-# xifres: una fila de 784 píxels per dibuix, de 0 (paper) a 1 (tinta)
+# xifres: una fila de 784 píxels per imatge, de 0 (paper) a 1 (tinta)
 encoder = nn.Sequential(nn.Linear(784, 64), nn.ReLU(), nn.Linear(64, ${k}))                  # 784 números -> ${k}
 decoder = nn.Sequential(nn.Linear(${k}, 64), nn.ReLU(), nn.Linear(64, 784), nn.Sigmoid())    # ${k} números -> 784
 
@@ -1158,23 +1255,29 @@ ${n||tg==='noisy'?`
 def soroll(X):                      # suma a cada píxel un número a l'atzar entre 0 i 0.5
     return (X + .5 * torch.rand_like(X)).clamp(max=1)
 `:''}${tg==='kind'?`
-def una_altra_igual(y):             # calen les etiquetes y: quina xifra és cada dibuix
+def una_altra_igual(y):             # calen les etiquetes y: quina xifra és cada imatge
     return torch.stack([xifres[etiquetes == d][torch.randint((etiquetes == d).sum(), (1,))][0] for d in y])
 `:''}
 for epoch in range(10):
     for ordre in torch.randperm(len(xifres)).split(32):
         X = xifres[ordre]
 ${tg==='kind'?'        y = etiquetes[ordre]\n':''}        Xin  = ${n?'soroll(X)':'X'}
-        codi = encoder(Xin)
-        Y    = decoder(codi)
+        z    = encoder(Xin)                 # els vectors latents
+        Y    = decoder(z)                   # les imatges generades
         loss = lossfun(Y, ${T1})${tg==='same'?(n?'          # la resposta bona: la xifra neta':'          # la resposta bona: la mateixa entrada'):''}
         optimizer.zero_grad()
         loss.backward()
         optimizer.step()
 
-# només el decoder: ${k} números que tries tu, i en surt un dibuix
-codi = torch.zeros(1, ${k})
-dibuix = decoder(codi).view(28, 28)`;
+with torch.no_grad():
+    # variacions d'una xifra: una mica d'atzar sumat al seu vector latent
+    z = encoder(xifres[:1])
+    variacions = decoder(z + .5 * torch.randn(12, ${k})).view(12, 28, 28)
+
+    # xifres noves: vectors a l'atzar, repartits com els de les xifres de veritat
+    Z = encoder(xifres)
+    zona = torch.distributions.MultivariateNormal(Z.mean(0), torch.cov(Z.T))
+    noves = decoder(zona.sample((12,))).view(12, 28, 28)`;
 }
 const updCode=()=>{if($('pt').open)$('code').textContent=code()};
 $('pt').addEventListener('toggle',updCode);$('p-train').addEventListener('click',()=>setTimeout(updCode,0));

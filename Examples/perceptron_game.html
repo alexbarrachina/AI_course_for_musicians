@@ -427,7 +427,7 @@ const inOrder=(h,o)=>o?o.map(i=>h[i]):h; // answers on screen in the order o; pi
 const LV=[
 {name:'Controls bloquejats',
  teach:'w₁ diu quant compta el pitch (x₁) i w₂ quant compta el loudness (x₂). Junts fixen la direcció de la recta que classifica sopranos o baixos. La fletxa (w₁, w₂) sempre és perpendicular a la recta i apunta cap al costat que la neurona anomena soprano. b és el bias: no depèn de cap entrada i només empeny la neurona cap a una resposta. Al pla, b desplaça la recta sense girar-la. No hi ha una única recta bona: entre els dos grups hi ha espai per a moltes rectes diferents, i totes arriben al 100%. Per això la teva solució pot ser diferent de la d’un company i ser igual de correcta.',
- open:true,
+ open:true,mixPanel:true,
  rounds:[
  {def:['b (bias)','un número que empeny la neurona cap a una resposta. Al pla, mou la recta.'],
   story:'La neurona llegeix dos números de cada nota: x₁ és el pitch i x₂ és el loudness. Ja fa cas del pitch, però la seva nota divisòria és massa aguda i confon moltes sopranos amb baixos.',task:'Només b està desbloquejat. Mou la nota divisòria fins que totes les respostes siguin correctes.',
@@ -905,7 +905,7 @@ function render(){
   for(const id of['x2','half'])$(id).disabled=!lab&&!(r.show||'').includes('s');
   $('trust').hidden=lab||!(r.show||'').includes('s');
   $('tv').textContent='w₁ = '+f(S.N[0].w1);$('tb').style.width=Math.max(3,Math.min(100,100*(Math.log2(Math.max(S.N[0].w1,.01))+3)/7))+'%'; // one equal step per press, from w₁ = 1/8 to 16
-  $('mix').hidden=S.N.length>1||S.data==='xor'||!(lab||r.mix);
+  $('mix').hidden=S.N.length>1||S.data==='xor'||!(lab||LV[Q.lv].mixPanel);
   if(!$('mix').hidden){
     const q=share(),a=isNaN(q)?0:Math.round(100*q),b=isNaN(q)?0:100-a,hi=S.pts.filter(pred).length,lo=s.n-hi;
     $('mp').textContent=`pitch ${a}%`;$('ml').textContent=`loudness ${b}%`;$('mpb').style.width=a+'%';$('mlb').style.width=b+'%';
